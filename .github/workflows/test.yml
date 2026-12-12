@@ -1,11 +1,12 @@
-name: Lyrics Stable Tests
+name: Test
 
 on:
   push:
-    branches: [dev, feat/lyrics-manager-dev]
+    branches:
+      - feat/lyrics-manager-dev
   pull_request:
-    branches: [dev, feat/lyrics-manager-dev]
-  workflow_call:
+    branches:
+      - feat/lyrics-manager-dev
   workflow_dispatch:
 
 permissions:
