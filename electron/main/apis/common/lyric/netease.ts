@@ -169,6 +169,5 @@ export const getByQuery = async (track: Track): Promise<LyricMatchResult | null>
       duration: best.duration ?? 0,
     },
   };
-  setCachedLyric("netease", best.extra.id, enriched);
   return enriched;
 };

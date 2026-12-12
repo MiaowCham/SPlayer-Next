@@ -21,6 +21,7 @@ vi.mock("@/services/lyric/preload", () => ({
 const mockResolveOnlineByPreference = vi.fn();
 const mockResolveTTMLOverlay = vi.fn();
 const mockResolveUserLyric = vi.fn();
+const mockResolveLocalRepoLyric = vi.fn().mockResolvedValue(null);
 const mockResolvePluginLyric = vi.fn();
 const mockResolveStreamingByPreference = vi.fn();
 
@@ -30,11 +31,10 @@ vi.mock("@/services/lyric/resolve", async (importOriginal) => {
     ...actual,
     resolveOnlineByPreference: (...args: unknown[]) => mockResolveOnlineByPreference(...args),
     resolveTTMLOverlay: (...args: unknown[]) => mockResolveTTMLOverlay(...args),
-  resolveUserLyric: (...args: unknown[]) => mockResolveUserLyric(...args),
-  resolveManagedLyric: vi.fn().mockResolvedValue(null),
-  resolveLocalRepoLyric: vi.fn().mockResolvedValue(null),
-  resolveAppleMusicTTML: vi.fn().mockResolvedValue(null),
     resolveUserLyric: (...args: unknown[]) => mockResolveUserLyric(...args),
+    resolveManagedLyric: vi.fn().mockResolvedValue(null),
+    resolveLocalRepoLyric: (...args: unknown[]) => mockResolveLocalRepoLyric(...args),
+    resolveAppleMusicTTML: vi.fn().mockResolvedValue(null),
     resolvePluginLyric: (...args: unknown[]) => mockResolvePluginLyric(...args),
     resolveStreamingByPreference: (...args: unknown[]) => mockResolveStreamingByPreference(...args),
   };
@@ -122,12 +122,14 @@ describe("lyric loader", () => {
     settings.system.player.fadeDuration = 300;
     settings.system.localLyric.repoDirs = ["D:/lyrics"];
     await nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(mockResolveUserLyric).not.toHaveBeenCalled();
 
     const directories = [["D:/lyrics", "E:/lyrics"], ["E:/lyrics", "D:/lyrics"], ["D:/lyrics"]];
     for (const [index, dirs] of directories.entries()) {
       settings.system.localLyric.repoDirs = dirs;
       await nextTick();
+      await new Promise((resolve) => setTimeout(resolve, 0));
       expect(mockResolveUserLyric).toHaveBeenCalledTimes(index + 1);
     }
   });

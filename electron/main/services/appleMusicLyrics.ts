@@ -320,14 +320,14 @@ const fetchAppleMusicTTMLResultUncached = async (
   const script = String(config.appleMusicTranslationScript ?? "").trim();
   const cacheKey = buildCacheKey(track, language, script);
   const cached = getCachedTTML("appleMusic", cacheKey);
-  if (cached !== "miss") {
-    if (!cached) return fetchResult("noMatch", null, "cache");
+  if (cached) {
+    if (!cached.content) return fetchResult("noMatch", null, "cache");
     // 旧版可能缓存了逐行歌词，校验不通过时清理并重抓
-    if (!isSyllableTTML(cached)) {
+    if (!isSyllableTTML(cached.content)) {
       setCachedTTML("appleMusic", cacheKey, null);
       return fetchResult("noMatch", null, "cache");
     }
-    return fetchResult("available", cached, "cache");
+    return fetchResult("available", cached.content, "cache");
   }
   const noMatch = (message?: string): AppleMusicTTMLFetchResult => {
     setCachedTTML("appleMusic", cacheKey, null);
@@ -456,13 +456,13 @@ export const getCachedAppleMusicTTML = (track: Track): string | null => {
   const script = String(config.appleMusicTranslationScript ?? "").trim();
   const key = buildCacheKey(track, language, script);
   const cached = getCachedTTML("appleMusic", key);
-  if (cached === "miss" || !cached) return null;
+  if (!cached?.content) return null;
   // 旧版本可能缓存了逐行歌词，校验不通过时清理并视为未命中
-  if (!isSyllableTTML(cached)) {
+  if (!isSyllableTTML(cached.content)) {
     setCachedTTML("appleMusic", key, null);
     return null;
   }
-  return cached;
+  return cached.content;
 };
 
 /**

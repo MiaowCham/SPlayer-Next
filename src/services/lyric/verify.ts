@@ -3,14 +3,22 @@
  */
 
 import type { Track } from "@shared/types/player";
-import type { LyricFormat, LyricLine } from "lyric-kit";
+import type { LyricFormat } from "@shared/types/lyrics";
+import type { LyricLine } from "lyric-kit";
 
-import { compareLyrics, parseLyric } from "lyric-kit";
-import { applyLyricCjkTransform } from "@/utils/lyric/cjkTransform";
+import { compareLyrics, parseLyric, transformLyricText } from "lyric-kit";
 import type { ResolvedLyric } from "./resolve";
 
 /** 自动平移上限，偏移再大更可能是不同版本 */
 const MAX_AUTO_SHIFT_MS = 10_000;
+
+/**
+ * 判断解析后的歌词是否包含逐字时间信息
+ * @param lines - 歌词行数组
+ * @returns 是否存在包含多个音节的逐字行
+ */
+export const hasWordTiming = (lines: LyricLine[]): boolean =>
+  lines.some((line) => line.words.length > 1);
 
 /**
  * 解析主歌词用于比较和判断逐字时间
@@ -20,7 +28,15 @@ const MAX_AUTO_SHIFT_MS = 10_000;
  */
 export const parseMainLines = (format: LyricFormat, content: string): LyricLine[] => {
   try {
-    return parseLyric({ content, format }).lines;
+    const kitFormat =
+      format === "ttmlLine"
+        ? "ttml"
+        : format === "lqe"
+          ? "lys"
+          : format === "lrcn" || format === "lnt"
+            ? "lrc"
+            : format;
+    return parseLyric({ content, format: kitFormat }).lines;
   } catch {
     return [];
   }
@@ -45,11 +61,17 @@ export const verifyCandidate = async <T extends ResolvedLyric>(
     matchMetadata: { title: track.title, artists: track.artists.map((artist) => artist.name) },
   };
   let comparison = compareLyrics(baselineLines, candidateLines, options);
-  if (comparison.verdict === "different") {
+  if (
+    comparison.verdict === "different" &&
+    typeof window !== "undefined" &&
+    window.api?.opencc?.convertBatch
+  ) {
     // 平台间简繁不一致很常见，统一后再判断一次
+    const convert = (texts: string[]): Promise<string[]> =>
+      window.api.opencc.convertBatch(texts, "t2s");
     const [baseline, other] = await Promise.all([
-      applyLyricCjkTransform(baselineLines, "t2s"),
-      applyLyricCjkTransform(candidateLines, "t2s"),
+      transformLyricText(baselineLines, convert),
+      transformLyricText(candidateLines, convert),
     ]);
     comparison = compareLyrics(baseline, other, options);
   }

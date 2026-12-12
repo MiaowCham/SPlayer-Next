@@ -8,9 +8,12 @@ import { normalize } from "@main/apis/common/lyric/utils";
 import { buildFingerprint, getMatchedId } from "@main/database/lyricMatchCache";
 import { coreLog } from "@main/utils/logger";
 import { normalizeTtml } from "@shared/utils/ttml";
-import { DEFAULT_LYRIC_FORMAT_ORDER } from "@shared/types/lyrics";
-import type { LyricFormat } from "lyric-kit";
-import type { LyricSearchSong, LyricSourceSearchPage } from "@shared/types/lyrics";
+import {
+  DEFAULT_LYRIC_FORMAT_ORDER,
+  type LyricFormat,
+  type LyricSearchSong,
+  type LyricSourceSearchPage,
+} from "@shared/types/lyrics";
 import type { Track } from "@shared/types/player";
 
 const formats: Record<string, LyricFormat> = {
@@ -148,7 +151,13 @@ const buildIndex = async (root: string): Promise<RepoIndex> => {
       if (fileId && keys.length === 0) keys.push("file:" + fileId);
       const titleKey = normalize(title);
       if (titleKey) keys.push("title:" + titleKey);
-      const candidate: Candidate = { file, format, artist: normalize(artist), title, artistName: artist };
+      const candidate: Candidate = {
+        file,
+        format,
+        artist: normalize(artist),
+        title,
+        artistName: artist,
+      };
       for (const key of keys) {
         const list = index.get(key);
         if (list) list.push(candidate);

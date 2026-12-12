@@ -3,6 +3,7 @@ import type {
   PlayerSettings,
   LyricSettings,
   AppearanceSettings,
+  PlayerLayout,
   SidebarNavGroup,
   SidebarPlaylistOrder,
   SpringPreset,
@@ -493,10 +494,11 @@ export const useSettingsStore = defineStore(
       storage: localStorage,
       pick: ["locale", "appearance", "player", "preset", "lyric"],
       afterHydrate: ({ store }) => {
-        const { lyric, appearance, player } = store as unknown as {
+        const { lyric, appearance, player, preset } = store as unknown as {
           lyric: LyricSettings;
           appearance: AppearanceSettings;
           player: PlayerSettings;
+          preset: PresetSettings;
         };
         const legacyLyric = lyric as LyricSettings & {
           cjkTransform?: string;
@@ -536,11 +538,7 @@ export const useSettingsStore = defineStore(
         ) {
           lyric.chineseScriptPreference = "default";
         }
-        if (
-          player.transitionMode !== "gapless" &&
-          player.transitionMode !== "crossfade" &&
-          player.transitionMode !== "automix"
-        ) {
+        if (player.transitionMode !== "crossfade" && player.transitionMode !== "automix") {
           player.transitionMode = "none";
         }
         if (!player.doubleClickPlayBehavior) {
@@ -561,7 +559,9 @@ export const useSettingsStore = defineStore(
           player.layout = layoutMap[legacyPlayer.coverLayout] ?? player.layout;
           delete legacyPlayer.coverLayout;
         }
-        if (!(["classic", "fullCover", "fullLyric", "apple", "spam"] as const).includes(player.layout)) {
+        if (
+          !(["classic", "fullCover", "fullLyric", "apple", "spam"] as const).includes(player.layout)
+        ) {
           player.layout = "classic";
         }
 

@@ -25,6 +25,7 @@ vi.mock("electron", () => ({
     handle: (name: string, handler: (...args: unknown[]) => unknown) =>
       state.handlers.set(name, handler),
   },
+  app: { getPath: vi.fn(() => "/tmp") },
   dialog: {},
   shell: {},
 }));
@@ -68,7 +69,7 @@ vi.mock("@main/services/appleMusicLyrics", () => ({
 }));
 vi.mock("@main/services/appleMusicLyricsToken", () => ({}));
 vi.mock("@main/services/localLyricRepo", () => ({
-  matchLocalTTML: vi.fn().mockResolvedValue(null),
+  matchLocalLyric: vi.fn().mockResolvedValue(null),
 }));
 vi.mock("@main/services/managedLyricImport", () => ({}));
 vi.mock("@main/database/lyricMatchCache", () => ({
@@ -224,10 +225,5 @@ describe("单个歌词版本操作", () => {
   it("刷新失败返回空值，面板可保留旧版本", async () => {
     state.qq.mockResolvedValue(null);
     expect(await state.handlers.get("lyrics:refetchCandidate")!(null, track, candidate)).toBeNull();
-    expect(state.restoreCache).toHaveBeenCalledWith(
-      "qqmusic",
-      "123",
-      expect.objectContaining({ content: "旧词" }),
-    );
   });
 });

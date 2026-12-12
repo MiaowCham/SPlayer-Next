@@ -41,11 +41,16 @@ export const useMediaStore = defineStore("media", () => {
   /** 歌词是否正在加载 */
   const lyricLoading = ref(false);
 
+  /** 当前版本的后台增强状态，不阻塞原歌词显示 */
+  const lyricEnhancementPending = ref(false);
+  const lyricEnhancementWarnings = ref<string[]>([]);
+
   /** 当前歌词行索引，-1 表示无匹配 */
   const lyricIndex = ref(-1);
 
   /** 当前歌词格式 */
   const lyricFormat = computed((): LyricFormat | null => activeLyric.value?.format ?? null);
+  const wordTimed = computed(() => activeLyric.value?.wordTimed ?? false);
 
   /** 当前歌词解析结果 */
   const parsedLyric = shallowRef<LyricLine[]>([]);
@@ -118,6 +123,8 @@ export const useMediaStore = defineStore("media", () => {
    */
   const setTrack = (newTrack: Track, newDetail?: TrackDetail): void => {
     transformToken++;
+    lyricEnhancementPending.value = false;
+    lyricEnhancementWarnings.value = [];
     creatorToken++;
     creatorRequestKey = "";
     track.value = newTrack;
@@ -184,6 +191,8 @@ export const useMediaStore = defineStore("media", () => {
   /** 重置歌词状态 */
   const resetLyricState = (): void => {
     transformToken++;
+    lyricEnhancementPending.value = false;
+    lyricEnhancementWarnings.value = [];
     activeLyric.value = null;
     lyricContent.value = null;
     parsedLyric.value = [];
@@ -204,6 +213,8 @@ export const useMediaStore = defineStore("media", () => {
       useSettingsStore().lyric.chineseScriptPreference,
       useSettingsStore().lyric.hideChinesePronunciation,
       useSettingsStore().lyric.autoGenerateWordByWord,
+      useSettingsStore().lyric.llmTranslation,
+      useSettingsStore().lyric.pronunciationOptimization,
       useSettingsStore().locale,
     ],
     () => {
@@ -220,6 +231,8 @@ export const useMediaStore = defineStore("media", () => {
    */
   const setLyric = (source: LyricData, input: LyricInput | null): void => {
     const currentTransformToken = ++transformToken;
+    lyricEnhancementPending.value = false;
+    lyricEnhancementWarnings.value = [];
     let nextLines: LyricLine[] = [];
     let hasWordTiming = false;
     const settings = useSettingsStore();
@@ -269,7 +282,7 @@ export const useMediaStore = defineStore("media", () => {
     }
     // 解析后无有效行视作无歌词
     const hasContent = nextLines.length > 0;
-    activeLyric.value = hasContent ? { ...source, wordTimed: hasWordTiming } : null;
+    activeLyric.value = hasContent && source ? { ...source, wordTimed: hasWordTiming } : null;
     lyricContent.value = hasContent ? input : null;
     // 首次字典加载期间不先广播未过滤发音，避免多个歌词窗口短暂闪出拼音。
     parsedLyric.value = settings.lyric.hideChinesePronunciation ? [] : nextLines;
@@ -297,6 +310,7 @@ export const useMediaStore = defineStore("media", () => {
 
     const chineseScriptPreference = settings.lyric.chineseScriptPreference;
     const hidePronunciation = settings.lyric.hideChinesePronunciation;
+    lyricEnhancementPending.value = false;
     if (hasContent && (hidePronunciation || chineseScriptPreference !== "default")) {
       const displayLines = hidePronunciation
         ? hideChinesePronunciation(nextLines)
@@ -323,6 +337,10 @@ export const useMediaStore = defineStore("media", () => {
     }
   };
 
+  useEventListener(window, "lyric-enhancement:changed", () => {
+    if (activeLyric.value && lyricContent.value) setLyric(activeLyric.value, lyricContent.value);
+  });
+
   /**
    * 根据播放时间更新歌词行索引
    * @param time - 播放时间
@@ -334,6 +352,8 @@ export const useMediaStore = defineStore("media", () => {
   /** 清空所有状态 */
   const clear = (): void => {
     transformToken++;
+    lyricEnhancementPending.value = false;
+    lyricEnhancementWarnings.value = [];
     track.value = null;
     playbackContext.value = undefined;
     detail.value = null;
@@ -357,10 +377,13 @@ export const useMediaStore = defineStore("media", () => {
     activeLyric,
     lyricContent,
     lyricFormat,
+    wordTimed,
     parsedLyric,
     lyricAuthors,
     lyricAuthorKind,
     lyricLoading,
+    lyricEnhancementPending,
+    lyricEnhancementWarnings,
     lyricIndex,
     setTrack,
     setPlaybackContext,

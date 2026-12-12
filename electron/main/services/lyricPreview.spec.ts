@@ -135,7 +135,7 @@ describe("歌词试听与主播放的互斥及生命周期", () => {
     service.closeLyricPreview("one");
     expect(state.mainPlay).toHaveBeenCalledOnce();
     expect(state.instances[0].stopped).toBe(true);
-    state.instances[0].event({ type: "position" });
+    state.instances[0].event({ type: "position", generation: 0 });
     expect(received).not.toHaveBeenCalled();
   });
 
@@ -235,7 +235,7 @@ describe("歌词试听与主播放的互斥及生命周期", () => {
     await service.controlLyricPreview("cue", "seek", 4000);
     expect(state.instances[0].position).toBe(14);
     state.instances[0].position = 20;
-    state.instances[0].event({ type: "position" });
+    state.instances[0].event({ type: "position", generation: 0 });
     expect(send).toHaveBeenLastCalledWith(
       expect.objectContaining({ position: 10000, playing: false }),
     );

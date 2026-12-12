@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { callQQMusic } from "@main/apis/qqmusic";
-import { getCachedLyric, setCachedLyric } from "@main/database/lyricCache";
+import { withLyricCache } from "@main/database/lyricCache";
 import { getByPlatformId } from "./qqmusic";
 
 vi.mock("@main/apis/qqmusic", () => ({ callQQMusic: vi.fn() }));
-vi.mock("@main/database/lyricCache", () => ({ getCachedLyric: vi.fn(), setCachedLyric: vi.fn() }));
+vi.mock("@main/database/lyricCache", () => ({ withLyricCache: vi.fn() }));
 vi.mock("@main/database/lyricMatchCache", () => ({
   buildFingerprint: vi.fn(),
   getMatchedId: vi.fn(),
@@ -13,7 +13,10 @@ vi.mock("@main/database/lyricMatchCache", () => ({
 vi.mock("@main/utils/logger", () => ({ coreLog: { info: vi.fn(), warn: vi.fn() } }));
 vi.mock("./ttml", () => ({ prefetchTTML: vi.fn() }));
 
-beforeEach(() => vi.mocked(getCachedLyric).mockReturnValue(null));
+beforeEach(() => {
+  vi.mocked(callQQMusic).mockReset();
+  vi.mocked(withLyricCache).mockImplementation(async (_platform, _id, loader) => loader());
+});
 
 describe("QQ 音译格式", () => {
   it.each([
@@ -33,11 +36,11 @@ describe("QQ 音译格式", () => {
     const result = await getByPlatformId("123");
     expect(result?.romajiFormat).toBe(expected);
     expect(result?.romaji).toBe(roma);
-    expect(setCachedLyric).toHaveBeenCalledWith("qqmusic", "123", result);
+    expect(withLyricCache).toHaveBeenCalledWith("qqmusic", "123", expect.any(Function));
   });
 
   it("修正已有缓存中随主歌词误标的发音格式", async () => {
-    vi.mocked(getCachedLyric).mockReturnValue({
+    vi.mocked(withLyricCache).mockResolvedValue({
       platform: "qqmusic",
       format: "qrc",
       content: "[1000,1000]你(1000,500)好(1500,500)",

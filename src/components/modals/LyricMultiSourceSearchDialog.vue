@@ -80,7 +80,7 @@ const sources = computed<SourceTab[]>(() => [
         },
       ]
     : []),
-  ...(settings.system.localLyric.enableLocalTTMLOverride
+  ...(settings.system.localLyric.enableLocalLyricOverride
     ? [
         {
           key: "localTtml",

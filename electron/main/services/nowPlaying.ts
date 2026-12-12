@@ -200,12 +200,6 @@ export const onSpeedChange = (speed: number): void => {
 };
 
 /**
- * 单曲偏移的合理上限（毫秒）
- * 超过视为误输入，clamp 防止极端值
- */
-const LYRIC_OFFSET_LIMIT_MS = 60_000;
-
-/**
  * 同步当前曲目喜欢状态
  * @param liked - 是否已喜欢
  */

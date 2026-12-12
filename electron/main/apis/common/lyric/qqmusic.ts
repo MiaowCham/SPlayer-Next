@@ -152,6 +152,5 @@ export const getByQuery = async (
       duration: best.duration ?? 0,
     },
   };
-  setCachedLyric("qqmusic", best.extra.id, enriched);
   return enriched;
 };

@@ -3,7 +3,12 @@
  */
 
 import type { Track, TrackDetail } from "@shared/types/player";
-import type { LyricData, LyricInput, TrackLyricPreference } from "@shared/types/lyrics";
+import type {
+  LyricData,
+  LyricFormat,
+  LyricInput,
+  TrackLyricPreference,
+} from "@shared/types/lyrics";
 import { withLyricVersion } from "@shared/utils/lyricVersion";
 import { isPlatform } from "@shared/types/platform";
 import { bestExternalIndex, detectFormat } from "@/utils/lyric/parse";
@@ -571,11 +576,7 @@ const loadPlatformLyric = (
 ): Promise<void> =>
   withPluginPrefer(token, track, async () => {
     const ttmlPlatform =
-      choice.source === "platform"
-        ? false
-        : choice.source === "amll"
-          ? choice.platform
-          : undefined;
+      choice.source === "platform" ? false : choice.source === "amll" ? choice.platform : undefined;
     const online = await resolveOnlineByPreference(track, {
       preference: basePreference(choice),
       onCandidate: (result) => {
@@ -739,6 +740,14 @@ const refreshPreference = async (): Promise<void> => {
   if (token !== currentToken) return;
   const search = applyLyricSearchOverride(track, choice);
   const searchTrack = search.track;
+  if (track.source === "streaming") {
+    await loadStreamingLyric(token, searchTrack, media.detail, choice);
+    return;
+  }
+  if (isPlatform(track.source)) {
+    await loadPlatformLyric(token, searchTrack, choice, search.forceQuery);
+    return;
+  }
   if (await tryManaged(token, track, choice)) return;
   if (token !== currentToken) return;
   if (choice.source === "appleMusic") {
@@ -759,14 +768,6 @@ const refreshPreference = async (): Promise<void> => {
     else commit(token, null, null);
     return;
   }
-  if (track.source === "streaming") {
-    await loadStreamingLyric(token, searchTrack, media.detail, choice);
-    return;
-  }
-  if (isPlatform(track.source)) {
-    await loadPlatformLyric(token, searchTrack, choice, search.forceQuery);
-    return;
-  }
   const detail = media.detail;
   const local = detail ? await readLocal(detail) : null;
   if (token !== currentToken) return;
@@ -774,11 +775,7 @@ const refreshPreference = async (): Promise<void> => {
 
   await withPluginPrefer(token, track, async () => {
     const ttmlPlatform =
-      choice.source === "platform"
-        ? false
-        : choice.source === "amll"
-          ? choice.platform
-          : undefined;
+      choice.source === "platform" ? false : choice.source === "amll" ? choice.platform : undefined;
     const online = await resolveOnlineByPreference(searchTrack, {
       hasLocal: !!local,
       localFormat: local?.source.format ?? null,

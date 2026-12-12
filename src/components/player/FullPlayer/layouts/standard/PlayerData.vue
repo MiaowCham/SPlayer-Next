@@ -46,15 +46,6 @@ const lyricManager = useLyricTrackManagerDialog();
 const displayTrack = computed(() => media.track ?? status.currentTrack);
 const artists = computed(() => getValidArtists(displayTrack.value?.artists));
 
-/** 歌词来源偏好下拉选项 */
-const lyricSourceOptions = computed<SSelectOption[]>(() => [
-  { value: "auto", label: t("settings.lyricSourcePreference.auto") },
-  { value: "qqmusic", label: t("settings.lyricSourcePreference.qqmusic") },
-  { value: "kugou", label: t("settings.lyricSourcePreference.kugou") },
-  { value: "netease", label: t("settings.lyricSourcePreference.netease") },
-  { value: "self", label: t("settings.lyricSourcePreference.self") },
-]);
-
 /** 当前歌曲是否手动选择过歌词，此时来源偏好不生效 */
 const manualPicked = ref(false);
 
@@ -68,7 +59,6 @@ watch(
   },
   { immediate: true },
 );
-
 
 /**
  * 生成歌手详情页跳转目标

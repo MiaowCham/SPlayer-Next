@@ -29,7 +29,7 @@ import {
   type LyricCandidate,
 } from "@main/apis/common/lyric/utils";
 import { setCachedTTML } from "@main/database/lyricTtmlCache";
-import { setCachedLyric, deleteLyricVersionCache } from "@main/database/lyricCache";
+import { deleteLyricVersionCache } from "@main/database/lyricCache";
 import {
   fetchAppleMusicTTML,
   fetchAppleMusicTTMLResult,
@@ -209,7 +209,6 @@ const resolveByQuery = async (
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
 };
-
 
 /**
  * 按关键词取某来源的候选，extra 统一为可保存的 id
@@ -468,7 +467,7 @@ const getTrackCandidates = async (
         const lookupId = platform === "qqmusic" ? (track.extId ?? track.id) : track.id;
         try {
           return !search.forceQuery && track.source === platform
-            ? await resolveById(platform, lookupId, !onlyOrigin)
+            ? await resolveById(platform, lookupId, searchTrack, !onlyOrigin)
             : await resolveByQuery(platform, searchTrack, !onlyOrigin);
         } catch (err) {
           coreLog.warn(`[lyrics] candidate lookup(${platform}) failed:`, err);
@@ -477,7 +476,7 @@ const getTrackCandidates = async (
       }),
     ),
     !onlyOrigin || onlyOrigin === "localTtml"
-      ? matchLocalTTML(searchTrack, search.forceQuery).catch(() => null)
+      ? matchLocalLyric(searchTrack, ["ttml"], search.forceQuery).catch(() => null)
       : null,
   ]);
   const remote = platformResponses.flatMap((response) =>
@@ -709,7 +708,7 @@ const refetchCandidate = async (
     return (await getTrackCandidatesLocal(track)).find((item) => item.id === candidate.id) ?? null;
   const search = getSearchTrack(track);
   if (candidate.origin === "localTtml") {
-    const content = await matchLocalTTML(search.track, search.forceQuery);
+    const content = await matchLocalLyric(search.track, ["ttml"], search.forceQuery);
     return content
       ? { ...candidate, content, id: candidateId(candidate.origin, candidate.platform, content) }
       : null;
@@ -754,23 +753,6 @@ const refetchCandidate = async (
   else if (candidate.origin === "qqmusic")
     result = await qqmusic.getByPlatformId(id, candidate.extra?.mid, false);
   else if (candidate.origin === "kugou") result = await kugou.getByPlatformId(id, search.track);
-  if (
-    !result &&
-    (candidate.origin === "netease" ||
-      candidate.origin === "qqmusic" ||
-      candidate.origin === "kugou")
-  ) {
-    setCachedLyric(candidate.origin, id, {
-      platform: candidate.origin,
-      format: candidate.format,
-      content: candidate.content,
-      translation: candidate.translation,
-      translationFormat: candidate.translationFormat,
-      romaji: candidate.romaji,
-      romajiFormat: candidate.romajiFormat,
-      extra: candidate.extra,
-    });
-  }
   return result
     ? platformCandidate({ ...result, sourceTrack: result.sourceTrack ?? candidate.sourceTrack })
     : null;
@@ -1176,7 +1158,12 @@ export const registerLyricsIpc = (): void => {
   ipcMain.handle("lyrics:verifyAppleMusicTTMLToken", () => verifyAppleMusicTTMLToken());
   ipcMain.handle(
     "lyrics:matchLocalLyric",
-    async (_evt, track: Track, order: LyricFormat[], forceQuery = false): Promise<LyricTextResponse> => {
+    async (
+      _evt,
+      track: Track,
+      order: LyricFormat[],
+      forceQuery = false,
+    ): Promise<LyricTextResponse> => {
       try {
         return { ok: true, data: await matchLocalLyric(track, order, forceQuery) };
       } catch (err) {

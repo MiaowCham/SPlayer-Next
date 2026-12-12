@@ -7,7 +7,6 @@ import IconLucidePlay from "~icons/lucide/play";
 import IconLucideListMusic from "~icons/lucide/list-music";
 import IconLucideMusic from "~icons/lucide/music";
 import IconLucideShuffle from "~icons/lucide/shuffle";
-import IconLucideRadio from "~icons/lucide/radio";
 import IconLucideAudioLines from "~icons/lucide/audio-lines";
 import IconLucideVolume2 from "~icons/lucide/volume-2";
 import { getActiveDeviceId } from "@/core/player";

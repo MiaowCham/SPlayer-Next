@@ -175,6 +175,5 @@ export const getByQuery = async (track: Track): Promise<LyricMatchResult | null>
       duration: best.duration ?? 0,
     },
   };
-  setCachedLyric("kugou", best.extra.hash, enriched);
   return enriched;
 };

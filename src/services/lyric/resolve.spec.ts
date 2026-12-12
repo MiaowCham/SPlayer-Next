@@ -151,9 +151,9 @@ describe("resolveUserLyric 手动选择优先", () => {
     settings.lyric.lyricFormatOrder = ["lrc", "ttml"];
     const track = createTrack("song");
     const result = await resolveUserLyric(track);
-    expect(mockMatchLocalLyric).toHaveBeenCalledWith(track, ["lrc", "ttml"]);
+    expect(mockMatchLocalLyric).toHaveBeenCalledWith(track, ["lrc", "ttml"], false);
 
-    expect(result?.source).toEqual({ source: "external", format: "ttml" });
+    expect(result?.source).toEqual({ source: "external", format: "ttmlLine" });
     expect(mockMatchById).not.toHaveBeenCalled();
   });
 
@@ -168,7 +168,7 @@ describe("resolveUserLyric 手动选择优先", () => {
 
     const result = await resolveUserLyric(createTrack("song"));
 
-    expect(result?.source).toEqual({ source: "external", format: "ttml" });
+    expect(result?.source).toEqual({ source: "external", format: "ttmlLine" });
   });
 });
 
@@ -199,7 +199,7 @@ describe("resolveOnlineByPreference 平台优先与智能回退", () => {
     expect(result?.source.platform).toBe("kugou");
     expect(result?.source.format).toBe("krc");
     expect(mockRequestPlatformLyric).toHaveBeenCalledTimes(1);
-    expect(mockRequestPlatformLyric).toHaveBeenCalledWith("kugou", expect.anything());
+    expect(mockRequestPlatformLyric).toHaveBeenCalledWith("kugou", expect.anything(), false);
   });
 
   it("偏好平台查无此歌时：自动智能回退至其余音源平台成功获取歌词", async () => {
@@ -227,9 +227,9 @@ describe("resolveOnlineByPreference 平台优先与智能回退", () => {
     expect(result?.source.platform).toBe("qqmusic");
     expect(result?.source.format).toBe("qrc");
     // 验证确实先查了KG，KG没有才查了 netease 和 qqmusic
-    expect(mockRequestPlatformLyric).toHaveBeenCalledWith("kugou", expect.anything());
-    expect(mockRequestPlatformLyric).toHaveBeenCalledWith("netease", expect.anything());
-    expect(mockRequestPlatformLyric).toHaveBeenCalledWith("qqmusic", expect.anything());
+    expect(mockRequestPlatformLyric).toHaveBeenCalledWith("kugou", expect.anything(), false);
+    expect(mockRequestPlatformLyric).toHaveBeenCalledWith("netease", expect.anything(), false);
+    expect(mockRequestPlatformLyric).toHaveBeenCalledWith("qqmusic", expect.anything(), false);
   });
 });
 

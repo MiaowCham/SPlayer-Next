@@ -207,7 +207,7 @@ export interface OnlinePreferenceOptions {
   hasLocal?: boolean;
   localFormat?: LyricFormat | null;
   preference?: import("@/types/settings").LyricSourcePreference;
-  onCandidate?: (result: OnlineResult) => void;
+  onCandidate?: (result: ResolvedLyric) => void;
   shouldContinue?: () => boolean;
   /** 后台场景逐个请求，结果已无法被超越时不再请求后续平台 */
   sequential?: boolean;
@@ -268,9 +268,8 @@ const resolveVerifiedOnline = async (
     PLATFORM_MAIN_FORMATS[platform].some((format) => formatRank(format) < bestRank);
 
   const evaluate = async (platform: Platform): Promise<void> => {
-    const result = await (
-      requests.get(platform) ?? resolvePlatformLyric(platform, track, options.forceQuery)
-    );
+    const result = await (requests.get(platform) ??
+      resolvePlatformLyric(platform, track, options.forceQuery));
     if (!isCurrent()) return;
     if (result) {
       const lines = parseMainLines(result.source.format, result.input.content);
@@ -565,7 +564,10 @@ export const requestManualLyric = async (
   if (match.platform === "ttml") {
     const ttml = await window.api.lyrics.fetchTTMLById(match.id);
     if (!ttml.ok || !ttml.data) return null;
-    return { source: { source: "online", format: "ttml", provider: "amll" }, input: { content: ttml.data } };
+    return {
+      source: { source: "online", format: "ttml", provider: "amll" },
+      input: { content: ttml.data },
+    };
   }
   return requestPlatformMatch(track, match.platform, match);
 };
@@ -666,8 +668,7 @@ export const resolveLyricForPreload = async (
         return plugin;
       }
     }
-    const base =
-      streaming ?? (!isPluginLyricPreferred() ? await resolvePluginLyric(track) : null);
+    const base = streaming ?? (!isPluginLyricPreferred() ? await resolvePluginLyric(track) : null);
     if (!shouldContinue()) return null;
     if (base?.source.source === "online" && base.source.format !== "ttml") {
       const ttml = await resolveTTMLOverlay(track, {

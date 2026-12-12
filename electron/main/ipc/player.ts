@@ -37,7 +37,6 @@ import {
   setTraySongName,
   setTrayPlayState,
   setTrayPlayMode,
-  getTrayPlayMode,
   setTrayLikeState,
 } from "@main/services/tray";
 import { setTaskbarThumbnailCover } from "@main/services/thumbnail";
@@ -175,7 +174,8 @@ const registerNativeEvents = (inst: InstanceType<AudioEngineModule["AudioPlayer"
       case "sourceError": {
         const terminal = event.type !== "stateChanged";
         const state = terminal ? "stopped" : ((event.state ?? "idle") as PlayerState);
-        if (event.type === "stateChanged" && state === "playing" && pauseMainForPreview(inst)) break;
+        if (event.type === "stateChanged" && state === "playing" && pauseMainForPreview(inst))
+          break;
         if (event.type === "ended") {
           lastfm.onEnded();
           neteaseScrobble.onEnded();
