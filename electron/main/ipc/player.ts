@@ -1,3 +1,4 @@
+import { cancelPreviewMainResume, pauseMainForPreview } from "@main/services/lyricPreview";
 import {
   prepareNextTrack,
   cancelPreparedTrack,
@@ -174,6 +175,7 @@ const registerNativeEvents = (inst: InstanceType<AudioEngineModule["AudioPlayer"
       case "sourceError": {
         const terminal = event.type !== "stateChanged";
         const state = terminal ? "stopped" : ((event.state ?? "idle") as PlayerState);
+        if (event.type === "stateChanged" && state === "playing" && pauseMainForPreview(inst)) break;
         if (event.type === "ended") {
           lastfm.onEnded();
           neteaseScrobble.onEnded();
@@ -608,6 +610,7 @@ export const registerPlayerIpc = (): void => {
   });
   // 加载音频文件
   ipcMain.handle("player:load", async (_event, source: string, options: LoadOptions = {}) => {
+    cancelPreviewMainResume();
     if (options.refreshAt != null && Date.now() >= options.refreshAt) {
       return fail(ErrorCode.MEDIA_URL_EXPIRED);
     }
@@ -767,6 +770,7 @@ export const registerPlayerIpc = (): void => {
 
   // 恢复播放
   ipcMain.handle("player:play", async () => {
+    cancelPreviewMainResume();
     try {
       await getPlayer().play();
       return { success: true };
@@ -779,6 +783,7 @@ export const registerPlayerIpc = (): void => {
 
   // 暂停播放
   ipcMain.handle("player:pause", () => {
+    cancelPreviewMainResume();
     try {
       getPlayer().pause();
       return { success: true };
@@ -789,6 +794,7 @@ export const registerPlayerIpc = (): void => {
 
   // 停止播放并释放资源
   ipcMain.handle("player:stop", () => {
+    cancelPreviewMainResume();
     loadSeq++;
     void streamingPlayback.stopStreamingPlayback();
     try {
@@ -808,6 +814,7 @@ export const registerPlayerIpc = (): void => {
 
   // 跳转到指定播放位置
   ipcMain.handle("player:seek", async (_event, positionMs: number, restartRound = false) => {
+    cancelPreviewMainResume();
     if (activeRefreshAt != null && Date.now() >= activeRefreshAt) {
       return fail(ErrorCode.MEDIA_URL_EXPIRED);
     }
@@ -1067,7 +1074,10 @@ export const registerPlayerIpc = (): void => {
     async (_event, deviceId: string | null, pauseBeforeSwitch = false) => {
       try {
         cancelPendingReinit();
-        if (pauseBeforeSwitch) pauseForDeviceSwitch(getPlayer());
+        if (pauseBeforeSwitch) {
+          cancelPreviewMainResume();
+          pauseForDeviceSwitch(getPlayer());
+        }
         await getPlayer().setOutputDevice(deviceId ?? undefined);
         return { success: true };
       } catch (error) {
@@ -1122,17 +1132,21 @@ export const registerPlayerIpc = (): void => {
       const inst = getPlayer();
       switch (event.type) {
         case "Play":
+          cancelPreviewMainResume();
           playerControl.play();
           break;
         case "Pause":
+          cancelPreviewMainResume();
           playerControl.pause();
           break;
         case "Stop":
+          cancelPreviewMainResume();
           loadSeq++;
           playerControl.stop();
           break;
         case "Seek":
           if (event.positionMs != null) {
+            cancelPreviewMainResume();
             loadSeq++;
             sendToMain("player:event", { type: "seekTo", data: { position: event.positionMs } });
           }

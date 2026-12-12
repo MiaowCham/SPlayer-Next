@@ -5,6 +5,7 @@
  * 播放、暂停和定位交由主窗口执行，状态和音量直接读写引擎
  */
 
+import { cancelPreviewMainResume } from "./lyricPreview";
 import { randomUUID } from "node:crypto";
 import { getMainWindow } from "@main/window";
 import { queueQuerySchema } from "@main/services/music";
@@ -114,20 +115,43 @@ export const playerControl = {
     };
   },
   /** 保持外部播放请求与界面播放请求使用相同的恢复流程 */
-  play: (): void => sendToMain("player:event", { type: "play" }),
+  play: (): void => {
+    cancelPreviewMainResume();
+    sendToMain("player:event", { type: "play" });
+  },
   /** 在恢复期间记录外部暂停意图 */
-  pause: (): void => sendToMain("player:event", { type: "pause" }),
+  pause: (): void => {
+    cancelPreviewMainResume();
+    sendToMain("player:event", { type: "pause" });
+  },
   /** 作废恢复中或正在加载的播放操作 */
-  stop: (): void => sendToMain("player:event", { type: "stop" }),
-  next: (): void => sendToMain("player:event", { type: "next" }),
-  prev: (): void => sendToMain("player:event", { type: "prev" }),
+  stop: (): void => {
+    cancelPreviewMainResume();
+    sendToMain("player:event", { type: "stop" });
+  },
+  /** 请求下一曲并撤销试听的自动恢复权 */
+  next: (): void => {
+    cancelPreviewMainResume();
+    sendToMain("player:event", { type: "next" });
+  },
+  /** 请求上一曲并撤销试听的自动恢复权 */
+  prev: (): void => {
+    cancelPreviewMainResume();
+    sendToMain("player:event", { type: "prev" });
+  },
   toggleLike: (): void => sendToMain("player:event", { type: "toggleLike" }),
   setShuffle: (mode: ShuffleMode): void =>
     sendToMain("player:event", { type: "setShuffle", data: { mode } }),
   setRepeat: (mode: RepeatMode): void =>
     sendToMain("player:event", { type: "setRepeat", data: { mode } }),
-  playTrack: (track: Track): void =>
-    sendToMain("player:event", { type: "playTrack", data: { track } }),
+  /**
+   * 请求播放指定曲目并撤销试听的自动恢复权
+   * @param track - 目标曲目
+   */
+  playTrack: (track: Track): void => {
+    cancelPreviewMainResume();
+    sendToMain("player:event", { type: "playTrack", data: { track } });
+  },
   addToQueue: (tracks: Track[], position: "next" | "end"): void =>
     sendToMain("player:event", { type: "addToQueue", data: { tracks, position } }),
   seek,

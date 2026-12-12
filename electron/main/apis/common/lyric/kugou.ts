@@ -102,7 +102,12 @@ const fetchLyric = async (args: {
   });
 };
 
-/** 按 KG 的 hash 直取，没有 track 时精度受限 */
+/**
+ * 按指定 Kugou hash 取词，可附带元数据提升下载匹配精度
+ * @param hash - 平台曲目 hash
+ * @param track - 曲目标题与时长
+ * @returns 对应曲目的歌词
+ */
 export const getByPlatformId = (hash: string, track?: Track): Promise<LyricMatchResult | null> =>
   fetchLyric({ hash, name: track?.title, durationMs: track?.duration });
 
@@ -154,9 +159,22 @@ export const getByQuery = async (track: Track): Promise<LyricMatchResult | null>
   );
   if (!best) return null;
   setMatchedId(fingerprint, "kugou", best.extra.hash);
-  return fetchLyric({
+  const result = await fetchLyric({
     hash: best.extra.hash,
     name: best.name,
     durationMs: best.duration,
   });
+  if (!result) return null;
+  const enriched = {
+    ...result,
+    sourceTrack: {
+      id: best.extra.hash,
+      title: best.name,
+      artists: [best.artist],
+      album: best.album,
+      duration: best.duration ?? 0,
+    },
+  };
+  setCachedLyric("kugou", best.extra.hash, enriched);
+  return enriched;
 };

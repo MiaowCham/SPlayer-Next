@@ -1,4 +1,5 @@
 import { watch, type FSWatcher } from "node:fs";
+import { createHash } from "node:crypto";
 import { readdir } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { readFileAutoEncoding } from "@main/utils/encoding";
@@ -9,6 +10,7 @@ import { coreLog } from "@main/utils/logger";
 import { normalizeTtml } from "@shared/utils/ttml";
 import { DEFAULT_LYRIC_FORMAT_ORDER } from "@shared/types/lyrics";
 import type { LyricFormat } from "lyric-kit";
+import type { LyricSearchSong, LyricSourceSearchPage } from "@shared/types/lyrics";
 import type { Track } from "@shared/types/player";
 
 const formats: Record<string, LyricFormat> = {
@@ -23,6 +25,8 @@ interface Candidate {
   file: string;
   format: LyricFormat;
   artist: string;
+  title?: string;
+  artistName?: string;
 }
 
 type RepoIndex = Map<string, Candidate[]>;
@@ -144,7 +148,7 @@ const buildIndex = async (root: string): Promise<RepoIndex> => {
       if (fileId && keys.length === 0) keys.push("file:" + fileId);
       const titleKey = normalize(title);
       if (titleKey) keys.push("title:" + titleKey);
-      const candidate: Candidate = { file, format, artist: normalize(artist) };
+      const candidate: Candidate = { file, format, artist: normalize(artist), title, artistName: artist };
       for (const key of keys) {
         const list = index.get(key);
         if (list) list.push(candidate);
@@ -298,6 +302,80 @@ export const matchLocalLyric = async (
     if (!match) continue;
     const hit = await readById(platform, match.platformId, match.extra?.mid);
     if (hit) return hit;
+  }
+  return null;
+};
+
+/**
+ * 按标题与歌手词片搜索本地词库的所有候选，正文仍按需读取
+ * @param keyword - 模糊搜索词
+ * @param offset - 当前页起点
+ * @returns 至多五十条元数据与分页状态
+ */
+export const searchLocalLyricVersions = async (
+  keyword: string,
+  offset: number,
+): Promise<LyricSourceSearchPage> => {
+  const dirs = store.get("localLyric.repoDirs");
+  if (!dirs.length) return { items: [], hasMore: false, total: 0 };
+  const indexes = await Promise.all(dirs.map(getIndex));
+  const tokens = keyword.trim().split(/\s+/u).map(normalize).filter(Boolean);
+  const seen = new Set<string>();
+  const matches: Candidate[] = [];
+  for (const index of indexes) {
+    for (const [key, candidates] of index.entries()) {
+      if (!key.startsWith("title:")) continue;
+      for (const candidate of candidates) {
+        if (seen.has(candidate.file)) continue;
+        seen.add(candidate.file);
+        if (
+          tokens.every((token) =>
+            normalize((candidate.title ?? "") + (candidate.artistName ?? "")).includes(token),
+          )
+        ) {
+          matches.push(candidate);
+        }
+      }
+    }
+  }
+  const items = matches.slice(offset, offset + 50).map((candidate): LyricSearchSong => ({
+    id: createHash("sha256").update(candidate.file).digest("hex"),
+    title: candidate.title ?? "",
+    artists: candidate.artistName ? [candidate.artistName] : [],
+    duration: 0,
+  }));
+  return { items, total: matches.length, hasMore: offset + items.length < matches.length };
+};
+
+/**
+ * 按索引生成的身份读取本地词库版本，拒绝任意路径输入
+ * @param id - 搜索结果的文件身份
+ * @returns 版本正文与来源元数据
+ */
+export const readLocalLyricVersion = async (
+  id: string,
+): Promise<{ content: string; song: LyricSearchSong } | null> => {
+  const dirs = store.get("localLyric.repoDirs");
+  if (!dirs.length) return null;
+  const indexes = await Promise.all(dirs.map(getIndex));
+  for (const index of indexes) {
+    for (const [key, candidates] of index.entries()) {
+      if (!key.startsWith("title:")) continue;
+      for (const candidate of candidates) {
+        if (createHash("sha256").update(candidate.file).digest("hex") !== id) continue;
+        const result = await readFileAutoEncoding(candidate.file);
+        if (!result.trim()) return null;
+        return {
+          content: result,
+          song: {
+            id,
+            title: candidate.title ?? "",
+            artists: candidate.artistName ? [candidate.artistName] : [],
+            duration: 0,
+          },
+        };
+      }
+    }
   }
   return null;
 };
