@@ -8,9 +8,12 @@ const props = withDefaults(
     items: DropdownMenuItem[];
     /** 对齐方式 */
     alignOffset?: number;
+    /** 封面主题模式 */
+    cover?: boolean;
   }>(),
   {
     alignOffset: 0,
+    cover: false,
   },
 );
 
@@ -40,12 +43,24 @@ const handleSelect = (item: DropdownMenuItem): void => {
 };
 
 /** 内容区域样式 */
-const contentClass =
-  "min-w-32 max-w-52 rounded-lg bg-surface-bright shadow-lg p-1 text-sm data-[state=open]:animate-popover-in data-[state=closed]:animate-popover-out";
+const contentClass = computed(() =>
+  [
+    "min-w-32 max-w-52 rounded-lg shadow-lg p-1 text-sm data-[state=open]:animate-popover-in data-[state=closed]:animate-popover-out",
+    props.cover
+      ? "bg-black/55 backdrop-blur-xl backdrop-saturate-160 border border-solid border-white/10"
+      : "bg-surface-bright",
+  ].join(" "),
+);
 
 /** 菜单项样式 */
-const menuItemClass =
-  "flex items-center gap-2 px-2 py-1.5 rounded-md text-on-surface outline-none select-none cursor-pointer data-[highlighted]:bg-on-surface/12 data-[disabled]:opacity-40 data-[disabled]:pointer-events-none";
+const menuItemClass = computed(() =>
+  [
+    "flex items-center gap-2 px-2 py-1.5 rounded-md outline-none select-none cursor-pointer data-[disabled]:opacity-40 data-[disabled]:pointer-events-none",
+    props.cover
+      ? "text-cover data-[highlighted]:bg-cover/15"
+      : "text-on-surface data-[highlighted]:bg-on-surface/12",
+  ].join(" "),
+);
 </script>
 
 <template>
@@ -63,9 +78,13 @@ const menuItemClass =
         :class="contentClass"
       >
         <slot name="header" />
-        <SDivider v-if="$slots.header" class="mx-1.5 my-0.5" />
+        <SDivider v-if="$slots.header" class="mx-1.5 my-0.5" :class="cover && '!bg-cover/15'" />
         <template v-for="(item, index) in visibleItems" :key="item.key">
-          <SDivider v-if="item.separator && index > 0" class="mx-1.5 my-0.5" />
+          <SDivider
+            v-if="item.separator && index > 0"
+            class="mx-1.5 my-0.5"
+            :class="cover && '!bg-cover/15'"
+          />
           <!-- 子菜单 -->
           <ContextMenuSub v-if="item.children">
             <ContextMenuSubTrigger :disabled="item.disabled" :class="menuItemClass">
@@ -82,9 +101,12 @@ const menuItemClass =
                 :class="[contentClass, 'max-h-60 overflow-y-auto']"
               >
                 <template v-for="(child, childIndex) in item.children" :key="child.key">
-                  <SDivider v-if="child.separator && childIndex > 0" class="mx-1.5 my-0.5" />
+                  <SDivider
+                    v-if="child.separator && childIndex > 0"
+                    class="mx-1.5 my-0.5"
+                    :class="cover && '!bg-cover/15'"
+                  />
                   <ContextMenuItem
-                    v-else
                     :disabled="child.disabled"
                     :class="menuItemClass"
                     @select="handleSelect(child)"

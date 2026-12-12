@@ -513,7 +513,9 @@
       "showPronunciation": "Show Pronunciation",
       "hidePronunciation": "Hide Pronunciation",
       "showRuby": "Show Furigana",
-      "hideRuby": "Hide Furigana"
+      "hideRuby": "Hide Furigana",
+      "showOriginal": "Show Original",
+      "hideOriginal": "Hide Original"
     },
     "locateCurrentLyric": "Locate Current Lyric",
     "lyricCredit": "Written by:",
@@ -542,7 +544,8 @@
     },
     "repeatMode": {
       "list": "Repeat all",
-      "one": "Repeat one"
+      "one": "Repeat one",
+      "off": "Sequential"
     },
     "shuffleMode": {
       "on": "Shuffle on",
@@ -568,7 +571,36 @@
       "preferenceIgnored": "Lyrics manually selected",
       "apply": "Use these lyrics"
     },
-    "collapse": "Collapse Player"
+    "collapse": "Collapse Player",
+    "noLyric": "No lyrics",
+    "appleMenu": {
+      "downloadSong": "Download",
+      "favorite": "Favorite",
+      "unfavorite": "Unfavorite",
+      "goArtist": "Go to Artist",
+      "goAlbum": "Go to Album",
+      "shareLyric": "Share Lyrics",
+      "moreActions": "More Actions",
+      "lyricDisplay": "Lyric display",
+      "lyricSettings": "Lyric settings",
+      "lyrics": "Lyrics",
+      "outputSwitchFailed": "Couldn't switch audio output",
+      "collapse": "Collapse player",
+      "queue": "Play queue",
+      "progress": "Playback position",
+      "volume": "Volume",
+      "pause": "Pause"
+    },
+    "layoutSwitcher": {
+      "title": "Player Layout"
+    },
+    "lyricContext": {
+      "copyLine": "Copy this line",
+      "copyMenu": "Copy lyrics...",
+      "locate": "Locate current lyric",
+      "refresh": "Refresh lyrics",
+      "refreshed": "Reloading lyrics"
+    }
   },
   "lyricManager": {
     "trackTitle": "Lyric Management",
@@ -703,7 +735,7 @@
     "moreActions": "More actions",
     "copySource": "Copy lyric source",
     "copyFailed": "Copy failed",
-    "previewFailed": "Unable to play this preview source; close and try again",
+    "previewFailed": "Unable to play this preview source. Try again.",
     "pausePreview": "Pause preview",
     "playPreview": "Play preview",
     "translationTag": "Translation",
@@ -752,6 +784,27 @@
       "medium": "Medium",
       "low": "Low",
       "unknown": "Not rated"
+    },
+    "importSearch": "Search Lyrics",
+    "importText": "Import from Text",
+    "importFile": "Import from File",
+    "multiSourceSearchTitle": "Multi-Source Lyric Search",
+    "textImportTitle": "Import Lyrics from Text",
+    "textImportFormat": "Format",
+    "textImportFilename": "Filename",
+    "textImportPlaceholder": "Paste full LRC / TTML / YRC / QRC / LYS lyric content here",
+    "textImportConfirm": "Import & Save",
+    "textImportEmpty": "Please enter lyric text",
+    "previewSource": "Preview source",
+    "previewFollowing": "Following current playback",
+    "previewSession": "Independent preview",
+    "saveOffset": "Save offset",
+    "offsetLoadFailed": "Unable to read the lyric offset",
+    "matchReason": {
+      "bestMatch": "Best match",
+      "titleMatch": "Title match",
+      "artistMatch": "Artist match",
+      "durationClose": "Duration close"
     }
   },
   "song": {
@@ -951,6 +1004,12 @@
       "failed": "Failed",
       "canceled": "Canceled",
       "interrupted": "Interrupted"
+    },
+    "qualityDialog": {
+      "title": "Select Download Quality",
+      "description": "Choose download quality for \"{title}\"",
+      "dontAskAgain": "Don't ask again, use default quality",
+      "confirm": "Download"
     }
   },
   "daily": {
@@ -996,7 +1055,7 @@
       "general": "General",
       "player": "Player",
       "lyric": "Lyrics",
-      "externalLyric": "External Lyrics",
+      "externalLyric": "More Lyric Effects",
       "appearance": "Appearance",
       "hotkeys": "Hotkey Settings",
       "services": "Services",
@@ -1007,7 +1066,9 @@
       "plugins": "Plugin Manager",
       "other": "Other",
       "about": "About",
-      "platformConfig": "Platform Config"
+      "platformConfig": "Platform Config",
+      "servicesMore": "Services & More",
+      "storageDownload": "Download & Storage"
     },
     "section": {
       "platformLogin": "Platform Login",
@@ -1074,7 +1135,8 @@
       "lyricExtensions": "Lyric Extensions",
       "fullPlayer": "Player",
       "playerBackground": "Player Background",
-      "mediaStatistics": "Statistics scope"
+      "mediaStatistics": "Statistics scope",
+      "lyricSources": "Lyric Content & Sources"
     },
     "about": {
       "checkUpdate": "Check for Updates",
@@ -2029,10 +2091,13 @@
       "description": "Make dynamic backgrounds pulse with low-frequency beats (not available in Classic)"
     },
     "coverLayout": {
-      "label": "Cover Layout",
-      "description": "Cover presentation in the full-screen player",
+      "label": "Player Layout",
+      "description": "Choose the cover and controls layout for the full-screen player",
       "default": "Default",
-      "fullscreen": "Fullscreen"
+      "fullscreen": "Fullscreen",
+      "fullLyric": "Full Lyrics",
+      "apple": "Apple Music",
+      "spam": "SPAM Style"
     },
     "coverLyricRatio": {
       "label": "Cover/Lyrics Ratio",
@@ -2826,7 +2891,8 @@
       "classic": "Classic",
       "fullCover": "Fullscreen Cover",
       "fullLyric": "Fullscreen Lyrics",
-      "apple": "AM Style"
+      "apple": "AM Style",
+      "spam": "SPAM"
     },
     "ncmAccount": {
       "label": "NCM Account"
@@ -2858,6 +2924,44 @@
     "includeRemoteStats": {
       "label": "Include platforms and streaming in statistics",
       "description": "Include played platform and streaming tracks and synced streaming libraries. Turning this off shows local statistics and keeps playback history"
+    },
+    "sectionGroup": {
+      "themeStyle": "Theme & Appearance",
+      "interfaceLayout": "Interface & Now Playing",
+      "playbackExperience": "Playback Experience",
+      "audioAndDevice": "Audio & Device",
+      "lyricSourceGroup": "Sources & Management",
+      "lyricAppearanceGroup": "Style & Display",
+      "externalLyricWindows": "External Lyric Windows",
+      "advancedLyricEffects": "Advanced Effects & Layout",
+      "download": "Downloads",
+      "localCache": "Local & Cache",
+      "networkServices": "Network & Integrations",
+      "shortcutsOther": "Shortcuts & Other"
+    },
+    "appearancePreview": {
+      "mode": "Theme mode",
+      "accentColor": "Accent color"
+    },
+    "doubleClickPlayBehavior": {
+      "label": "Double-Click Play Behavior",
+      "description": "Behavior when double-clicking a track in playlists, search, or library",
+      "current": "Insert & Play",
+      "all": "Replace Playlist"
+    },
+    "preserveAppleSyllableSpacing": {
+      "label": "Preserve Apple Music syllable spacing",
+      "description": "Keep the original spacing in Apple Music lyrics when forcing syllable separation globally"
+    },
+    "lyricVersionSpacing": {
+      "label": "Version spacing",
+      "auto": "Use global setting",
+      "original": "Original spacing",
+      "spaces": "Force spaces"
+    },
+    "askQualityBeforeDownload": {
+      "label": "Ask Quality Before Download",
+      "description": "Prompt to choose audio quality when downloading from the player; when off, use default quality"
     }
   },
   "collection": {

@@ -4,6 +4,12 @@ import type { SettingCategory } from "@/types/settings-schema";
 import DeviceSelector from "@/components/settings/custom/DeviceSelector.vue";
 import { isWin } from "@/utils/config";
 import IconLucidePlay from "~icons/lucide/play";
+import IconLucideListMusic from "~icons/lucide/list-music";
+import IconLucideMusic from "~icons/lucide/music";
+import IconLucideShuffle from "~icons/lucide/shuffle";
+import IconLucideRadio from "~icons/lucide/radio";
+import IconLucideAudioLines from "~icons/lucide/audio-lines";
+import IconLucideVolume2 from "~icons/lucide/volume-2";
 import { getActiveDeviceId } from "@/core/player";
 import { setDeviceVolume } from "@/services/deviceVolume";
 import { useStatusStore } from "@/stores/status";
@@ -15,6 +21,8 @@ const playerCategory: SettingCategory = {
   sections: [
     {
       id: "playControl",
+      icon: IconLucidePlay,
+      group: "settings.sectionGroup.playbackExperience",
       items: [
         {
           key: "autoPlay",
@@ -57,24 +65,16 @@ const playerCategory: SettingCategory = {
     },
     {
       id: "playBehavior",
+      icon: IconLucideListMusic,
+      group: "settings.sectionGroup.playbackExperience",
       items: [
         {
-          key: "searchPlayBehavior",
+          key: "doubleClickPlayBehavior",
           type: "select",
-          binding: { store: "settings", path: "player.searchPlayBehavior" },
+          binding: { store: "settings", path: "player.doubleClickPlayBehavior" },
           options: [
-            { value: "current", labelKey: "settings.searchPlayBehavior.current" },
-            { value: "all", labelKey: "settings.searchPlayBehavior.all" },
-          ],
-          defaultValue: "current",
-        },
-        {
-          key: "songListPlayBehavior",
-          type: "select",
-          binding: { store: "settings", path: "player.songListPlayBehavior" },
-          options: [
-            { value: "current", labelKey: "settings.songListPlayBehavior.current" },
-            { value: "all", labelKey: "settings.songListPlayBehavior.all" },
+            { value: "current", labelKey: "settings.doubleClickPlayBehavior.current" },
+            { value: "all", labelKey: "settings.doubleClickPlayBehavior.all" },
           ],
           defaultValue: "current",
         },
@@ -82,6 +82,8 @@ const playerCategory: SettingCategory = {
     },
     {
       id: "audioSource",
+      icon: IconLucideMusic,
+      group: "settings.sectionGroup.audioAndDevice",
       items: [
         {
           key: "songLevel",
@@ -130,6 +132,8 @@ const playerCategory: SettingCategory = {
     },
     {
       id: "playbackTransition",
+      icon: IconLucideShuffle,
+      group: "settings.sectionGroup.playbackExperience",
       tag: { text: "Beta" },
       items: [
         {
@@ -138,6 +142,7 @@ const playerCategory: SettingCategory = {
           binding: { store: "settings", path: "player.transitionMode" },
           options: [
             { value: "none", labelKey: "settings.transitionMode.none" },
+            { value: "gapless", labelKey: "settings.transitionMode.gapless" },
             { value: "crossfade", labelKey: "settings.transitionMode.crossfade" },
             {
               value: "automix",
@@ -194,6 +199,8 @@ const playerCategory: SettingCategory = {
     },
     {
       id: "musicSpectrum",
+      icon: IconLucideAudioLines,
+      group: "settings.sectionGroup.playbackExperience",
       tag: { text: "Beta" },
       items: [
         {
@@ -225,6 +232,8 @@ const playerCategory: SettingCategory = {
 
     {
       id: "device",
+      icon: IconLucideVolume2,
+      group: "settings.sectionGroup.audioAndDevice",
       items: [
         {
           key: "outputDevice",

@@ -5,7 +5,7 @@ const { t } = useI18n();
 const manager = useLyricTrackManagerDialog();
 </script>
 <template>
-  <SButton variant="secondary" @click="manager.showDatabase">
+  <SButton type="primary" variant="secondary" size="small" @click="manager.showDatabase">
     {{ t("lyricManager.openDatabase") }}
   </SButton>
 </template>

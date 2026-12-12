@@ -513,7 +513,9 @@
       "showPronunciation": "显示发音",
       "hidePronunciation": "隐藏发音",
       "showRuby": "显示假名注音",
-      "hideRuby": "隐藏假名注音"
+      "hideRuby": "隐藏假名注音",
+      "showOriginal": "显示原文",
+      "hideOriginal": "隐藏原文"
     },
     "locateCurrentLyric": "定位当前歌词",
     "lyricCredit": "创作者：",
@@ -542,7 +544,8 @@
     },
     "repeatMode": {
       "list": "列表循环",
-      "one": "单曲循环"
+      "one": "单曲循环",
+      "off": "顺序播放"
     },
     "shuffleMode": {
       "on": "随机播放",
@@ -568,7 +571,36 @@
       "preferenceIgnored": "已手动选择歌词",
       "apply": "使用此歌词"
     },
-    "collapse": "收起播放器"
+    "collapse": "收起播放器",
+    "noLyric": "暂无歌词",
+    "appleMenu": {
+      "downloadSong": "下载歌曲",
+      "favorite": "收藏",
+      "unfavorite": "取消收藏",
+      "goArtist": "前往艺人",
+      "goAlbum": "前往专辑",
+      "shareLyric": "分享歌词",
+      "moreActions": "更多操作",
+      "lyricDisplay": "歌词显示",
+      "lyricSettings": "歌词设置",
+      "lyrics": "歌词",
+      "outputSwitchFailed": "无法切换输出设备",
+      "collapse": "收起播放器",
+      "queue": "播放队列",
+      "progress": "播放进度",
+      "volume": "音量",
+      "pause": "暂停"
+    },
+    "layoutSwitcher": {
+      "title": "播放器布局"
+    },
+    "lyricContext": {
+      "copyLine": "复制本行歌词",
+      "copyMenu": "复制歌词菜单",
+      "locate": "定位当前歌词",
+      "refresh": "刷新歌词",
+      "refreshed": "正在重新加载歌词"
+    }
   },
   "lyricManager": {
     "trackTitle": "歌词管理",
@@ -703,7 +735,7 @@
     "moreActions": "更多操作",
     "copySource": "复制歌词原文",
     "copyFailed": "复制失败",
-    "previewFailed": "无法播放试听音源，请关闭后重试",
+    "previewFailed": "无法播放试听音源，请重试",
     "pausePreview": "暂停预览",
     "playPreview": "播放预览",
     "translationTag": "翻译",
@@ -752,6 +784,27 @@
       "medium": "中等",
       "low": "低匹配",
       "unknown": "未评估"
+    },
+    "importSearch": "搜索歌词",
+    "importText": "文本导入歌词",
+    "importFile": "文件导入歌词",
+    "multiSourceSearchTitle": "多来源搜索歌词",
+    "textImportTitle": "从文本导入歌词",
+    "textImportFormat": "歌词格式",
+    "textImportFilename": "保存文件名",
+    "textImportPlaceholder": "在此粘贴完整的 LRC / TTML / YRC / QRC / LYS 歌词文本",
+    "textImportConfirm": "保存导入",
+    "textImportEmpty": "请输入歌词文本",
+    "previewSource": "预览来源",
+    "previewFollowing": "跟随当前播放",
+    "previewSession": "独立试听",
+    "saveOffset": "保存偏移",
+    "offsetLoadFailed": "读取歌词偏移失败",
+    "matchReason": {
+      "bestMatch": "最佳匹配",
+      "titleMatch": "歌名一致",
+      "artistMatch": "歌手一致",
+      "durationClose": "时长接近"
     }
   },
   "song": {
@@ -951,6 +1004,12 @@
       "failed": "失败",
       "canceled": "已取消",
       "interrupted": "已中断"
+    },
+    "qualityDialog": {
+      "title": "选择下载音质",
+      "description": "为「{title}」选择要下载的音质",
+      "dontAskAgain": "不再询问，后续按默认音质下载",
+      "confirm": "开始下载"
     }
   },
   "daily": {
@@ -996,7 +1055,7 @@
       "general": "常规设置",
       "player": "播放设置",
       "lyric": "歌词设置",
-      "externalLyric": "外部歌词",
+      "externalLyric": "更多歌词效果",
       "appearance": "外观设置",
       "hotkeys": "快捷键配置",
       "services": "网络与服务",
@@ -1007,7 +1066,9 @@
       "plugins": "插件管理",
       "other": "其他设置",
       "about": "关于软件",
-      "platformConfig": "平台配置"
+      "platformConfig": "平台配置",
+      "servicesMore": "服务与更多",
+      "storageDownload": "下载与存储"
     },
     "section": {
       "platformLogin": "平台登录",
@@ -1074,7 +1135,8 @@
       "lyricExtensions": "歌词扩展",
       "fullPlayer": "播放器",
       "playerBackground": "播放器背景",
-      "mediaStatistics": "统计范围"
+      "mediaStatistics": "统计范围",
+      "lyricSources": "歌词内容与来源"
     },
     "about": {
       "checkUpdate": "检查更新",
@@ -2029,10 +2091,13 @@
       "description": "使动态背景随音乐低频节拍产生脉动效果（经典版不支持）"
     },
     "coverLayout": {
-      "label": "封面布局",
-      "description": "全屏播放器封面的呈现方式",
+      "label": "播放器布局",
+      "description": "选择全屏播放器的封面和操作布局",
       "default": "默认",
-      "fullscreen": "全屏封面"
+      "fullscreen": "全屏封面",
+      "fullLyric": "全屏歌词",
+      "apple": "Apple Music",
+      "spam": "SPAM 风格"
     },
     "coverLyricRatio": {
       "label": "封面/歌词占比",
@@ -2826,7 +2891,8 @@
       "classic": "经典默认",
       "fullCover": "全屏封面",
       "fullLyric": "全屏歌词",
-      "apple": "AM 风格"
+      "apple": "AM 风格",
+      "spam": "SPAM 布局"
     },
     "ncmAccount": {
       "label": "NCM 账号"
@@ -2858,6 +2924,44 @@
     "includeRemoteStats": {
       "label": "平台与流媒体参与统计",
       "description": "统计已播放的平台和流媒体曲目及已同步的流媒体曲库，关闭后仅统计本地媒体，保留播放历史"
+    },
+    "sectionGroup": {
+      "themeStyle": "主题与外观",
+      "interfaceLayout": "界面与播放页",
+      "playbackExperience": "播放体验",
+      "audioAndDevice": "音源与设备",
+      "lyricSourceGroup": "歌词来源与管理",
+      "lyricAppearanceGroup": "歌词样式与显示",
+      "externalLyricWindows": "外部歌词窗口",
+      "advancedLyricEffects": "高级动效与布局",
+      "download": "下载配置",
+      "localCache": "本地与缓存",
+      "networkServices": "网络与集成",
+      "shortcutsOther": "快捷键与其他"
+    },
+    "appearancePreview": {
+      "mode": "主题模式",
+      "accentColor": "主题强调色"
+    },
+    "doubleClickPlayBehavior": {
+      "label": "双击播放行为",
+      "description": "在歌单、搜索或曲库中双击歌曲时的播放方式",
+      "current": "插播",
+      "all": "替换播放列表"
+    },
+    "preserveAppleSyllableSpacing": {
+      "label": "Apple 词源保留原版分词",
+      "description": "全局强制分隔时，Apple Music 歌词默认沿用原版分词"
+    },
+    "lyricVersionSpacing": {
+      "label": "版本分词",
+      "auto": "跟随全局",
+      "original": "原版分词",
+      "spaces": "强制空格"
+    },
+    "askQualityBeforeDownload": {
+      "label": "下载前询问音质",
+      "description": "在播放页点击下载时弹窗选择音质，关闭后直接按默认音质下载"
     }
   },
   "collection": {

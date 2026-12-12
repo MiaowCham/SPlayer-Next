@@ -1,9 +1,21 @@
-import type { SettingSection } from "@/types/settings-schema";
+import type { SettingCategory, SettingSection } from "@/types/settings-schema";
 import { useSettingsStore } from "@/stores/settings";
 import { isMac } from "@/utils/config";
+import IconLucideMonitor from "~icons/lucide/monitor";
+import IconLucideSparkles from "~icons/lucide/sparkles";
+import IconLucideRectangleHorizontal from "~icons/lucide/rectangle-horizontal";
+import IconLucidePanelBottom from "~icons/lucide/panel-bottom";
+import IconLucideWandSparkles from "~icons/lucide/wand-sparkles";
+import IconLucideActivity from "~icons/lucide/activity";
+import IconLucideSlidersHorizontal from "~icons/lucide/sliders-horizontal";
+
+/** 当前歌词引擎 */
+const lyricEngine = () => useSettingsStore().lyric.engine;
 
 export const desktopLyricSection: SettingSection = {
   id: "desktopLyric",
+  icon: IconLucideMonitor,
+  group: "settings.sectionGroup.externalLyricWindows",
   tag: { text: "Beta" },
   items: [
     {
@@ -11,34 +23,6 @@ export const desktopLyricSection: SettingSection = {
       type: "switch",
       binding: { store: "settings", path: "isDesktopLyricOpen" },
       defaultValue: false,
-    },
-    {
-      key: "desktopLyricOrientation",
-      type: "select",
-      binding: { store: "settings", path: "system.desktopLyric.orientation" },
-      options: [
-        { value: "horizontal", labelKey: "settings.desktopLyricOrientation.horizontal" },
-        { value: "vertical", labelKey: "settings.desktopLyricOrientation.vertical" },
-      ],
-      defaultValue: "horizontal",
-    },
-    {
-      key: "desktopLyricAlign",
-      type: "select",
-      binding: { store: "settings", path: "system.desktopLyric.align" },
-      get options() {
-        const vertical = useSettingsStore().system.desktopLyric.orientation === "vertical";
-        return [
-          { value: "left", labelKey: `settings.desktopLyricAlign.${vertical ? "top" : "left"}` },
-          { value: "center", labelKey: "settings.desktopLyricAlign.center" },
-          {
-            value: "right",
-            labelKey: `settings.desktopLyricAlign.${vertical ? "bottom" : "right"}`,
-          },
-          { value: "justify", labelKey: "settings.desktopLyricAlign.justify" },
-        ];
-      },
-      defaultValue: "center",
     },
     {
       key: "desktopLyricFontSize",
@@ -67,9 +51,33 @@ export const desktopLyricSection: SettingSection = {
       defaultValue: true,
     },
     {
+      key: "desktopLyricAlign",
+      type: "select",
+      binding: { store: "settings", path: "system.desktopLyric.align" },
+      get options() {
+        const vertical = useSettingsStore().system.desktopLyric.orientation === "vertical";
+        return [
+          { value: "left", labelKey: `settings.desktopLyricAlign.${vertical ? "top" : "left"}` },
+          { value: "center", labelKey: "settings.desktopLyricAlign.center" },
+          {
+            value: "right",
+            labelKey: `settings.desktopLyricAlign.${vertical ? "bottom" : "right"}`,
+          },
+          { value: "justify", labelKey: "settings.desktopLyricAlign.justify" },
+        ];
+      },
+      defaultValue: "center",
+    },
+    {
       key: "desktopLyricWordByWord",
       type: "switch",
       binding: { store: "settings", path: "system.desktopLyric.wordByWord" },
+      defaultValue: true,
+    },
+    {
+      key: "desktopLyricAutoGenerateWordByWord",
+      type: "switch",
+      binding: { store: "settings", path: "system.desktopLyric.autoGenerateWordByWord" },
       defaultValue: true,
     },
     {
@@ -153,6 +161,8 @@ export const desktopLyricSection: SettingSection = {
 
 export const dynamicIslandSection: SettingSection = {
   id: "dynamicIsland",
+  icon: IconLucideRectangleHorizontal,
+  group: "settings.sectionGroup.externalLyricWindows",
   tag: { text: "Beta" },
   items: [
     {
@@ -269,6 +279,8 @@ export const dynamicIslandSection: SettingSection = {
 /** Win 平台限定 */
 export const taskbarLyricSection: SettingSection = {
   id: "taskbarLyric",
+  icon: IconLucidePanelBottom,
+  group: "settings.sectionGroup.externalLyricWindows",
   tag: { text: "Beta" },
   items: [
     {
@@ -396,3 +408,236 @@ export const taskbarLyricSection: SettingSection = {
     },
   ],
 };
+
+export const lyricAMLLOptimizeSection: SettingSection = {
+  id: "lyricAMLLOptimize",
+  icon: IconLucideWandSparkles,
+  group: "settings.sectionGroup.advancedLyricEffects",
+  visible: () => lyricEngine() === "amll",
+  items: [
+    {
+      key: "amllCleanUnintentionalOverlaps",
+      type: "switch",
+      binding: { store: "settings", path: "lyric.amllCleanUnintentionalOverlaps" },
+      defaultValue: true,
+    },
+    {
+      key: "amllTryAdvanceStartTime",
+      type: "switch",
+      binding: { store: "settings", path: "lyric.amllTryAdvanceStartTime" },
+      defaultValue: true,
+    },
+    {
+      key: "amllSyncMainAndBackgroundLines",
+      type: "switch",
+      binding: { store: "settings", path: "lyric.amllSyncMainAndBackgroundLines" },
+      defaultValue: true,
+    },
+    {
+      key: "amllNormalizeSpaces",
+      type: "switch",
+      binding: { store: "settings", path: "lyric.amllNormalizeSpaces" },
+      defaultValue: true,
+    },
+    {
+      key: "amllResetLineTimestamps",
+      type: "switch",
+      binding: { store: "settings", path: "lyric.amllResetLineTimestamps" },
+      defaultValue: true,
+    },
+  ],
+};
+
+export const lyricSpringSection: SettingSection = {
+  id: "lyricSpring",
+  icon: IconLucideActivity,
+  group: "settings.sectionGroup.advancedLyricEffects",
+  items: [
+    {
+      key: "springPreset",
+      type: "select",
+      binding: { store: "settings", path: "lyric.springPreset" },
+      options: [
+        { value: "default", labelKey: "settings.springPreset.default" },
+        { value: "smooth", labelKey: "settings.springPreset.smooth" },
+        { value: "responsive", labelKey: "settings.springPreset.responsive" },
+        { value: "jello", labelKey: "settings.springPreset.jello" },
+        { value: "heavy", labelKey: "settings.springPreset.heavy" },
+        { value: "noBounce", labelKey: "settings.springPreset.noBounce" },
+        { value: "custom", labelKey: "settings.springPreset.custom" },
+      ],
+      defaultValue: "default",
+      visible: () => lyricEngine() === "physics",
+      childrenCondition: () => useSettingsStore().lyric.springPreset === "custom",
+      children: [
+        {
+          key: "springMass",
+          type: "slider",
+          binding: { store: "settings", path: "lyric.springMass" },
+          min: 0.1,
+          max: 5,
+          step: 0.1,
+          defaultValue: 0.9,
+          marks: { 0.1: "0.1", 0.9: "0.9", 5: "5" },
+        },
+        {
+          key: "springDamping",
+          type: "slider",
+          binding: { store: "settings", path: "lyric.springDamping" },
+          min: 1,
+          max: 50,
+          step: 0.5,
+          defaultValue: 15,
+          marks: { 1: "1", 15: "15", 50: "50" },
+        },
+        {
+          key: "springStiffness",
+          type: "slider",
+          binding: { store: "settings", path: "lyric.springStiffness" },
+          min: 10,
+          max: 300,
+          step: 5,
+          defaultValue: 90,
+          marks: { 10: "10", 90: "90", 300: "300" },
+        },
+      ],
+    },
+    {
+      key: "useAMSpring",
+      type: "switch",
+      binding: { store: "settings", path: "lyric.useAMSpring" },
+      defaultValue: true,
+      visible: () => lyricEngine() === "amll",
+      hideChildren: true,
+      childrenCondition: () => useSettingsStore().lyric.useAMSpring,
+      children: [
+        {
+          key: "amllVerticalSpringMass",
+          type: "slider",
+          binding: { store: "settings", path: "lyric.amllVerticalSpringMass" },
+          min: 0.1,
+          max: 5,
+          step: 0.1,
+          defaultValue: 1,
+          marks: { 0.1: "0.1", 1: "1", 5: "5" },
+        },
+        {
+          key: "amllVerticalSpringDamping",
+          type: "slider",
+          binding: { store: "settings", path: "lyric.amllVerticalSpringDamping" },
+          min: 0,
+          max: 40,
+          step: 0.5,
+          defaultValue: 15,
+          marks: { 0: "0", 15: "15", 40: "40" },
+        },
+        {
+          key: "amllVerticalSpringStiffness",
+          type: "slider",
+          binding: { store: "settings", path: "lyric.amllVerticalSpringStiffness" },
+          min: 1,
+          max: 300,
+          step: 1,
+          defaultValue: 100,
+          marks: { 1: "1", 100: "100", 300: "300" },
+        },
+        {
+          key: "amllVerticalSpringSoft",
+          type: "switch",
+          binding: { store: "settings", path: "lyric.amllVerticalSpringSoft" },
+          defaultValue: false,
+        },
+        {
+          key: "amllScaleSpringMass",
+          type: "slider",
+          binding: { store: "settings", path: "lyric.amllScaleSpringMass" },
+          min: 0.1,
+          max: 5,
+          step: 0.1,
+          defaultValue: 1,
+          marks: { 0.1: "0.1", 1: "1", 5: "5" },
+        },
+        {
+          key: "amllScaleSpringDamping",
+          type: "slider",
+          binding: { store: "settings", path: "lyric.amllScaleSpringDamping" },
+          min: 0,
+          max: 40,
+          step: 0.5,
+          defaultValue: 20,
+          marks: { 0: "0", 20: "20", 40: "40" },
+        },
+        {
+          key: "amllScaleSpringStiffness",
+          type: "slider",
+          binding: { store: "settings", path: "lyric.amllScaleSpringStiffness" },
+          min: 1,
+          max: 300,
+          step: 1,
+          defaultValue: 100,
+          marks: { 1: "1", 100: "100", 300: "300" },
+        },
+        {
+          key: "amllScaleSpringSoft",
+          type: "switch",
+          binding: { store: "settings", path: "lyric.amllScaleSpringSoft" },
+          defaultValue: false,
+        },
+      ],
+    },
+  ],
+};
+
+export const lyricLayoutSection: SettingSection = {
+  id: "lyricLayout",
+  icon: IconLucideSlidersHorizontal,
+  group: "settings.sectionGroup.advancedLyricEffects",
+  items: [
+    {
+      key: "alignPosition",
+      type: "slider",
+      binding: { store: "settings", path: "lyric.alignPosition" },
+      min: 0.1,
+      max: 0.9,
+      step: 0.05,
+      defaultValue: 0.35,
+      marks: { 0.1: "0.1", 0.35: "0.35", 0.9: "0.9" },
+    },
+    {
+      key: "wordFadeWidth",
+      type: "slider",
+      binding: { store: "settings", path: "lyric.wordFadeWidth" },
+      min: 0.1,
+      max: 1,
+      step: 0.1,
+      defaultValue: 0.5,
+      marks: { 0.1: "0.1", 0.5: "0.5", 1: "1" },
+    },
+    {
+      key: "inactiveAlpha",
+      type: "slider",
+      binding: { store: "settings", path: "lyric.inactiveAlpha" },
+      min: 0,
+      max: 1,
+      step: 0.05,
+      defaultValue: 0.2,
+      marks: { 0: "0", 0.2: "0.2", 1: "1" },
+      visible: () => lyricEngine() === "physics",
+    },
+  ],
+};
+
+const externalLyricCategory: SettingCategory = {
+  id: "externalLyric",
+  icon: IconLucideSparkles,
+  sections: [
+    desktopLyricSection,
+    dynamicIslandSection,
+    ...(navigator.platform.startsWith("Win") ? [taskbarLyricSection] : []),
+    lyricAMLLOptimizeSection,
+    lyricSpringSection,
+    lyricLayoutSection,
+  ],
+};
+
+export default externalLyricCategory;

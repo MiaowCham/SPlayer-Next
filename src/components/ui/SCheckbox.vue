@@ -18,6 +18,8 @@ export interface SCheckboxProps {
   size?: SCheckSize;
   /** 文本标签 */
   label?: string;
+  /** 封面主题模式 */
+  cover?: boolean;
 }
 
 const props = withDefaults(defineProps<SCheckboxProps>(), {
@@ -28,6 +30,7 @@ const props = withDefaults(defineProps<SCheckboxProps>(), {
   disabled: false,
   size: undefined,
   label: "",
+  cover: false,
 });
 
 const emit = defineEmits<{
@@ -100,7 +103,9 @@ const onKeydown = (event: KeyboardEvent): void => {
         'rounded-[5px]',
         checked || indeterminate
           ? 'bg-primary border-primary text-on-primary'
-          : 'bg-transparent border-on-surface/35 text-transparent hover:border-on-surface/55',
+          : cover
+            ? 'bg-transparent border-cover/40 text-transparent hover:border-cover/65'
+            : 'bg-transparent border-on-surface/35 text-transparent hover:border-on-surface/55',
       ]"
       @keydown="onKeydown"
     >
@@ -113,7 +118,7 @@ const onKeydown = (event: KeyboardEvent): void => {
         :class="[iconSizeClassMap[mergedSize], 'pointer-events-none']"
       />
     </span>
-    <span v-if="hasLabel" class="text-sm text-on-surface">
+    <span v-if="hasLabel" class="text-sm" :class="cover ? 'text-cover' : 'text-on-surface'">
       <slot>{{ label }}</slot>
     </span>
   </label>

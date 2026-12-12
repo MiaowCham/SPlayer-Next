@@ -119,6 +119,20 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
+/**
+ * 挂载第一组歌词并只记录本次建立的遮罩
+ * @param player - 创建好的 AMLL 播放器
+ * @returns 当前歌词行
+ */
+const mountFirstLine = (player: LyricPlayer) => {
+  document.body.appendChild(player.getElement());
+  const group = player.currentLyricGroups[0];
+  group.hide();
+  animations = [];
+  group.show();
+  return group.mainLine;
+};
+
 describe("AMLL 独立发音遮罩", () => {
   it("暂停时开关注音不改原数据，重建歌词沿用父组件的展示时间", async () => {
     const source = makeLine();
@@ -149,10 +163,7 @@ describe("AMLL 独立发音遮罩", () => {
     player.setOptimizeOptions({ normalizeSpaces: false, resetLineTimestamps: false });
     const hookedLine = { ...makeLine(), __amllIndependentMainWordMask: true };
     player.setLyricLines([hookedLine]);
-    const line = player.currentLyricGroups[0].mainLine;
-    line.show();
-    animations = [];
-    line.updateMaskImageSync();
+    mountFirstLine(player);
     const masks = animations.filter(({ options }) => options.id?.startsWith("fade-word"));
     expect(masks).toHaveLength(4);
     // 40px 文字、两侧各 8px 留白、20px 渐变；留白不能被当成下一词的推进距离。
@@ -196,10 +207,7 @@ describe("AMLL 独立发音遮罩", () => {
     player.setOptimizeOptions({ normalizeSpaces: false, resetLineTimestamps: false });
     const hookedLine = { ...data, __amllIndependentRomanWordMask: true };
     player.setLyricLines([hookedLine]);
-    const line = player.currentLyricGroups[0].mainLine;
-    line.show();
-    animations = [];
-    line.updateMaskImageSync();
+    const line = mountFirstLine(player);
     expect(line.getElement().querySelectorAll("[data-start-time]")).toHaveLength(2);
     expect(line.getElement().textContent).toContain("好");
     const masks = animations.filter(({ options }) => options.id?.startsWith("fade-word"));
@@ -217,10 +225,7 @@ describe("AMLL 独立发音遮罩", () => {
     player.setOptimizeOptions({ normalizeSpaces: false, resetLineTimestamps: false });
     const hookedLine = { ...lineData, __amllIndependentRomanWordMask: true };
     player.setLyricLines([hookedLine]);
-    const line = player.currentLyricGroups[0].mainLine;
-    line.show();
-    animations = [];
-    line.updateMaskImageSync();
+    mountFirstLine(player);
     const masks = animations.filter(({ options }) => options.id?.startsWith("fade-word"));
     expect(masks).toHaveLength(4);
     for (const { frames } of masks) {
@@ -234,10 +239,7 @@ describe("AMLL 独立发音遮罩", () => {
       player = new LyricPlayer();
       player.setOptimizeOptions({ normalizeSpaces: false, resetLineTimestamps: false });
       player.setLyricLines([{ ...makeLine(), [flag]: true }]);
-      const line = player.currentLyricGroups[0].mainLine;
-      line.show();
-      animations = [];
-      line.updateMaskImageSync();
+      mountFirstLine(player);
 
       const masks = animations.filter(({ options }) => options.id?.startsWith("fade-word"));
       expect(masks).toHaveLength(4);
@@ -260,7 +262,7 @@ describe("AMLL 独立发音遮罩", () => {
       const atWordEnd = firstRoman.frames.find((frame) => frame.offset === 0.25);
       expect(Number.parseFloat(String(atWordEnd?.maskPosition))).toBeLessThan(0);
       const oldMasks = [...masks];
-      line.updateMaskImageSync();
+      player.setWordFadeWidth(0.6);
       for (const { animation } of oldMasks) expect(animation.cancel).toHaveBeenCalled();
       player.setCurrentTime(1500, true);
       player.pause();
@@ -276,14 +278,10 @@ describe("AMLL 独立发音遮罩", () => {
 
   it("关闭设置时保留原始词容器与单层遮罩", () => {
     player = new LyricPlayer();
-    document.body.appendChild(player.getElement());
     player.setLyricLines([makeLine()]);
-    const line = player.currentLyricGroups[0].mainLine;
-    line.show();
+    const line = mountFirstLine(player);
     expect(line.getElement().querySelector(".amll-main-mask")).toBeNull();
     expect(line.getElement().querySelector(".amll-roman-mask")).toBeNull();
-    animations = [];
-    line.updateMaskImageSync();
     expect(animations.filter(({ options }) => options.id?.startsWith("fade-word"))).toHaveLength(2);
   });
 });
@@ -511,14 +509,52 @@ describe("AMLL 效果设置 hook", () => {
     );
     const cjkDisabled = { ...makeLine(), __amllDisableCjkEmphasis: true };
     player.setLyricLines([cjkDisabled]);
-    animations = [];
-    player.currentLyricGroups[0].mainLine.show();
+    mountFirstLine(player);
     expect(animations.some(({ options }) => options.id?.startsWith("fade-word"))).toBe(true);
     expect(animations.some(({ options }) => options.id?.startsWith("emphasize"))).toBe(false);
   });
 });
 
 describe.each(["ESM", "CommonJS"] as const)("%s 的 AMLL 高亮", (entry) => {
+  it("暂停后跳回视口外的旧行时按当前时间重建遮罩", () => {
+    const Player =
+      entry === "ESM"
+        ? LyricPlayer
+        : (
+            createRequire(import.meta.url)(
+              "@applemusic-like-lyrics/core",
+            ) as typeof import("@applemusic-like-lyrics/core")
+          ).LyricPlayer;
+    player = new Player();
+    document.body.appendChild(player.getElement());
+    player.setOptimizeOptions({ normalizeSpaces: false, resetLineTimestamps: false });
+    player.setLyricLines([makeLine(), makeLine(6000, 10000), makeLine(16000, 20000)]);
+    player.setCurrentTime(3500, true);
+    const group = player.currentLyricGroups[0];
+    group.show();
+    const masks = animations.filter(
+      ({ element, options }) =>
+        group.getElement().contains(element) && options.id?.startsWith("fade-word"),
+    );
+    expect(masks).toHaveLength(2);
+    expect(masks.every(({ animation }) => animation.currentTime === 3500)).toBe(true);
+
+    player.pause();
+    group.hide();
+    expect(masks.every(({ animation }) => vi.mocked(animation.cancel).mock.calls.length > 0)).toBe(
+      true,
+    );
+
+    player.setCurrentTime(17500, true);
+    player.resume();
+    player.setCurrentTime(250, true);
+    animations = [];
+    group.show();
+    const rebuilt = animations.filter(({ options }) => options.id?.startsWith("fade-word"));
+    expect(rebuilt).toHaveLength(2);
+    expect(rebuilt.every(({ animation }) => animation.currentTime === 250)).toBe(true);
+  });
+
   it.each(["ttml", "lrcn", "qrc"] as const)(
     "%s 解析后不会点亮两条重叠主行之间已经结束的行",
     (format) => {

@@ -24,3 +24,9 @@
 参考版本：`a67c4e2efc616b164ca001e1a4bb306fb3f606b8`（2026-08-25）。
 原项目采用 AGPL-3.0-or-later；本项目同样采用 AGPL-3.0，因此该改写实现按
 AGPL-3.0-or-later 提供。完整许可证文本见本仓库 [LICENSE](LICENSE)。
+
+## 日语发音词典（本地维护）
+
+- Kuromoji.js 0.1.2（kuromoji-0.1.2）: https://github.com/takuyaa/kuromoji.js ，Apache-2.0，public/licenses/kuromoji-apache.txt
+- IPADIC mecab-ipadic-2.7.0-20070801: 上述项目 NOTICE.md，原始权利声明见 public/licenses/kuromoji-ipadic.txt
+- WanaKana 5.3.1: https://github.com/WaniKani/WanaKana ，MIT，public/licenses/wanakana.txt

@@ -2,25 +2,31 @@ import type { SettingCategory } from "@/types/settings-schema";
 import { LOCALES } from "@shared/types/settings";
 import StorageManager from "@/components/settings/custom/StorageManager.vue";
 import IconLucideCog from "~icons/lucide/cog";
+import IconLucideSlidersHorizontal from "~icons/lucide/sliders-horizontal";
+import IconLucideDatabaseBackup from "~icons/lucide/database-backup";
 
 const generalCategory: SettingCategory = {
   id: "general",
   icon: IconLucideCog,
-  sections: [
+  items: [
     {
-      id: "language",
-      items: [
-        {
-          key: "language",
-          type: "select",
-          binding: { store: "settings", path: "locale" },
-          options: LOCALES.map(({ value, label }) => ({ value, label })),
-          defaultValue: "zh-CN",
-        },
-      ],
+      key: "language",
+      type: "select",
+      binding: { store: "settings", path: "locale" },
+      options: LOCALES.map(({ value, label }) => ({ value, label })),
+      defaultValue: "zh-CN",
     },
     {
+      key: "showPerformanceMonitor",
+      type: "switch",
+      binding: { store: "settings", path: "appearance.showPerformanceMonitor" },
+      defaultValue: false,
+    },
+  ],
+  sections: [
+    {
       id: "systemConfig",
+      icon: IconLucideSlidersHorizontal,
       items: [
         {
           key: "rememberWindowState",
@@ -81,18 +87,8 @@ const generalCategory: SettingCategory = {
       ],
     },
     {
-      id: "debug",
-      items: [
-        {
-          key: "showPerformanceMonitor",
-          type: "switch",
-          binding: { store: "settings", path: "appearance.showPerformanceMonitor" },
-          defaultValue: false,
-        },
-      ],
-    },
-    {
       id: "backupReset",
+      icon: IconLucideDatabaseBackup,
       items: [
         {
           key: "storageManager",

@@ -1,13 +1,23 @@
 import type { SettingCategory } from "@/types/settings-schema";
+import { useSettingsStore } from "@/stores/settings";
 import DownloadDirConfig from "@/components/settings/custom/DownloadDirConfig.vue";
+import FileCacheManager from "@/components/settings/custom/FileCacheManager.vue";
+import DbCacheManager from "@/components/settings/custom/DbCacheManager.vue";
+import IconLucideHardDrive from "~icons/lucide/hard-drive";
+import IconLucideFolderDown from "~icons/lucide/folder-down";
 import IconLucideDownload from "~icons/lucide/download";
+import IconLucideTag from "~icons/lucide/tag";
+import IconLucideDisc3 from "~icons/lucide/disc-3";
+import IconLucideDatabase from "~icons/lucide/database";
 
-const downloadCategory: SettingCategory = {
-  id: "download",
-  icon: IconLucideDownload,
+const storageDownloadCategory: SettingCategory = {
+  id: "storageDownload",
+  icon: IconLucideHardDrive,
   sections: [
     {
       id: "downloadLocation",
+      icon: IconLucideFolderDown,
+      group: "settings.sectionGroup.download",
       items: [
         {
           key: "downloadEnabled",
@@ -26,6 +36,8 @@ const downloadCategory: SettingCategory = {
     },
     {
       id: "downloadGeneral",
+      icon: IconLucideDownload,
+      group: "settings.sectionGroup.download",
       items: [
         {
           key: "downloadQuality",
@@ -39,6 +51,12 @@ const downloadCategory: SettingCategory = {
             { value: "lq", label: "LQ" },
           ],
           defaultValue: "lossless",
+        },
+        {
+          key: "askQualityBeforeDownload",
+          type: "switch",
+          binding: { store: "settings", path: "system.download.askQualityBeforeDownload" },
+          defaultValue: true,
         },
         {
           key: "downloadUsePlayback",
@@ -83,6 +101,8 @@ const downloadCategory: SettingCategory = {
     },
     {
       id: "downloadTags",
+      icon: IconLucideTag,
+      group: "settings.sectionGroup.download",
       items: [
         {
           key: "downloadLyricFormat",
@@ -126,7 +146,100 @@ const downloadCategory: SettingCategory = {
         },
       ],
     },
+    {
+      id: "songCache",
+      icon: IconLucideDisc3,
+      group: "settings.sectionGroup.localCache",
+      items: [
+        {
+          key: "enableSongCache",
+          type: "switch",
+          binding: { store: "settings", path: "system.cache.songCache.enabled" },
+          defaultValue: false,
+          confirm: {
+            when: (next) => {
+              if (next !== false) return false;
+              const player = useSettingsStore().player;
+              return player.preloadNextTrack || player.transitionMode !== "none";
+            },
+            titleKey: "settings.confirm.disableSongCacheTitle",
+            contentKey: "settings.confirm.disableSongCacheContent",
+            type: "warning",
+          },
+          action: (enabled) => {
+            if (enabled !== false) return;
+            const player = useSettingsStore().player;
+            player.preloadNextTrack = false;
+            player.transitionMode = "none";
+          },
+          children: [
+            {
+              key: "cacheStreaming",
+              type: "switch",
+              binding: { store: "settings", path: "system.cache.songCache.cacheStreaming" },
+              defaultValue: false,
+            },
+            {
+              key: "songCacheSizeLimit",
+              type: "slider",
+              binding: { store: "settings", path: "system.cache.songCache.sizeLimitGb" },
+              min: 0,
+              max: 50,
+              step: 1,
+              marks: {
+                0: "∞",
+                10: "10G",
+                20: "20G",
+                50: "50G",
+              },
+              defaultValue: 10,
+            },
+          ],
+          childrenCondition: () => useSettingsStore().system.cache?.songCache?.enabled === true,
+        },
+      ],
+    },
+    {
+      id: "cache",
+      icon: IconLucideHardDrive,
+      group: "settings.sectionGroup.localCache",
+      items: [
+        {
+          key: "motionCoverSizeLimit",
+          type: "select",
+          binding: { store: "settings", path: "system.cache.motionCoverSizeLimitMb" },
+          options: [
+            { value: 100, label: "100 MB" },
+            { value: 300, label: "300 MB" },
+            { value: 500, label: "500 MB" },
+            { value: 1024, label: "1 GB" },
+          ],
+          defaultValue: 300,
+        },
+        {
+          key: "fileCacheManager",
+          type: "custom",
+          component: FileCacheManager,
+          fullWidth: true,
+          keywords: ["settings.cacheDir.label", "settings.fileClearAll.label"],
+        },
+      ],
+    },
+    {
+      id: "database",
+      icon: IconLucideDatabase,
+      group: "settings.sectionGroup.localCache",
+      items: [
+        {
+          key: "dbCacheManager",
+          type: "custom",
+          component: DbCacheManager,
+          fullWidth: true,
+          keywords: ["settings.dbClearAll.label"],
+        },
+      ],
+    },
   ],
 };
 
-export default downloadCategory;
+export default storageDownloadCategory;

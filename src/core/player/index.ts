@@ -1155,6 +1155,7 @@ export const trySmartTransition = async (
     skipKeywordsSongs: settings.preset.skipKeywordsSongs,
     skipTrackKeywords: settings.preset.skipTrackKeywords,
     shuffleMode: status.shuffleMode,
+    repeatMode: status.repeatMode,
   });
   if (!candidate) return;
   const slot = peekPreparedTrack(candidate.track);
@@ -1319,7 +1320,7 @@ export const setRepeatMode = (mode: RepeatMode): void => {
 /** 循环切换循环模式：list → one → list */
 export const cycleRepeatMode = (): void => {
   const status = useStatusStore();
-  const cycle: RepeatMode[] = ["list", "one"];
+  const cycle: RepeatMode[] = ["list", "one", "off"];
   const nextIndex = (cycle.indexOf(status.repeatMode) + 1) % cycle.length;
   setRepeatMode(cycle[nextIndex]);
 };
@@ -1572,8 +1573,6 @@ export const initPlayer = async (): Promise<void> => {
   await usePluginsStore().load(
     status.currentTrack?.source === "plugin" ? status.currentTrack.plugin?.pluginId : undefined,
   );
-  // 兼容移除“不循环”前持久化的旧状态
-  if ((status.repeatMode as string) === "off") status.repeatMode = "list";
   // 恢复上次的音量和播放模式到主进程
   await window.api.player.setVolume(status.volume);
   syncPlayMode();

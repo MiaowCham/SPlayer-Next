@@ -1,79 +1,131 @@
 <script setup lang="ts">
+import type { SettingSection } from "@/types/settings-schema";
+import { getSettingEntries } from "@/settings/navigation";
 import { settingsSchema } from "@/settings/schema";
 import { useSettingsDialog } from "@/settings/useSettingsDialog";
 import { useSettingsStore } from "@/stores/settings";
 import { openExternal } from "@/utils/url";
 import { REPO_URL, REPO_NAME, APP_VERSION, IS_APPX } from "@/utils/config";
 
-const { open, initialCategory, initialHighlight, initialParentKeys, rememberCategory } =
-  useSettingsDialog();
+const { open, initialCategory, initialHighlight, rememberCategory } = useSettingsDialog();
+
+/** 旧版设置分类到合并后分类的映射 */
+const LEGACY_CATEGORY_MAP: Record<string, string> = {
+  download: "storageDownload",
+  localCache: "storageDownload",
+  hotkeys: "servicesMore",
+  services: "servicesMore",
+  other: "servicesMore",
+};
+
+/**
+ * 解析兼容旧入口的分类 ID
+ * @param categoryId - 请求的分类 ID
+ * @returns 当前有效分类 ID
+ */
+const resolveCategoryId = (categoryId: string): string =>
+  LEGACY_CATEGORY_MAP[categoryId] ?? categoryId;
 
 // 同步后端配置
 useSettingsStore().syncSystem();
 const { t } = useI18n();
 
-const activeId = ref(initialCategory.value);
-const highlightKey = ref(initialHighlight.value);
+const activeId = ref(resolveCategoryId(initialCategory.value));
+const highlightKey = ref<string>();
 const scrollRef = ref<HTMLElement>();
 const isSearchActive = ref(false);
+const sectionPath = shallowRef<SettingSection[]>([]);
+const activeCategory = computed(() =>
+  settingsSchema.find((category) => category.id === activeId.value),
+);
+const activeSection = computed(() => sectionPath.value.at(-1));
+const categoryItems = computed(
+  () => activeCategory.value?.items?.filter((item) => !item.visible || item.visible()) ?? [],
+);
+const childSections = computed(
+  () =>
+    (activeSection.value ? activeSection.value.sections : activeCategory.value?.sections)?.filter(
+      (section) => !section.visible || section.visible(),
+    ) ?? [],
+);
 
-const activeCategory = computed(() => settingsSchema.find((c) => c.id === activeId.value));
-
-/** 计算每个 section 的全局起始索引 */
-const sectionStartIndices = computed(() => {
-  const indices: number[] = [];
-  let idx = 0;
-  for (const sec of activeCategory.value?.sections ?? []) {
-    indices.push(idx);
-    idx += 1 + sec.items.length;
+/** 将子分区按 group 连续分桶，保留原有排列顺序 */
+const groupedChildSections = computed(() => {
+  const buckets: { group?: string; sections: SettingSection[] }[] = [];
+  for (const section of childSections.value) {
+    const last = buckets.at(-1);
+    if (last && last.group === section.group) {
+      last.sections.push(section);
+    } else {
+      buckets.push({ group: section.group, sections: [section] });
+    }
   }
-  return indices;
+  return buckets;
 });
+let highlightTimer: ReturnType<typeof setTimeout> | undefined;
 
-const onCategorySelect = (id: string) => {
+/**
+ * 切到分类首页并记忆侧栏选择
+ * @param id - 分类 ID
+ */
+const onCategorySelect = (id: string): void => {
   activeId.value = id;
-  highlightKey.value = undefined;
   rememberCategory(id);
-  nextTick(() => scrollRef.value?.scrollTo({ top: 0 }));
+  openSection([]);
 };
 
 /**
- * 定位设置项，子项收起时定位最近的父项
- * @param categoryId - 设置分类
- * @param itemKey - 设置项键名
- * @param parentKeys - 从外到内的父项键名
+ * 切换分区，沿面包屑逐级返回
+ * @param path - 从分类开始的分区路径
  */
-const onSearchSelect = (categoryId: string, itemKey: string, parentKeys: string[] = []) => {
-  highlightKey.value = itemKey;
-  if (activeId.value !== categoryId) {
-    activeId.value = categoryId;
-  }
-  nextTick(() => {
-    setTimeout(() => {
-      const el = [itemKey, ...parentKeys.toReversed()]
-        .map((key) => document.getElementById(`setting-${key}`))
-        .find((element) => element !== null);
-      if (el) highlightKey.value = el.id.slice("setting-".length);
-      el?.scrollIntoView({ block: "center", behavior: "smooth" });
-      setTimeout(() => {
-        highlightKey.value = undefined;
-      }, 2500);
-    }, 100);
-  });
+const openSection = (path: SettingSection[]): void => {
+  sectionPath.value = path;
+  highlightKey.value = undefined;
+  clearTimeout(highlightTimer);
+  scrollRef.value?.scrollTo({ top: 0 });
 };
 
-/** 每次从外部打开设置时重新应用分类与高亮目标。 */
-const applyInitialTarget = (): void => {
-  if (!settingsSchema.some((category) => category.id === initialCategory.value)) return;
-  if (initialHighlight.value) {
-    onSearchSelect(initialCategory.value, initialHighlight.value, initialParentKeys.value);
+/**
+ * 打开设置所在的分区，兼容旧分类入口和折叠的父控件
+ * @param categoryId - 请求定位的分类 ID
+ * @param itemKey - 设置项 ID
+ */
+const onSearchSelect = async (categoryId: string, itemKey: string): Promise<void> => {
+  const resolvedId = resolveCategoryId(categoryId);
+  const categories = [...settingsSchema].sort(
+    (a, b) => Number(b.id === resolvedId) - Number(a.id === resolvedId),
+  );
+  for (const category of categories) {
+    const entry = Array.from(getSettingEntries(category)).find(({ item }) => item.key === itemKey);
+    if (!entry) continue;
+    activeId.value = category.id;
+    openSection(entry.sections);
+    highlightKey.value = itemKey;
+    await nextTick();
+    if (highlightKey.value !== itemKey) return;
+    const keys = [itemKey, ...entry.parents.map((item) => item.key).reverse()];
+    const element = keys.map((key) => document.getElementById(`setting-${key}`)).find(Boolean);
+    if (element) highlightKey.value = element.id.slice("setting-".length);
+    element?.scrollIntoView({ block: "center", behavior: "smooth" });
+    highlightTimer = setTimeout(() => (highlightKey.value = undefined), 2500);
     return;
   }
-  activeId.value = initialCategory.value;
-  highlightKey.value = undefined;
-  nextTick(() => scrollRef.value?.scrollTo({ top: 0 }));
+  onCategorySelect(resolvedId);
 };
 
+/** 从应用入口打开设置时恢复分类或定位指定控件 */
+const applyInitialTarget = (): void => {
+  const resolvedId = resolveCategoryId(initialCategory.value);
+  const categoryId = settingsSchema.some(({ id }) => id === resolvedId) ? resolvedId : "general";
+  if (initialHighlight.value) {
+    void onSearchSelect(categoryId, initialHighlight.value);
+    return;
+  }
+  activeId.value = categoryId;
+  openSection([]);
+};
+
+onBeforeUnmount(() => clearTimeout(highlightTimer));
 watch(
   [open, initialCategory, initialHighlight],
   ([isOpen]) => {
@@ -127,21 +179,124 @@ watch(
       ref="scrollRef"
       class="flex-1 overflow-y-auto [scrollbar-gutter:stable] bg-surface py-6 px-8"
     >
-      <div v-if="activeCategory" :key="activeCategory.id" class="animate-fade-in">
+      <div
+        v-if="activeCategory"
+        :key="`${activeCategory.id}:${activeSection?.id ?? ''}`"
+        class="animate-fade-in"
+      >
+        <nav
+          v-if="sectionPath.length"
+          class="mb-4 flex flex-wrap items-center gap-1.5 px-1 text-lg font-semibold"
+        >
+          <button
+            type="button"
+            class="cursor-pointer border-0 bg-transparent p-0 font-semibold text-on-surface-variant/65 transition-colors hover:text-on-surface"
+            @click="openSection([])"
+          >
+            {{ t(`settings.group.${activeCategory.id}`) }}
+          </button>
+          <template v-for="(section, index) in sectionPath" :key="section.id">
+            <IconLucideChevronRight
+              class="size-4.5 shrink-0"
+              :class="
+                index === sectionPath.length - 1 ? 'text-primary' : 'text-on-surface-variant/60'
+              "
+            />
+            <button
+              v-if="index < sectionPath.length - 1"
+              type="button"
+              class="cursor-pointer border-0 bg-transparent p-0 font-semibold text-on-surface-variant/65 transition-colors hover:text-on-surface"
+              @click="openSection(sectionPath.slice(0, index + 1))"
+            >
+              {{ t(`settings.section.${section.id}`) }}
+            </button>
+            <span v-else class="flex items-center gap-2 text-on-surface" aria-current="page">
+              {{ t(`settings.section.${section.id}`) }}
+              <STag v-if="section.tag" :type="section.tag.type ?? 'primary'">
+                {{ section.tag.text }}
+              </STag>
+            </span>
+          </template>
+        </nav>
+        <SettingsSection
+          v-if="activeSection?.items.length"
+          :key="activeSection.id"
+          :section="activeSection"
+          :highlight-key="highlightKey"
+          hide-header
+        />
         <component
           :is="activeCategory.component"
-          v-if="activeCategory.component"
+          v-if="!activeSection && activeCategory.component"
           :highlight-key="highlightKey"
         />
-        <template v-else>
-          <SettingsSection
-            v-for="(sec, si) in activeCategory.sections"
-            :key="sec.id"
-            :section="sec"
+        <h3
+          v-if="!activeSection && !activeCategory.component"
+          class="flex items-center gap-2 text-lg font-semibold text-on-surface mb-4 px-1"
+        >
+          <span class="w-0.75 h-4 rounded-full bg-primary" />
+          {{ t(`settings.group.${activeCategory.id}`) }}
+        </h3>
+        <component
+          :is="activeCategory.headerComponent"
+          v-if="!activeSection && !activeCategory.component && activeCategory.headerComponent"
+          class="mb-5"
+        />
+        <div
+          v-if="!activeSection && !activeCategory.component && categoryItems.length"
+          class="mb-5 flex flex-col gap-2.5"
+        >
+          <SettingsItem
+            v-for="item in categoryItems"
+            :key="item.key"
+            :item="item"
             :highlight-key="highlightKey"
-            :start-index="sectionStartIndices[si] ?? 0"
           />
-        </template>
+        </div>
+        <div
+          v-if="groupedChildSections.length && (activeSection || !activeCategory.component)"
+          :class="activeSection?.items.length ? 'mt-4' : ''"
+        >
+          <div
+            v-for="(bucket, bucketIndex) in groupedChildSections"
+            :key="bucket.group ?? bucketIndex"
+          >
+            <h4
+              v-if="bucket.group"
+              class="px-1 mb-2 mt-5 first:mt-0 text-xs font-medium text-on-surface-variant/70"
+            >
+              {{ t(bucket.group) }}
+            </h4>
+            <div class="flex flex-col gap-2.5">
+              <button
+                v-for="section in bucket.sections"
+                :key="section.id"
+                type="button"
+                class="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-solid border-outline-variant/15 bg-surface-panel px-4 py-3.5 text-left text-base font-medium text-on-surface transition-all duration-200 hover:bg-on-surface/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+                @click="openSection([...sectionPath, section])"
+              >
+                <component
+                  :is="section.icon"
+                  v-if="section.icon"
+                  class="size-5 shrink-0 text-on-surface-variant"
+                />
+                <span class="flex-1 min-w-0">
+                  <span class="block truncate">{{ t(`settings.section.${section.id}`) }}</span>
+                  <span
+                    v-if="section.descriptionKey"
+                    class="mt-0.5 block truncate text-xs font-normal text-on-surface-variant/70"
+                  >
+                    {{ t(section.descriptionKey) }}
+                  </span>
+                </span>
+                <STag v-if="section.tag" :type="section.tag.type ?? 'primary'">
+                  {{ section.tag.text }}
+                </STag>
+                <IconLucideChevronRight class="size-4 shrink-0 text-on-surface-variant/65" />
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>

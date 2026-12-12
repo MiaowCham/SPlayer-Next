@@ -1,16 +1,52 @@
 <script setup lang="ts">
 import { useStatusStore } from "@/stores/status";
 import { useMediaStore } from "@/stores/media";
+import { useSettingsStore } from "@/stores/settings";
 import { setPlayerExpanded } from "@/services/playerTransition";
 import { useFullPlayer } from "../../context";
 
 const { t } = useI18n();
 const status = useStatusStore();
 const media = useMediaStore();
+const settings = useSettingsStore();
 const { showLyric } = storeToRefs(status);
 const { onBarEnter, onBarLeave } = useFullPlayer();
 
 const hasLyric = computed(() => media.parsedLyric.length > 0 || media.lyricLoading);
+const translatePopoverOpen = ref(false);
+
+const hasTranslation = computed(() =>
+  media.parsedLyric.some((line) => line.translatedLyric.trim().length > 0),
+);
+const hasRuby = computed(() =>
+  media.parsedLyric.some((line) => line.words.some((word) => word.ruby?.length)),
+);
+const hasPronunciation = computed(() =>
+  media.parsedLyric.some(
+    (line) =>
+      line.romanLyric.trim().length > 0 ||
+      line.words.some((word) => (word.romanWord?.trim().length ?? 0) > 0),
+  ),
+);
+const isSecondaryTextShown = computed<boolean>({
+  get: () =>
+    settings.lyric.largerLyricText === "pronunciation"
+      ? settings.lyric.showOriginal
+      : settings.lyric.showRomanization,
+  set: (value) => {
+    if (settings.lyric.largerLyricText === "pronunciation") {
+      settings.lyric.showOriginal = value;
+      return;
+    }
+    settings.lyric.showRomanization = value;
+  },
+});
+const isTranslateActive = computed(
+  () =>
+    (hasTranslation.value && settings.lyric.showTranslation) ||
+    (hasPronunciation.value && isSecondaryTextShown.value) ||
+    (hasRuby.value && settings.lyric.showRuby),
+);
 
 /** 不看队列时信息列是否居中 */
 const centeredWithoutQueue = computed(() => !showLyric.value || !hasLyric.value);
@@ -33,21 +69,100 @@ const toggleLyric = (): void => {
 <template>
   <PlayerTopBar />
   <!-- 收起把手 -->
-  <div
-    class="app-no-drag absolute top-4 left-1/2 -translate-x-1/2 z-20"
+  <button
+    type="button"
+    class="group/handle app-no-drag appearance-none border-0 bg-transparent absolute top-4 left-1/2 -translate-x-1/2 z-20 px-4 py-3 cursor-pointer"
+    :aria-label="t('player.collapse')"
+    @click="setPlayerExpanded(false)"
     @mouseenter="onBarEnter"
     @mouseleave="onBarLeave"
   >
-    <SButton
-      type="cover"
-      variant="ghost"
-      size="auto"
-      class="px-4 py-3 rounded-full"
-      :aria-label="t('player.collapse')"
-      @click="setPlayerExpanded(false)"
+    <span
+      class="flex items-center opacity-40 transition-opacity duration-200 ease-out group-hover/handle:opacity-80"
     >
-      <span class="block w-14 h-1.2 rounded-full bg-cover/40" />
-    </SButton>
+      <span
+        class="h-[4.5px] w-6 -mr-[2.25px] rounded-full bg-cover/100 transition-transform duration-200 ease-out group-hover/handle:translate-y-[2px] group-hover/handle:rotate-[22deg]"
+        style="transform-origin: calc(100% - 2.25px) 50%"
+      />
+      <span
+        class="h-[4.5px] w-6 -ml-[2.25px] rounded-full bg-cover/100 transition-transform duration-200 ease-out group-hover/handle:translate-y-[2px] group-hover/handle:-rotate-[22deg]"
+        style="transform-origin: 2.25px 50%"
+      />
+    </span>
+  </button>
+  <!-- AM 右上角歌词显示快捷按钮 -->
+  <div
+    class="absolute top-15 right-5 z-15 app-no-drag"
+    @mouseenter="onBarEnter"
+    @mouseleave="onBarLeave"
+  >
+    <SPopover v-model:open="translatePopoverOpen" side="bottom" align="end" cover>
+      <template #trigger>
+        <SButton
+          type="cover"
+          variant="text"
+          size="auto"
+          circle
+          class="size-10 !p-0"
+          :class="
+            isTranslateActive
+              ? '!text-cover/85 hover:!text-cover'
+              : '!text-cover/70 hover:!text-cover'
+          "
+          :disabled="!hasLyric"
+          :aria-label="t('player.appleMenu.lyricDisplay')"
+          :title="t('player.appleMenu.lyricDisplay')"
+        >
+          <IconSpAmTranslateActive v-if="isTranslateActive" class="size-10" />
+          <IconSpAmTranslate v-else class="size-6" />
+        </SButton>
+      </template>
+      <div class="flex min-w-40 flex-col gap-3">
+        <SCheckbox
+          v-model:checked="settings.lyric.showTranslation"
+          size="small"
+          cover
+          :disabled="!hasTranslation"
+          :label="
+            t(
+              settings.lyric.showTranslation
+                ? 'player.lyricActions.hideTranslation'
+                : 'player.lyricActions.showTranslation',
+            )
+          "
+        />
+        <SCheckbox
+          v-model:checked="isSecondaryTextShown"
+          size="small"
+          cover
+          :disabled="!hasPronunciation"
+          :label="
+            t(
+              settings.lyric.largerLyricText === 'pronunciation'
+                ? isSecondaryTextShown
+                  ? 'player.lyricActions.hideOriginal'
+                  : 'player.lyricActions.showOriginal'
+                : isSecondaryTextShown
+                  ? 'player.lyricActions.hidePronunciation'
+                  : 'player.lyricActions.showPronunciation',
+            )
+          "
+        />
+        <SCheckbox
+          v-model:checked="settings.lyric.showRuby"
+          size="small"
+          cover
+          :disabled="!hasRuby"
+          :label="
+            t(
+              settings.lyric.showRuby
+                ? 'player.lyricActions.hideRuby'
+                : 'player.lyricActions.showRuby',
+            )
+          "
+        />
+      </div>
+    </SPopover>
   </div>
   <div class="absolute top-14 inset-x-0 bottom-16">
     <!-- 左侧封面与控制 -->
@@ -92,10 +207,18 @@ const toggleLyric = (): void => {
       </Transition>
     </div>
   </div>
+  <!-- 左下角输出设备 -->
+  <div
+    class="absolute bottom-4 left-5 z-10 flex items-center"
+    @mouseenter="onBarEnter"
+    @mouseleave="onBarLeave"
+  >
+    <PlayerOutputMenu cover apple-icon />
+  </div>
   <!-- 右下角开关 -->
   <div
     data-player-layout="bottom-bar"
-    class="absolute bottom-4 right-6 h-16 z-10 flex items-center gap-4"
+    class="absolute bottom-4 right-5 z-10 flex items-center gap-3"
     @mouseenter="onBarEnter"
     @mouseleave="onBarLeave"
   >
@@ -103,12 +226,18 @@ const toggleLyric = (): void => {
       type="cover"
       variant="text"
       size="auto"
-      class="opacity-45 hover:opacity-80"
+      circle
+      class="size-10 !p-0"
+      :class="
+        lyricVisible ? '!text-cover/85 hover:!text-cover' : '!text-cover/70 hover:!text-cover'
+      "
+      :aria-label="t('player.appleMenu.lyrics')"
+      :aria-pressed="lyricVisible"
       :disabled="!hasLyric"
       @click="toggleLyric"
     >
-      <IconSpAmLyricsActive v-if="lyricVisible" class="size-9" />
-      <IconSpAmLyrics v-else class="size-9" />
+      <IconSpAmLyricsCircleActive v-if="lyricVisible" class="size-10" />
+      <IconSpAmLyrics v-else class="size-7" />
     </SButton>
     <!-- FM模式下无播放列表，应禁用此按钮 -->
     <SButton
@@ -116,11 +245,19 @@ const toggleLyric = (): void => {
       type="cover"
       variant="text"
       size="auto"
-      class="opacity-45 hover:opacity-80"
+      circle
+      class="size-10 !p-0"
+      :class="
+        status.fullQueueOpen
+          ? '!text-cover/85 hover:!text-cover'
+          : '!text-cover/70 hover:!text-cover'
+      "
+      :aria-label="t('player.appleMenu.queue')"
+      :aria-pressed="status.fullQueueOpen"
       @click="status.fullQueueOpen = !status.fullQueueOpen"
     >
-      <IconSpAmPlaylistActive v-if="status.fullQueueOpen" class="size-9" />
-      <IconSpAmPlaylist v-else class="size-9" />
+      <IconSpAmPlaylistCircleActive v-if="status.fullQueueOpen" class="size-10" />
+      <IconSpAmPlaylist v-else class="size-7" />
     </SButton>
   </div>
 </template>

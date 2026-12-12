@@ -10,15 +10,13 @@ import * as player from "@/core/player";
 import { volumeGainToPosition, volumePositionToGain } from "@/utils/volume";
 import { getValidArtists } from "@shared/utils/track";
 import { getQualityLabel, isLosslessQuality } from "@/utils/quality";
-import { usePlaylistPicker } from "@/composables/usePlaylistPicker";
-import { useDownload } from "@/composables/useDownload";
-import { useTrackMenu } from "@/composables/useTrackMenu";
 import {
   canNavigateToResource,
   navigateToResource,
   type ResourceNavigationTarget,
 } from "@/utils/navigate";
 import { setPlayerExpanded } from "@/services/playerTransition";
+import { useFullPlayer } from "../../context";
 
 const { t } = useI18n();
 const status = useStatusStore();
@@ -29,6 +27,7 @@ const { isPlaying, isLoading, position, duration, repeatMode, shuffleMode, heart
   storeToRefs(status);
 const { timeDisplay, toggleTimeFormat } = useTimeFormat();
 const { snapToNearestLyric } = useProgressLyric();
+const { requestLyricLocate, setProgressLyricPreviewTime } = useFullPlayer();
 
 /** 加载中的歌曲使用队列当前项兜底 */
 const displayTrack = computed(() => media.track ?? status.currentTrack);
@@ -61,23 +60,18 @@ const quality = computed(() => media.detail?.quality ?? displayTrack.value?.qual
 
 const volumePosition = computed(() => volumeGainToPosition(status.volume));
 
-const onSeekDragEnd = (value: number): void => {
-  player.seek(snapToNearestLyric(value));
+const onSeekDragStart = (value: number): void => {
+  if (settings.player.followLyricOnProgressDrag) setProgressLyricPreviewTime(value);
 };
 
-const {
-  open: pickerOpen,
-  tracks: pickerTracks,
-  mode: pickerMode,
-  openPicker,
-} = usePlaylistPicker();
+const onSeekDragChange = (value: number): void => {
+  if (settings.player.followLyricOnProgressDrag) setProgressLyricPreviewTime(value);
+};
 
-const { enqueue: enqueueDownload } = useDownload();
-const { items: menuItems, handleSelect: onMenuSelect } = useTrackMenu(toRef(media, "track"), {
-  hidePlayActions: true,
-  onAddToPlaylist: (track) => openPicker([track]),
-  onDownload: (track, quality) => void enqueueDownload(track, { quality }),
-});
+const onSeekDragEnd = (value: number): void => {
+  setProgressLyricPreviewTime(null);
+  player.seek(snapToNearestLyric(value));
+};
 </script>
 
 <template>
@@ -115,7 +109,7 @@ const { items: menuItems, handleSelect: onMenuSelect } = useTrackMenu(toRef(medi
       <SButton
         v-if="displayTrack?.source !== 'plugin'"
         type="cover"
-        variant="secondary"
+        variant="ghost"
         circle
         :size="32"
         :disabled="!hasTrack || !fav.isSupported(displayTrack)"
@@ -128,20 +122,7 @@ const { items: menuItems, handleSelect: onMenuSelect } = useTrackMenu(toRef(medi
           </SIconSwap>
         </template>
       </SButton>
-      <SDropdownMenu
-        v-if="media.track"
-        :items="menuItems"
-        cover
-        side="top"
-        align="end"
-        @select="onMenuSelect"
-      >
-        <template #trigger>
-          <SButton type="cover" variant="secondary" circle :size="32">
-            <template #icon><IconLucideEllipsis /></template>
-          </SButton>
-        </template>
-      </SDropdownMenu>
+      <ApplePlayerMenu :track="displayTrack" ghost-trigger @locate="requestLyricLocate" />
     </div>
     <!-- 进度与音质 -->
     <div>
@@ -155,6 +136,8 @@ const { items: menuItems, handleSelect: onMenuSelect } = useTrackMenu(toRef(medi
         :hover-track-height="20"
         hide-thumb
         cover
+        @drag-start="onSeekDragStart"
+        @change="onSeekDragChange"
         @drag-end="onSeekDragEnd"
       />
       <div
@@ -275,8 +258,9 @@ const { items: menuItems, handleSelect: onMenuSelect } = useTrackMenu(toRef(medi
         @click="player.cycleRepeatMode()"
       >
         <IconLucideInfinity v-if="fmMode" class="size-[clamp(18px,2.4vh,30px)]" />
-        <IconSpAmRepeatOne v-else-if="repeatMode === 'one'" class="size-[clamp(26px,4vh,48px)]" />
-        <IconSpAmRepeatActive v-else class="size-[clamp(26px,4vh,48px)]" />
+        <IconSpAmRepeatOnePlain v-else-if="repeatMode === 'one'" class="size-[clamp(26px,4vh,48px)]" />
+        <IconSpAmRepeatActive v-else-if="repeatMode === 'list'" class="size-[clamp(26px,4vh,48px)]" />
+        <IconSpAmPlayOrder v-else class="size-[clamp(26px,4vh,48px)]" />
       </SButton>
     </div>
     <!-- 音量 -->
@@ -297,7 +281,6 @@ const { items: menuItems, handleSelect: onMenuSelect } = useTrackMenu(toRef(medi
       <IconSpAmSpeakerMax class="shrink-0 w-[43px] h-10" />
     </div>
   </div>
-  <PlaylistPickerDialog v-model:open="pickerOpen" :mode="pickerMode" :tracks="pickerTracks" />
 </template>
 
 <style scoped>

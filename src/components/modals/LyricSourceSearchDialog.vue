@@ -2,9 +2,11 @@
 import type { LyricMatchCandidate, LyricSearchSong, LyricSearchSource } from "@shared/types/lyrics";
 import type { Track } from "@shared/types/player";
 import { lyricMatchQuality, parseLyricSourceId } from "@shared/utils/lyricSource";
+import { lyricVersionOffsetKey } from "@shared/utils/lyricVersion";
 import { searchLyricVersions } from "@/services/lyric/sourceSearch";
 import { toast } from "@/composables/useToast";
 import { formatTime } from "@/utils/time";
+import { useSettingsStore } from "@/stores/settings";
 
 const props = defineProps<{
   open: boolean;
@@ -17,6 +19,7 @@ const emit = defineEmits<{
   saved: [track: Track, candidate: LyricMatchCandidate];
 }>();
 const { t } = useI18n();
+const settings = useSettingsStore();
 const sourceFileOpen = ref(false);
 const keyword = ref(
   [props.track.title, props.track.artists.map((artist) => artist.name).join(" ")].join(" ").trim(),
@@ -39,6 +42,19 @@ const sourceLabel = computed(
     (props.source.origin === "amll" && props.source.platform
       ? ` · ${t("lyricManager.matchSource." + props.source.platform)}`
       : ""),
+);
+const resultRows = computed(() =>
+  items.value.map((song) => {
+    const difference = Math.round((song.duration - props.track.duration) / 1000) * 1000;
+    return {
+      song,
+      quality: lyricMatchQuality(props.track, song),
+      delta:
+        song.duration && props.track.duration && difference
+          ? `${difference > 0 ? "+" : "−"}${formatTime(Math.abs(difference))}`
+          : "",
+    };
+  }),
 );
 
 /**
@@ -67,10 +83,14 @@ const save = async (): Promise<void> => {
   if (!candidate.value || saving.value) return;
   const token = lyricToken;
   const track = toRaw(props.track);
+  const selected = toRaw(candidate.value);
   saving.value = true;
   try {
-    const saved = await window.api.lyrics.saveSourceVersion(track, toRaw(candidate.value));
+    const saved = await window.api.lyrics.saveSourceVersion(track, selected);
     if (token !== lyricToken) return;
+    const spacing = settings.lyric.lyricVersionSpacing[lyricVersionOffsetKey(track, selected.id)];
+    if (spacing)
+      settings.lyric.lyricVersionSpacing[lyricVersionOffsetKey(track, saved.id)] = spacing;
     emit("saved", track, saved);
     emit("update:open", false);
   } catch {
@@ -172,50 +192,74 @@ onBeforeUnmount(() => {
         <SInput
           v-model="keyword"
           class="flex-1"
+          clearable
           :placeholder="t('lyricManager.sourceSearchPlaceholder')"
           @keydown.enter="search(0)"
         />
-        <SButton variant="secondary" :loading="loading" @click="search(0)">
+        <SButton type="primary" :loading="loading" @click="search(0)">
           {{ t("common.search") }}
         </SButton>
       </div>
     </div>
-    <div class="source-search-grid min-h-0 flex-1" :class="{ 'id-mode': mode === 'id' }">
+    <div
+      class="grid min-h-0 flex-1 gap-3"
+      :class="
+        mode === 'id'
+          ? 'grid-cols-1'
+          : 'grid-cols-1 grid-rows-[220px_minmax(350px,1fr)] overflow-y-auto md:grid-cols-[minmax(230px,0.8fr)_minmax(0,1.4fr)] md:grid-rows-1 md:overflow-y-visible'
+      "
+    >
       <div v-if="mode !== 'id'" class="flex min-h-0 flex-col gap-2">
         <SVirtualList
           class="min-h-0 flex-1"
-          :items="items"
-          :item-height="118"
-          :get-item-key="(song) => song.id"
+          :items="resultRows"
+          :item-height="80"
+          :get-item-key="({ song }) => song.id"
         >
           <template #default="{ item }">
-            <button
-              class="mb-2 w-full rounded-xl border border-solid p-3 text-left cursor-pointer"
-              :class="
-                selected?.id === item.id
-                  ? 'border-primary/50 bg-primary/10'
-                  : 'border-outline-variant/20 hover:bg-on-surface/5'
-              "
-              :disabled="saving"
-              @click="choose(item)"
+            <SCard
+              size="small"
+              variant="settings"
+              radius="md"
+              flush
+              :selected="selected?.id === item.song.id"
+              class="mb-1 hover:border-primary/50"
             >
-              <div class="flex justify-between gap-2">
-                <span class="font-semibold truncate">{{ item.title }}</span>
-                <STag
-                  size="tiny"
-                  :type="lyricMatchQuality(track, item) === 'perfect' ? 'success' : 'default'"
-                >
-                  {{ t("lyricManager.matchQuality." + lyricMatchQuality(track, item)) }}
-                </STag>
-              </div>
-              <div class="mt-1 text-xs truncate text-on-surface-variant/70">
-                {{ item.artists.join(" / ") }}
-              </div>
-              <div class="mt-1 text-xs truncate text-on-surface-variant/55">{{ item.album }}</div>
-              <div class="mt-2 text-xs tabular-nums text-on-surface-variant/55">
-                {{ formatTime(item.duration) }} · ID: {{ item.id }}
-              </div>
-            </button>
+              <button
+                type="button"
+                class="flex min-h-[74px] w-full cursor-pointer flex-col items-start justify-center gap-0.5 rounded-md border-0 bg-transparent px-3 py-2 text-left focus-visible:outline-primary"
+                :aria-pressed="selected?.id === item.song.id"
+                :disabled="saving"
+                @click="choose(item.song)"
+              >
+                <span class="flex w-full min-w-0 items-center gap-1.5">
+                  <span class="truncate text-sm font-semibold text-on-surface">
+                    {{ item.song.title }}
+                  </span>
+                  <STag
+                    size="tiny"
+                    class="shrink-0"
+                    :type="
+                      item.quality === 'perfect' || item.quality === 'high' ? 'success' : 'default'
+                    "
+                  >
+                    {{ t("lyricManager.matchQuality." + item.quality) }}
+                  </STag>
+                </span>
+                <span class="w-full truncate text-xs text-on-surface-variant">
+                  {{ item.song.artists.join(" / ") }}
+                  <template v-if="item.song.album">· {{ item.song.album }}</template>
+                </span>
+                <span class="w-full truncate text-xs tabular-nums text-on-surface-variant/70">
+                  <template v-if="item.song.duration">
+                    {{ formatTime(item.song.duration) }}
+                    <template v-if="item.delta">({{ item.delta }})</template>
+                    ·
+                  </template>
+                  ID: {{ item.song.id }}
+                </span>
+              </button>
+            </SCard>
           </template>
           <template #empty>
             <div class="p-6 text-center text-on-surface-variant/60">
@@ -231,18 +275,20 @@ onBeforeUnmount(() => {
             <SButton
               variant="ghost"
               size="tiny"
+              circle
               :disabled="offset === 0 || loading"
               @click="search(Math.max(0, offset - 50))"
             >
-              <IconLucideChevronLeft />
+              <template #icon><IconLucideChevronLeft /></template>
             </SButton>
             <SButton
               variant="ghost"
               size="tiny"
+              circle
               :disabled="!hasMore || loading"
               @click="search(offset + 50)"
             >
-              <IconLucideChevronRight />
+              <template #icon><IconLucideChevronRight /></template>
             </SButton>
           </div>
         </div>
@@ -306,21 +352,3 @@ onBeforeUnmount(() => {
     </template>
   </SDialog>
 </template>
-
-<style scoped>
-.source-search-grid {
-  display: grid;
-  grid-template-columns: minmax(230px, 0.8fr) minmax(0, 1.4fr);
-  gap: 12px;
-}
-.source-search-grid.id-mode {
-  grid-template-columns: minmax(0, 1fr);
-}
-@media (max-width: 700px) {
-  .source-search-grid {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 220px minmax(350px, 1fr);
-    overflow-y: auto;
-  }
-}
-</style>

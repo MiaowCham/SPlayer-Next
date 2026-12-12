@@ -22,6 +22,10 @@ vi.mock("@/stores/settings", async () => {
   return { useSettingsStore: () => settings };
 });
 
+vi.mock("@/stores/media", () => ({
+  useMediaStore: () => ({ track: null, activeLyric: null }),
+}));
+
 const lyricGlobals = {
   stubs: { AMLLLyrics: true, LyricCredit: true },
 };

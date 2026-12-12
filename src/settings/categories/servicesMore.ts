@@ -4,14 +4,32 @@ import { toast } from "@/composables/useToast";
 import i18n from "@/i18n";
 import ExternalApiStatusCard from "@/components/settings/custom/ExternalApiStatusCard.vue";
 import LastfmPanel from "@/components/settings/custom/LastfmPanel.vue";
+import HotkeyConfig from "@/components/settings/custom/HotkeyConfig.vue";
+import SkipKeywordsConfig from "@/components/settings/custom/SkipKeywordsConfig.vue";
 import IconLucideGlobe from "~icons/lucide/globe";
+import IconLucideWifi from "~icons/lucide/wifi";
+import IconLucideGamepad2 from "~icons/lucide/gamepad-2";
+import IconLucideRadio from "~icons/lucide/radio";
+import IconLucideWebhook from "~icons/lucide/webhook";
+import IconLucideKeyboard from "~icons/lucide/keyboard";
+import IconLucideSlidersHorizontal from "~icons/lucide/sliders-horizontal";
 
-const servicesCategory: SettingCategory = {
-  id: "services",
+const servicesMoreCategory: SettingCategory = {
+  id: "servicesMore",
   icon: IconLucideGlobe,
+  items: [
+    {
+      key: "systemMediaControls",
+      type: "switch",
+      binding: { store: "settings", path: "system.media.systemMediaControls" },
+      defaultValue: true,
+    },
+  ],
   sections: [
     {
       id: "network",
+      icon: IconLucideWifi,
+      group: "settings.sectionGroup.networkServices",
       items: [
         {
           key: "networkProxyProtocol",
@@ -71,18 +89,9 @@ const servicesCategory: SettingCategory = {
       ],
     },
     {
-      id: "media",
-      items: [
-        {
-          key: "systemMediaControls",
-          type: "switch",
-          binding: { store: "settings", path: "system.media.systemMediaControls" },
-          defaultValue: true,
-        },
-      ],
-    },
-    {
       id: "discord",
+      icon: IconLucideGamepad2,
+      group: "settings.sectionGroup.networkServices",
       items: [
         {
           key: "discordEnabled",
@@ -113,6 +122,8 @@ const servicesCategory: SettingCategory = {
     },
     {
       id: "lastfm",
+      icon: IconLucideRadio,
+      group: "settings.sectionGroup.networkServices",
       items: [
         {
           key: "lastfmEnabled",
@@ -151,6 +162,8 @@ const servicesCategory: SettingCategory = {
     },
     {
       id: "externalApi",
+      icon: IconLucideWebhook,
+      group: "settings.sectionGroup.networkServices",
       tag: { text: "Beta" },
       items: [
         {
@@ -190,7 +203,50 @@ const servicesCategory: SettingCategory = {
         },
       ],
     },
+    {
+      id: "hotkeys",
+      icon: IconLucideKeyboard,
+      group: "settings.sectionGroup.shortcutsOther",
+      items: [
+        {
+          key: "hotkeys",
+          type: "custom",
+          component: HotkeyConfig,
+          fullWidth: true,
+        },
+      ],
+    },
+    {
+      id: "preset",
+      icon: IconLucideSlidersHorizontal,
+      group: "settings.sectionGroup.shortcutsOther",
+      items: [
+        {
+          key: "skipKeywordsSongs",
+          type: "custom",
+          component: SkipKeywordsConfig,
+        },
+        {
+          key: "hideVipTag",
+          type: "switch",
+          binding: { store: "settings", path: "preset.hideVipTag" },
+          defaultValue: false,
+        },
+        {
+          key: "hideQualityTag",
+          type: "switch",
+          binding: { store: "settings", path: "preset.hideQualityTag" },
+          defaultValue: false,
+        },
+        {
+          key: "showSubtitle",
+          type: "switch",
+          binding: { store: "settings", path: "preset.showSubtitle" },
+          defaultValue: true,
+        },
+      ],
+    },
   ],
 };
 
-export default servicesCategory;
+export default servicesMoreCategory;

@@ -51,6 +51,21 @@ const hasPronunciation = computed(() =>
 /** 复制歌词弹窗是否打开 */
 const copyDialogOpen = ref(false);
 
+/** 发音作为大歌词时切换原文显隐，否则切换音译/发音显隐 */
+const isSecondaryTextShown = computed<boolean>({
+  get: () =>
+    settings.lyric.largerLyricText === "pronunciation"
+      ? settings.lyric.showOriginal
+      : settings.lyric.showRomanization,
+  set: (value) => {
+    if (settings.lyric.largerLyricText === "pronunciation") {
+      settings.lyric.showOriginal = value;
+      return;
+    }
+    settings.lyric.showRomanization = value;
+  },
+});
+
 /** 当前曲目偏移（ms） */
 const songOffset = computed(() => status.lyricOffsetMs);
 const offsetDisplay = computed(() => formatLyricOffset(songOffset.value));
@@ -203,14 +218,18 @@ const resetLyricOffset = (): void => writeOffset(0);
           "
         />
         <SCheckbox
-          v-model:checked="settings.lyric.showRomanization"
+          v-model:checked="isSecondaryTextShown"
           size="small"
           :disabled="!hasPronunciation"
           :label="
             t(
-              settings.lyric.showRomanization
-                ? 'player.lyricActions.hidePronunciation'
-                : 'player.lyricActions.showPronunciation',
+              settings.lyric.largerLyricText === 'pronunciation'
+                ? isSecondaryTextShown
+                  ? 'player.lyricActions.hideOriginal'
+                  : 'player.lyricActions.showOriginal'
+                : isSecondaryTextShown
+                  ? 'player.lyricActions.hidePronunciation'
+                  : 'player.lyricActions.showPronunciation',
             )
           "
         />

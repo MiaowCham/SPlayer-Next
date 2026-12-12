@@ -708,6 +708,8 @@ export const loadForTrack = async (detail: TrackDetail | null): Promise<void> =>
       if (online) {
         if (media.activeLyric?.source === "online" && media.activeLyric.format === "ttml") return;
         applyOnline(token, searchTrack, online, local, ttmlPlatform, search.forceQuery);
+      } else if (await tryLocalRepo(token, searchTrack, choice, true, search.forceQuery)) {
+        return;
       } else if (!hasUsableLocal && !useMediaStore().activeLyric) {
         if (!(await tryPluginFallback(token, track))) {
           commit(token, null, null);

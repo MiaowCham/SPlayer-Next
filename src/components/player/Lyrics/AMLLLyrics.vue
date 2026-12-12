@@ -6,8 +6,11 @@ import {
 } from "@applemusic-like-lyrics/core";
 import type { LyricLine } from "@shared/types/lyrics";
 import type { LargerLyricText, LyricFloatAnimationIntensity } from "@/types/settings";
+import { getPresentationTime } from "@shared/utils/presentationTime";
 import { SPlayerLyricPlayer as CoreLyricPlayer } from "./amll-player";
+import { getCurrentTime } from "@/services/playback";
 import { useSettingsStore } from "@/stores/settings";
+import { useStatusStore } from "@/stores/status";
 import { getOverlapAlignPosition } from "@/utils/lyric/overlapAlign";
 import {
   canPromoteLinePronunciation,
@@ -73,6 +76,8 @@ const props = withDefaults(
     showRomanization?: boolean;
     /** 是否显示逐词音译 */
     showWordRomanization?: boolean;
+    /** 更大歌词为发音时是否显示原文 */
+    showOriginal?: boolean;
     forceSyllableSpacing?: boolean;
     /** 是否将发音显示在翻译上方 */
     swapTranslationPronunciation?: boolean;
@@ -103,6 +108,7 @@ const props = withDefaults(
     showRuby: true,
     showRomanization: true,
     showWordRomanization: true,
+    showOriginal: true,
     forceSyllableSpacing: false,
     swapTranslationPronunciation: false,
     largerLyricText: "lyrics",
@@ -123,6 +129,7 @@ interface Emits {
 const emit = defineEmits<Emits>();
 
 const settings = useSettingsStore();
+const status = useStatusStore();
 let timelineTime = props.initialTime;
 
 const wrapperRef = ref<HTMLDivElement | null>(null);
@@ -210,8 +217,13 @@ const processedLyrics = computed(() => {
             : props.largerLyricText === "pronunciation" && linePronunciationCanBePromoted
               ? promotePronunciation(line, "line")
               : line;
+    const promoted = props.largerLyricText === "pronunciation" && displayLine !== line;
+    const hideOriginal = promoted && !props.showOriginal;
     const translation = props.showTranslation ? displayLine.translatedLyric : "";
-    const pronunciation = resolveAmlLineRomanization(displayLine, props.showRomanization);
+    const pronunciation = resolveAmlLineRomanization(
+      displayLine,
+      props.showRomanization && !hideOriginal,
+    );
     const newLine: AmlLyricLine = {
       ...displayLine,
       translatedLyric: props.swapTranslationPronunciation ? pronunciation : translation,
@@ -228,7 +240,7 @@ const processedLyrics = computed(() => {
     }
     newLine.__amllFloatAnimationIntensity = props.floatAnimationIntensity;
     // 标记描述发音所在层；任一标记都会拆开两层，否则祖先遮罩仍会裁掉子层高亮。
-    if (props.independentWordRomanizationProgress && wordPronunciationVisible) {
+    if (props.independentWordRomanizationProgress && wordPronunciationVisible && !hideOriginal) {
       if (props.largerLyricText === "pronunciation") {
         newLine.__amllIndependentMainWordMask = true;
       } else {
@@ -236,12 +248,18 @@ const processedLyrics = computed(() => {
       }
     }
     if (displayLine.words) {
-      newLine.words = displayLine.words.map((word) => {
+      const spacedRomanization =
+        displayLine === line && props.forceSyllableSpacing && wordPronunciationVisible
+          ? promotePronunciation(line, "word", true).words
+          : undefined;
+      newLine.words = displayLine.words.map((word, index) => {
         const newWord = { ...word };
-        if (!props.showWordRomanization) {
+        if (!props.showWordRomanization || hideOriginal) {
           delete newWord.romanWord;
+        } else if (newWord.romanWord?.trim() && spacedRomanization) {
+          newWord.romanWord = spacedRomanization[index].word;
         }
-        if (props.showRuby && word.ruby) {
+        if (props.showRuby && !hideOriginal && word.ruby) {
           newWord.ruby = word.ruby.map((span) => ({ ...span }));
         } else {
           delete newWord.ruby;
@@ -328,7 +346,7 @@ const { resume: resumeRaf, pause: pauseRaf } = useRafFn(
   { immediate: false },
 );
 
-/** 隐藏时停止渲染，恢复时使用父组件最近提供的时间 */
+/** 隐藏时停止渲染，恢复时先同步当前实时位置 */
 const handleVisibility = () => {
   const hidden = document.hidden;
   isPageHidden.value = hidden; // 更新响应式隐藏状态
@@ -337,8 +355,14 @@ const handleVisibility = () => {
     playerRef.value?.pause();
     isPreviousHidden.value = true;
   } else if (isPreviousHidden.value && !isFrozen.value && playerRef.value) {
-    // 从隐藏恢复
-    const currentTime = timelineTime;
+    // 从隐藏恢复时刷新时间线，避免沿用隐藏前缓存的旧时间
+    const currentTime = getPresentationTime(
+      getCurrentTime(),
+      status.lyricOffsetMs ?? 0,
+      status.deviceLatencyMs ?? 0,
+      status.speed ?? 1,
+    );
+    timelineTime = currentTime;
     syncCurrentTime(currentTime, true);
     isPreviousHidden.value = false;
   }
@@ -511,6 +535,7 @@ const freeze = () => {
 const resume = () => {
   if (!initialized.value) {
     isFrozen.value = false;
+    isPreviousHidden.value = false;
     return;
   }
   if (pendingLyrics) {
@@ -521,6 +546,7 @@ const resume = () => {
     pendingLyrics = null;
   }
   isFrozen.value = false;
+  isPreviousHidden.value = false;
 };
 
 defineExpose({
@@ -557,7 +583,7 @@ defineExpose({
 }
 
 /* auto 隐含 paint containment；视口附近的构建仍由 core 的可见性检测控制。 */
-:deep(.FmKaba_lyricLine) {
+:deep([data-amll-role="line"]) {
   contain: layout style;
   content-visibility: visible;
   overflow: visible;
@@ -571,7 +597,8 @@ defineExpose({
 }
 
 /* AMLL core 将副行字号硬编码为 max(.5em, 10px)，此处改用应用侧配置 */
-:deep([class*="lyricSubLine"]) {
+:deep([data-amll-role="translation"]),
+:deep([data-amll-role="romanization"]) {
   font-size: var(--lp-sub-font-size, max(0.5em, 10px));
 }
 
@@ -592,7 +619,7 @@ defineExpose({
   font-family: var(--lyric-font-latin, inherit);
 }
 
-:deep(.amll-line-lyric > :first-child *) {
+:deep(.amll-line-lyric > [data-amll-role="main"] *) {
   mask-image: none !important;
   -webkit-mask-image: none !important;
 }

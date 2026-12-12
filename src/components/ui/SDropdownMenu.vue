@@ -15,6 +15,8 @@ export interface DropdownMenuItem {
   show?: boolean;
   /** 分割线：在此项上方显示分割线 */
   separator?: boolean;
+  /** 在快捷操作区优先显示 */
+  featured?: boolean;
   /** 子菜单 */
   children?: DropdownMenuItem[];
 }
@@ -31,6 +33,10 @@ const props = withDefaults(
     sideOffset?: number;
     /** 封面主题模式 */
     cover?: boolean;
+    /** 使用不透明面板和横排快捷操作 */
+    actionPanel?: boolean;
+    /** 触发器自定义类名 */
+    triggerClass?: string;
   }>(),
   {
     side: "bottom",
@@ -58,6 +64,22 @@ const visibleItems = computed(() =>
     .filter((item) => item.show !== false && (item.children?.length ?? 1) > 0),
 );
 
+const featuredCount = computed(() =>
+  props.actionPanel ? visibleItems.value.filter((item) => item.featured).length : 0,
+);
+const orderedItems = computed(() =>
+  featuredCount.value
+    ? [
+        ...visibleItems.value.filter((item) => item.featured),
+        ...visibleItems.value.filter((item) => !item.featured),
+      ]
+    : visibleItems.value,
+);
+
+/**
+ * 派发菜单操作
+ * @param item - 被选中的菜单项
+ */
 const handleSelect = (item: DropdownMenuItem): void => {
   if (item.disabled) return;
   emit("select", item.key);
@@ -69,7 +91,9 @@ const contentClass = computed(() =>
     "min-w-32 rounded-lg shadow-lg p-1 text-sm data-[state=open]:animate-popover-in data-[state=closed]:animate-popover-out",
     props.cover
       ? "bg-black/55 backdrop-blur-xl backdrop-saturate-160 border border-solid border-white/10"
-      : "bg-surface-bright",
+      : props.actionPanel
+        ? "bg-surface-bright border border-solid border-on-surface/10"
+        : "bg-surface-bright",
   ].join(" "),
 );
 
@@ -82,11 +106,23 @@ const menuItemClass = computed(() =>
       : "text-on-surface data-[highlighted]:bg-on-surface/12",
   ].join(" "),
 );
+
+/**
+ * 在操作面板中区分横排快捷项和整行命令
+ * @param item - 需要排版的菜单项
+ * @returns 对应的操作面板样式
+ */
+const actionItemClass = (item: DropdownMenuItem): string | undefined => {
+  if (!props.actionPanel) return;
+  return item.featured
+    ? "h-17 min-w-0 flex-col justify-center gap-1.5 px-1 text-center text-xs"
+    : "col-span-full min-h-8 px-2.5";
+};
 </script>
 
 <template>
   <DropdownMenuRoot @update:open="onOpenChange">
-    <DropdownMenuTrigger as="div" class="inline-flex">
+    <DropdownMenuTrigger as="div" :class="['inline-flex', triggerClass]">
       <slot name="trigger" />
     </DropdownMenuTrigger>
 
@@ -97,17 +133,45 @@ const menuItemClass = computed(() =>
         :side-offset="sideOffset"
         :avoid-collisions="true"
         :collision-padding="12"
-        :style="{ zIndex }"
-        :class="contentClass"
+        :style="{
+          zIndex,
+          gridTemplateColumns: actionPanel
+            ? `repeat(${featuredCount || 1}, minmax(0, 1fr))`
+            : undefined,
+        }"
+        :class="[
+          contentClass,
+          actionPanel &&
+            'grid w-[min(17.5rem,calc(100vw-1.5rem))] max-h-[var(--reka-dropdown-menu-content-available-height)] overflow-y-auto rounded-xl p-2',
+        ]"
       >
-        <template v-for="(item, index) in visibleItems" :key="item.key">
-          <SDivider v-if="item.separator && index > 0" class="mx-1.5 my-0.5" :cover="cover" />
+        <template v-for="(item, index) in orderedItems" :key="item.key">
+          <SDivider
+            v-if="index > 0 && ((item.separator && !item.featured) || index === featuredCount)"
+            class="col-span-full mx-1.5 my-1"
+            :class="cover && '!bg-cover/15'"
+          />
           <!-- 子菜单 -->
           <DropdownMenuSub v-if="item.children">
-            <DropdownMenuSubTrigger :disabled="item.disabled" :class="menuItemClass">
-              <component :is="item.icon" v-if="item.icon" class="size-3.5 opacity-60 shrink-0" />
-              <span class="flex-1">{{ item.label }}</span>
-              <IconLucideChevronRight class="size-3 opacity-40 shrink-0" />
+            <DropdownMenuSubTrigger
+              :disabled="item.disabled"
+              :class="[menuItemClass, actionItemClass(item), item.featured && 'relative']"
+            >
+              <component
+                :is="item.icon"
+                v-if="item.icon"
+                :class="item.featured ? 'size-5 shrink-0' : 'size-3.5 opacity-60 shrink-0'"
+              />
+              <span :class="item.featured ? 'line-clamp-2 leading-tight' : 'flex-1'">
+                {{ item.label }}
+              </span>
+              <IconLucideChevronRight
+                :class="
+                  item.featured
+                    ? 'absolute right-1.5 top-1.5 size-3 opacity-45'
+                    : 'size-3 opacity-40 shrink-0'
+                "
+              />
             </DropdownMenuSubTrigger>
             <DropdownMenuPortal>
               <DropdownMenuSubContent
@@ -121,10 +185,9 @@ const menuItemClass = computed(() =>
                   <SDivider
                     v-if="child.separator && childIndex > 0"
                     class="mx-1.5 my-0.5"
-                    :cover="cover"
+                    :class="cover && '!bg-cover/15'"
                   />
                   <DropdownMenuItem
-                    v-else
                     :disabled="child.disabled"
                     :class="menuItemClass"
                     @select="handleSelect(child)"
@@ -144,11 +207,17 @@ const menuItemClass = computed(() =>
           <DropdownMenuItem
             v-else
             :disabled="item.disabled"
-            :class="menuItemClass"
+            :class="[menuItemClass, actionItemClass(item)]"
             @select="handleSelect(item)"
           >
-            <component :is="item.icon" v-if="item.icon" class="size-3.5 opacity-60 shrink-0" />
-            <span>{{ item.label }}</span>
+            <component
+              :is="item.icon"
+              v-if="item.icon"
+              :class="item.featured ? 'size-5 shrink-0' : 'size-3.5 opacity-60 shrink-0'"
+            />
+            <span :class="item.featured ? 'line-clamp-2 leading-tight' : undefined">
+              {{ item.label }}
+            </span>
           </DropdownMenuItem>
         </template>
       </DropdownMenuContent>

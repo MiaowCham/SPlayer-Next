@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { searchSettings, type SettingSearchResult } from "@/settings/searchSettings";
+import { settingsSchema } from "@/settings/schema";
+import { getSettingEntries } from "@/settings/navigation";
 
 const emit = defineEmits<{
-  select: [categoryId: string, itemKey: string, parentKeys: string[]];
+  select: [categoryId: string, itemKey: string];
   "active-change": [active: boolean];
 }>();
 
@@ -14,20 +15,52 @@ const isSearchActive = computed(() => isFocused.value && query.value.trim().leng
 
 watch(isSearchActive, (v) => emit("active-change", v));
 
-const results = computed(() =>
-  searchSettings(
-    query.value,
-    (key) => t(key),
-    (key) => te(key),
-  ),
-);
+interface SearchResult {
+  categoryId: string;
+  itemKey: string;
+  label: string;
+  description: string;
+  categoryLabel: string;
+}
+
+const results = computed<SearchResult[]>(() => {
+  const q = query.value.trim().toLowerCase();
+  if (!q) return [];
+  const out: SearchResult[] = [];
+  for (const category of settingsSchema) {
+    for (const { item, sections } of getSettingEntries(category)) {
+      if (item.searchable === false) continue;
+      const labelKey = `settings.${item.key}.label`;
+      const descriptionKey = item.descriptionKey ?? `settings.${item.key}.description`;
+      const label = te(labelKey) ? t(labelKey) : "";
+      const description = !item.hideDescription && te(descriptionKey) ? t(descriptionKey) : "";
+      const keywords =
+        item.keywords
+          ?.filter((key) => te(key))
+          .map((key) => t(key))
+          .join(" ") ?? "";
+      if (!label || !`${label} ${description} ${keywords}`.toLowerCase().includes(q)) continue;
+      out.push({
+        categoryId: category.id,
+        itemKey: item.key,
+        label,
+        description,
+        categoryLabel: [
+          t(`settings.group.${category.id}`),
+          ...sections.map(({ id }) => t(`settings.section.${id}`)),
+        ].join(" / "),
+      });
+    }
+  }
+  return out;
+});
 
 /**
  * 定位搜索结果并清空输入
  * @param r - 选中的设置项
  */
-const handleSelect = (r: SettingSearchResult) => {
-  emit("select", r.categoryId, r.itemKey, r.parentKeys);
+const handleSelect = (r: SearchResult) => {
+  emit("select", r.categoryId, r.itemKey);
   query.value = "";
 };
 
@@ -59,7 +92,7 @@ const handleBlur = () => {
     >
       <div
         v-if="isSearchActive"
-        class="motion-enter absolute left-0 right-0 top-full mt-2 max-h-[calc(75vh-220px)] overflow-y-auto rounded-lg border border-solid border-outline-variant/80 z-10 p-1"
+        class="motion-enter absolute left-0 right-0 top-full mt-2 max-h-[calc(75vh-220px)] overflow-y-auto rounded-lg border border-solid border-outline-variant/80 bg-surface-panel z-10 p-1"
       >
         <template v-if="results.length > 0">
           <div

@@ -179,8 +179,7 @@ export const useSettingsStore = defineStore(
       transitionMode: "none",
       transitionPreference: "standard",
       automixCrossfadeFallback: true,
-      searchPlayBehavior: "current",
-      songListPlayBehavior: "current",
+      doubleClickPlayBehavior: "current",
     });
 
     /** 强迫症设置 */
@@ -222,8 +221,11 @@ export const useSettingsStore = defineStore(
       showTranslation: true,
       fallbackTranslation: true,
       showRomanization: true,
+      showOriginal: true,
       hideChinesePronunciation: false,
       forceSyllableSpacing: false,
+      preserveAppleSyllableSpacing: true,
+      lyricVersionSpacing: {},
       independentWordRomanizationProgress: false,
       normalizeNonStandardHan: true,
       showRuby: true,
@@ -541,6 +543,27 @@ export const useSettingsStore = defineStore(
         ) {
           player.transitionMode = "none";
         }
+        if (!player.doubleClickPlayBehavior) {
+          player.doubleClickPlayBehavior =
+            player.songListPlayBehavior ?? player.searchPlayBehavior ?? "current";
+        }
+        delete player.searchPlayBehavior;
+        delete player.songListPlayBehavior;
+        const legacyPlayer = player as PlayerSettings & { coverLayout?: string };
+        if (legacyPlayer.coverLayout) {
+          const layoutMap: Record<string, PlayerLayout> = {
+            default: "classic",
+            fullscreen: "fullCover",
+            fullLyric: "fullLyric",
+            apple: "apple",
+            spam: "spam",
+          };
+          player.layout = layoutMap[legacyPlayer.coverLayout] ?? player.layout;
+          delete legacyPlayer.coverLayout;
+        }
+        if (!(["classic", "fullCover", "fullLyric", "apple", "spam"] as const).includes(player.layout)) {
+          player.layout = "classic";
+        }
 
         if (
           player.transitionPreference !== "conservative" &&
@@ -568,6 +591,9 @@ export const useSettingsStore = defineStore(
         }
         if (!(["lyrics", "pronunciation"] as const).includes(lyric.largerLyricText)) {
           lyric.largerLyricText = "lyrics";
+        }
+        if (typeof lyric.showOriginal !== "boolean") {
+          lyric.showOriginal = true;
         }
         if (typeof lyric.forceSyllableSpacing !== "boolean") {
           lyric.forceSyllableSpacing = false;

@@ -1,14 +1,24 @@
 import type { SettingCategory } from "@/types/settings-schema";
-import PlatformAccount from "@/components/settings/custom/PlatformAccount.vue";
 import StreamingServerList from "@/components/settings/custom/StreamingServerList.vue";
 import IconLucideLibrary from "~icons/lucide/library";
+import IconLucideFolder from "~icons/lucide/folder";
+import IconLucideServer from "~icons/lucide/server";
 
 const mediaSourceCategory: SettingCategory = {
   id: "mediaSource",
   icon: IconLucideLibrary,
+  items: [
+    {
+      key: "includeRemoteStats",
+      type: "switch",
+      binding: { store: "settings", path: "system.mediaSource.includeRemoteStats" },
+      defaultValue: true,
+    },
+  ],
   sections: [
     {
       id: "streaming",
+      icon: IconLucideFolder,
       items: [
         {
           key: "localMediaEnabled",
@@ -25,73 +35,8 @@ const mediaSourceCategory: SettingCategory = {
       ],
     },
     {
-      id: "mediaStatistics",
-      items: [
-        {
-          key: "includeRemoteStats",
-          type: "switch",
-          binding: { store: "settings", path: "system.mediaSource.includeRemoteStats" },
-          defaultValue: true,
-        },
-      ],
-    },
-    {
-      id: "platformLogin",
-      tag: { text: "Beta" },
-      items: [
-        {
-          key: "qmAccount",
-          type: "custom",
-          component: PlatformAccount,
-          componentProps: { platform: "qqmusic" },
-          fullWidth: true,
-          descriptionKey: "settings.platformLogin.desc",
-          keywords: [
-            "settings.platformLogin.title",
-            "settings.platformLogin.desc",
-            "settings.platformLogin.loginWeb",
-            "settings.platformLogin.manualCookie",
-          ],
-        },
-        {
-          key: "kgAccount",
-          type: "custom",
-          component: PlatformAccount,
-          componentProps: { platform: "kugou" },
-          fullWidth: true,
-          descriptionKey: "settings.platformLogin.desc",
-          keywords: [
-            "settings.platformLogin.title",
-            "settings.platformLogin.desc",
-            "settings.platformLogin.loginQr",
-            "settings.platformLogin.manualCookie",
-          ],
-        },
-      ],
-    },
-    {
-      id: "platformConfig",
-      tag: { text: "Beta" },
-      items: [
-        {
-          key: "kugouLoginVersion",
-          type: "select",
-          binding: { store: "settings", path: "system.system.kugouLoginVersion" },
-          options: [
-            { value: "standard", labelKey: "settings.kugouLoginVersion.standard" },
-            { value: "concept", labelKey: "settings.kugouLoginVersion.concept" },
-          ],
-          defaultValue: "standard",
-          confirm: {
-            titleKey: "settings.confirm.kugouLoginVersionTitle",
-            contentKey: "settings.confirm.kugouLoginVersionContent",
-            type: "warning",
-          },
-        },
-      ],
-    },
-    {
       id: "mediaServerManagement",
+      icon: IconLucideServer,
       items: [
         {
           key: "streamingServerList",

@@ -52,7 +52,12 @@ export const resolveManagedLyric = async (track: Track): Promise<ResolvedLyric |
   const lyric = await window.api.lyrics.getManaged(track);
   if (!lyric?.content.trim()) return null;
   return {
-    source: { source: "managed", format: lyric.format, versionId: lyric.versionId },
+    source: {
+      source: "managed",
+      format: lyric.format,
+      versionId: lyric.versionId,
+      provider: lyric.origin === "appleMusic" ? "appleMusic" : undefined,
+    },
     input: {
       content: lyric.content,
       translation: lyric.translation,

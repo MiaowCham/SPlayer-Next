@@ -104,6 +104,16 @@ const setOpen = (val: boolean): void => {
   isOpen.value = val;
   emit("update:open", val);
 };
+
+/**
+ * 阻止点击窗口控制按钮时触发外部交互关闭弹窗
+ * @param event - Reka UI 外部交互事件
+ */
+const onInteractOutside = (event: Event): void => {
+  if ((event.target as Element | null)?.closest?.("[data-window-controls]")) {
+    event.preventDefault();
+  }
+};
 </script>
 
 <template>
@@ -116,7 +126,6 @@ const setOpen = (val: boolean): void => {
     <DialogPortal v-if="mounted">
       <!-- 遮罩层 -->
       <DialogOverlay
-        data-dialog-overlay
         :style="{ zIndex: activeZIndex }"
         :class="[
           'fixed inset-0 data-[state=open]:animate-overlay-in data-[state=closed]:animate-overlay-out',
@@ -124,7 +133,6 @@ const setOpen = (val: boolean): void => {
         ]"
       />
       <DialogContent
-        data-dialog-content
         :style="[containerStyle, { zIndex: activeZIndex }]"
         :class="[
           'fixed left-1/2 -translate-x-1/2',
@@ -141,6 +149,7 @@ const setOpen = (val: boolean): void => {
               ? 'bg-surface border border-solid border-outline-variant/15 text-on-surface'
               : 'bg-surface-alt border border-solid border-outline-variant/30 text-on-surface',
         ]"
+        @interact-outside="onInteractOutside"
       >
         <!-- 标题 + 描述 -->
         <div v-if="title" class="shrink-0 px-5 pt-4 pb-3 pr-12">

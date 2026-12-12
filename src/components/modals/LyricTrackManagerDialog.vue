@@ -16,15 +16,17 @@ import { getLyricSourceUrl } from "@/utils/format/shareUrl";
 import { openExternal } from "@/utils/url";
 import type { Track } from "@shared/types/player";
 import type {
+  LyricFormat,
   LyricMatchCandidate,
+  ManagedLyricImport,
   ManagedLyricOrigin,
   LyricSearchSource,
   TrackLyricPreference,
 } from "@shared/types/lyrics";
 import { isPlatform } from "@shared/types/platform";
 import { lyricSourceKey, lyricMatchQuality, lyricSourceOffset } from "@shared/utils/lyricSource";
+import type { DropdownMenuItem } from "@/components/ui/SDropdownMenu.vue";
 import { normalizeTtml } from "@shared/utils/ttml";
-import LyricOptimizeDialog from "./LyricOptimizeDialog.vue";
 
 const { t } = useI18n();
 const lyricManager = useLyricTrackManagerDialog();
@@ -52,6 +54,22 @@ const syncSelected = ref<Track[]>([]);
 const customSearchOpen = ref(false);
 const customSearchMode = ref<"auto" | "search" | "id">("search");
 const searchSource = shallowRef<LyricSearchSource | null>(null);
+const multiSearchOpen = ref(false);
+const textImportOpen = ref(false);
+const textImportFormat = ref<LyricFormat>("lrc");
+const textImportFilename = ref("manual");
+const textImportContent = ref("");
+
+const textImportFormatOptions: { value: LyricFormat; label: string }[] = [
+  { value: "lrc", label: "LRC" },
+  { value: "ttml", label: "TTML" },
+  { value: "yrc", label: "YRC" },
+  { value: "qrc", label: "QRC" },
+  { value: "lys", label: "LYS" },
+  { value: "lrcn", label: "LRCN" },
+  { value: "srt", label: "SRT" },
+  { value: "ass", label: "ASS" },
+];
 
 const artistNames = computed(() =>
   lyricManager.track.value?.artists.map((artist) => artist.name).join(" / "),
@@ -596,11 +614,13 @@ const openTrackLyricDirectory = async (): Promise<void> => {
   await window.api.lyrics.openManagedTrackDir(track);
 };
 
-const importLyric = async (): Promise<void> => {
-  const track = currentTrack();
-  if (!track) return;
-  const lyric = await window.api.lyrics.pickManagedFile();
-  if (!lyric) return;
+/**
+ * 写入本地手动歌词版本并处理 TTML 警告与同名冲突
+ * @param track - 目标曲目
+ * @param lyric - 待写入的歌词载荷
+ * @returns 是否成功写入
+ */
+const saveManagedImport = async (track: Track, lyric: ManagedLyricImport): Promise<boolean> => {
   loading.value = true;
   try {
     if (lyric.format === "ttml" || lyric.format === "ttmlLine") {
@@ -611,24 +631,59 @@ const importLyric = async (): Promise<void> => {
           content: t("lyricManager.formattedTtmlWarningDescription"),
           type: "warning",
         });
-        if (!proceed) return;
+        if (!proceed) return false;
       }
     }
-    let result = await window.api.lyrics.setManaged(track, lyric);
+    const result = await window.api.lyrics.setManaged(track, lyric);
     if (result.status === "conflict") {
       const overwrite = await dialog.confirm({
         title: t("lyricManager.overwriteTitle"),
         content: t("lyricManager.overwriteDescription", { filename: result.filename }),
         type: "warning",
       });
-      if (!overwrite) return;
+      if (!overwrite) return false;
       await window.api.lyrics.setManaged(track, lyric, true);
     }
     await refreshCurrentLyric();
+    return true;
   } catch {
     toast.error(t("lyricManager.importFailed"));
+    return false;
   } finally {
     loading.value = false;
+  }
+};
+
+/** 从文件选择器导入本地歌词文件 */
+const importLyric = async (): Promise<void> => {
+  const track = currentTrack();
+  if (!track) return;
+  const lyric = await window.api.lyrics.pickManagedFile();
+  if (!lyric) return;
+  await saveManagedImport(track, lyric);
+};
+
+/** 将用户粘贴的文本保存为手动歌词版本 */
+const importFromText = async (): Promise<void> => {
+  const track = currentTrack();
+  if (!track || loading.value) return;
+  const content = textImportContent.value.trim();
+  if (!content) {
+    toast.warning(t("lyricManager.textImportEmpty"));
+    return;
+  }
+  const format = textImportFormat.value;
+  const baseName = textImportFilename.value.trim() || "manual";
+  const ext = `.${format}`;
+  const filename = baseName.toLowerCase().endsWith(ext) ? baseName : `${baseName}${ext}`;
+  const ok = await saveManagedImport(track, {
+    content: textImportContent.value,
+    format,
+    filename,
+  });
+  if (ok) {
+    textImportOpen.value = false;
+    textImportContent.value = "";
   }
 };
 
@@ -654,6 +709,10 @@ watch(
       syncResults.value = [];
       syncSelected.value = [];
       customSearchOpen.value = false;
+      multiSearchOpen.value = false;
+      textImportOpen.value = false;
+      textImportContent.value = "";
+      textImportFilename.value = "manual";
       void refresh();
       return;
     }
@@ -674,8 +733,47 @@ watch(
     syncResults.value = [];
     syncSelected.value = [];
     customSearchOpen.value = false;
+    multiSearchOpen.value = false;
+    textImportOpen.value = false;
+    textImportContent.value = "";
   },
 );
+
+const importMenuItems = computed<DropdownMenuItem[]>(() => [
+  { key: "search", label: t("lyricManager.importSearch") },
+  { key: "text", label: t("lyricManager.importText") },
+  { key: "file", label: t("lyricManager.importFile") },
+]);
+
+/**
+ * 执行导入菜单动作
+ * @param key - 导入方式键名
+ */
+const onImportMenuSelect = (key: string): void => {
+  if (key === "search") multiSearchOpen.value = true;
+  else if (key === "text") {
+    textImportFormat.value = "lrc";
+    textImportFilename.value = "manual";
+    textImportContent.value = "";
+    textImportOpen.value = true;
+  } else if (key === "file") void importLyric();
+};
+
+const moreMenuItems = computed<DropdownMenuItem[]>(() => [
+  { key: "openDirectory", label: t("lyricManager.openDirectory") },
+  { key: "refresh", label: t("lyricManager.refreshLyric") },
+  { key: "sync", label: t("lyricManager.syncToTracks"), show: !!managed.value },
+]);
+
+/**
+ * 处理歌曲歌词的更多操作菜单
+ * @param key - 菜单项键名
+ */
+const onMoreMenuSelect = (key: string): void => {
+  if (key === "openDirectory") void openTrackLyricDirectory();
+  else if (key === "refresh") void refreshCurrentLyric();
+  else if (key === "sync") syncOpen.value = true;
+};
 </script>
 
 <template>
@@ -697,12 +795,16 @@ watch(
     @update:open="lyricManager.setOpen"
   >
     <div
-      v-if="lyricManager.open.value"
-      class="lyric-manager-workspace"
-      :class="{ 'with-tracks': isDatabase }"
+      class="grid min-h-0 flex-1 grid-cols-1 auto-rows-[minmax(560px,auto)] gap-3 overflow-y-auto"
+      :class="
+        isDatabase
+          ? 'sm:grid-cols-[minmax(220px,0.8fr)_minmax(0,1.2fr)] sm:grid-rows-[300px_minmax(560px,1fr)] sm:auto-rows-auto lg:grid-cols-[minmax(230px,0.8fr)_minmax(250px,0.9fr)_minmax(0,1.4fr)] lg:grid-rows-1 lg:overflow-y-visible'
+          : 'sm:grid-cols-[minmax(240px,0.85fr)_minmax(0,1.4fr)] sm:auto-rows-auto sm:overflow-y-visible'
+      "
     >
       <LyricManagerTracks
         v-if="isDatabase"
+        class="min-h-90 sm:col-span-full sm:min-h-0 lg:col-span-1"
         :selected="lyricManager.track.value"
         @select="lyricManager.show($event, 'database')"
       />
@@ -713,11 +815,10 @@ watch(
           v-if="lyricManager.track.value"
           class="flex shrink-0 items-center gap-3 border-x-0 border-t-0 border-b border-solid border-outline-variant/15 pb-3"
         >
-          <img
+          <SImg
             v-if="lyricManager.track.value.cover"
             :src="lyricManager.track.value.cover"
-            class="size-12 shrink-0 rounded-lg object-cover"
-            decoding="async"
+            class="size-12 shrink-0 rounded-lg"
           />
           <IconLucideDisc3 v-else class="size-10 shrink-0 text-on-surface-variant/40" />
           <div class="min-w-0 flex-1">
@@ -748,7 +849,7 @@ watch(
             <template #icon><IconLucideRefreshCw /></template>
           </SButton>
         </div>
-        <div class="min-h-0 flex-1 overflow-y-auto">
+        <div class="min-h-0 flex-1 overflow-y-auto pr-1.5 [scrollbar-gutter:stable]">
           <div v-for="group in candidateGroups" :key="group.name">
             <template v-if="group.items.length">
               <div class="mb-2 mt-2 flex justify-between px-1 text-xs text-on-surface-variant/60">
@@ -758,6 +859,7 @@ watch(
               <button
                 v-for="candidate in group.items"
                 :key="candidate.id"
+                type="button"
                 class="mb-2 w-full cursor-pointer rounded-xl border border-solid p-3 text-left transition-colors"
                 :class="
                   focusedCandidate?.id === candidate.id
@@ -840,19 +942,14 @@ watch(
           <div class="truncate text-xs text-on-surface-variant/60" :title="currentLyricDescription">
             {{ currentLyricDescription }}
           </div>
-          <div
+          <SAlert
             v-if="smartSelection"
             role="status"
-            class="flex items-start gap-2 rounded-xl border border-solid border-primary/30 bg-primary/10 p-3 text-primary"
+            type="info"
+            :title="t('lyricManager.smartSelectionActive')"
           >
-            <IconLucideSparkles class="mt-0.5 size-4 shrink-0" />
-            <div>
-              <div class="text-sm font-semibold">{{ t("lyricManager.smartSelectionActive") }}</div>
-              <div class="mt-1 text-xs opacity-75">
-                {{ t("lyricManager.smartSelectionDescription") }}
-              </div>
-            </div>
-          </div>
+            {{ t("lyricManager.smartSelectionDescription") }}
+          </SAlert>
           <SButton
             variant="secondary"
             :disabled="smartSelection"
@@ -863,28 +960,28 @@ watch(
             {{ t(smartSelection ? "lyricManager.smartSelection" : "lyricManager.useAutomatic") }}
           </SButton>
           <div class="flex gap-2">
-            <SButton type="primary" class="flex-1" :loading="loading" @click="importLyric">
-              <template #icon><IconLucidePlus /></template>
-              {{ t("lyricManager.import") }}
-            </SButton>
-            <SPopover side="top" align="end">
+            <SDropdownMenu
+              :items="importMenuItems"
+              side="top"
+              align="start"
+              trigger-class="flex-1 w-full"
+              @select="onImportMenuSelect"
+            >
+              <template #trigger>
+                <SButton type="primary" class="w-full" :loading="loading">
+                  <template #icon><IconLucidePlus /></template>
+                  {{ t("lyricManager.import") }}
+                  <IconLucideChevronDown class="size-4" />
+                </SButton>
+              </template>
+            </SDropdownMenu>
+            <SDropdownMenu :items="moreMenuItems" side="top" align="end" @select="onMoreMenuSelect">
               <template #trigger>
                 <SButton variant="secondary" circle :title="t('lyricManager.moreActions')">
                   <template #icon><IconLucideEllipsis /></template>
                 </SButton>
               </template>
-              <div class="flex min-w-36 flex-col gap-1">
-                <SButton variant="ghost" @click="openTrackLyricDirectory">
-                  {{ t("lyricManager.openDirectory") }}
-                </SButton>
-                <SButton variant="ghost" @click="refreshCurrentLyric">
-                  {{ t("lyricManager.refreshLyric") }}
-                </SButton>
-                <SButton v-if="managed" variant="ghost" @click="syncOpen = true">
-                  {{ t("lyricManager.syncToTracks") }}
-                </SButton>
-              </div>
-            </SPopover>
+            </SDropdownMenu>
           </div>
         </div>
       </section>
@@ -929,6 +1026,47 @@ watch(
     @saved="applySourceVersion"
   />
 
+  <LyricMultiSourceSearchDialog
+    v-if="multiSearchOpen && lyricManager.track.value"
+    v-model:open="multiSearchOpen"
+    :track="lyricManager.track.value"
+    @saved="applySourceVersion"
+  />
+
+  <SDialog
+    v-model:open="textImportOpen"
+    :title="t('lyricManager.textImportTitle')"
+    variant="settings"
+    width="min(640px,92vw)"
+  >
+    <div class="flex flex-col gap-3">
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label class="flex flex-col gap-1.5 text-sm">
+          <span class="text-on-surface-variant">{{ t("lyricManager.textImportFormat") }}</span>
+          <SSelect v-model="textImportFormat" :options="textImportFormatOptions" />
+        </label>
+        <label class="flex flex-col gap-1.5 text-sm">
+          <span class="text-on-surface-variant">{{ t("lyricManager.textImportFilename") }}</span>
+          <SInput v-model="textImportFilename" />
+        </label>
+      </div>
+      <SInput
+        v-model="textImportContent"
+        type="textarea"
+        :rows="12"
+        resize="vertical"
+        :placeholder="t('lyricManager.textImportPlaceholder')"
+        class="font-mono"
+      />
+    </div>
+    <template #footer="{ close }">
+      <SButton variant="secondary" @click="close">{{ t("common.cancel") }}</SButton>
+      <SButton type="primary" :loading="loading" @click="importFromText">
+        {{ t("lyricManager.textImportConfirm") }}
+      </SButton>
+    </template>
+  </SDialog>
+
   <SDialog
     v-model:open="syncOpen"
     :title="t('lyricManager.syncTitle')"
@@ -956,12 +1094,7 @@ watch(
           @update:checked="toggleSyncTarget(track, $event)"
         >
           <div class="flex items-center gap-2 min-w-0">
-            <img
-              v-if="track.cover"
-              :src="track.cover"
-              class="size-9 rounded object-cover shrink-0"
-              decoding="async"
-            />
+            <SImg v-if="track.cover" :src="track.cover" class="size-9 rounded shrink-0" />
             <div v-else class="size-9 rounded bg-surface flex items-center justify-center shrink-0">
               <IconLucideDisc3 class="size-4 text-on-surface-variant/45" />
             </div>
@@ -993,38 +1126,3 @@ watch(
 
   <LyricOptimizeDialog />
 </template>
-
-<style scoped>
-.lyric-manager-workspace {
-  display: grid;
-  grid-template-columns: minmax(240px, 0.85fr) minmax(0, 1.4fr);
-  gap: 12px;
-  flex: 1;
-  min-height: 0;
-}
-.lyric-manager-workspace.with-tracks {
-  grid-template-columns: minmax(230px, 0.8fr) minmax(250px, 0.9fr) minmax(0, 1.4fr);
-}
-@media (max-width: 1000px) {
-  .lyric-manager-workspace.with-tracks {
-    grid-template-columns: minmax(220px, 0.8fr) minmax(0, 1.2fr);
-    grid-template-rows: 300px minmax(560px, 1fr);
-    overflow-y: auto;
-  }
-  .lyric-manager-workspace.with-tracks > :first-child {
-    grid-column: 1 / -1;
-  }
-}
-@media (max-width: 620px) {
-  .lyric-manager-workspace,
-  .lyric-manager-workspace.with-tracks {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: none;
-    grid-auto-rows: minmax(560px, auto);
-    overflow-y: auto;
-  }
-  .lyric-manager-workspace.with-tracks > :first-child {
-    min-height: 360px;
-  }
-}
-</style>

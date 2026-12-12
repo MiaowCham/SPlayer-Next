@@ -109,6 +109,8 @@ const props = withDefaults(
     showRomanization?: boolean;
     /** 是否显示逐词音译 @default true */
     showWordRomanization?: boolean;
+    /** 更大歌词为发音时是否显示原文 @default true */
+    showOriginal?: boolean;
     /** 是否显示词内注音 @default false */
     showRuby?: boolean;
     /** 是否始终将背景行置于主行下方 @default false */
@@ -147,6 +149,7 @@ const props = withDefaults(
     showTranslation: true,
     showRomanization: true,
     showWordRomanization: true,
+    showOriginal: true,
     showRuby: DEFAULTS.showRuby,
     bgAlwaysBelow: DEFAULTS.bgAlwaysBelow,
     enableBalancedWrap: DEFAULTS.enableBalancedWrap,
@@ -205,7 +208,7 @@ defineExpose({ setCurrentTime, scrollToTime, freeze, resume });
 
 /** 从原始歌词生成展示副本，设置切换时可恢复作者排版 */
 const prepareLyrics = (): LyricLine[] => {
-  const lines =
+  const promotedLines =
     props.largerLyricText === "pronunciation" &&
     (props.showRomanization || props.showWordRomanization)
       ? promoteDefaultPronunciation(
@@ -215,11 +218,28 @@ const prepareLyrics = (): LyricLine[] => {
           props.showWordRomanization,
           props.showRomanization,
         )
-      : props.lyricLines;
-  return lines.map((line) => ({
-    ...line,
-    romanLyric: props.showRomanization ? resolveDefaultRomanization(line) : "",
-  }));
+      : null;
+  const lines = promotedLines ?? props.lyricLines;
+  return lines.map((line, index) => {
+    const promoted = !!promotedLines && line !== props.lyricLines[index];
+    const hideOriginal = promoted && !props.showOriginal;
+    return {
+      ...line,
+      romanLyric:
+        props.showRomanization && !hideOriginal
+          ? resolveDefaultRomanization(line, props.forceSyllableSpacing)
+          : "",
+      ...(hideOriginal
+        ? {
+            words: line.words.map((word) => ({
+              ...word,
+              romanWord: undefined,
+              ruby: undefined,
+            })),
+          }
+        : {}),
+    };
+  });
 };
 
 const handleLineClick = (timeMs: number) => {
@@ -271,6 +291,7 @@ watch(
     props.forceSyllableSpacing,
     props.showRomanization,
     props.showWordRomanization,
+    props.showOriginal,
   ],
   updateLyrics,
 );

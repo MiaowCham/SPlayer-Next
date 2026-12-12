@@ -15,7 +15,7 @@ export type PlayerBgType = "blur" | "solid" | "animation" | "apple-music" | "app
 /** 流体背景渲染引擎 */
 export type PlayerBgRenderer = "mesh" | "isolation" | "titanium";
 /** 全屏播放器布局 */
-export type PlayerLayout = "classic" | "fullCover" | "fullLyric" | "apple";
+export type PlayerLayout = "classic" | "fullCover" | "fullLyric" | "apple" | "spam";
 
 /**
  * 歌曲播放时间显示格式
@@ -197,10 +197,16 @@ export interface LyricSettings {
   fallbackTranslation: boolean;
   /** 是否显示音译歌词 */
   showRomanization: boolean;
+  /** 更大歌词为发音时是否显示原文 */
+  showOriginal: boolean;
   /** 隐藏可确认的汉语拼音，不隐藏粤拼及其他类型发音 */
   hideChinesePronunciation: boolean;
   /** CJK 发音音节间统一补空格，忽略作者的音节分隔 */
   forceSyllableSpacing: boolean;
+  /** 强制分隔开启时仍保留 Apple 词源的分词 */
+  preserveAppleSyllableSpacing: boolean;
+  /** 按曲目与版本保存的分词覆盖 */
+  lyricVersionSpacing: Record<string, "original" | "spaces">;
   /** AMLL 是否独立计算逐词发音遮罩进度 */
   independentWordRomanizationProgress: boolean;
   /** 是否将康熙部首/CJK 兼容表意文字等非标准汉字还原为标准汉字 */
@@ -361,10 +367,12 @@ export interface PlayerSettings {
   transitionPreference: TransitionPreference;
   /** AutoMix 对拍与原速桥接都不适用时是否改用交叉过渡，关闭时直接切歌 */
   automixCrossfadeFallback: boolean;
-  /** 搜索页播放行为 */
-  searchPlayBehavior: PlayBehavior;
-  /** 歌曲列表行首播放按钮的行为 */
-  songListPlayBehavior: PlayBehavior;
+  /** 歌曲列表双击 / 行首播放行为 */
+  doubleClickPlayBehavior: PlayBehavior;
+  /** 搜索页播放行为（旧版迁移字段） */
+  searchPlayBehavior?: PlayBehavior;
+  /** 歌曲列表行首播放行为（旧版迁移字段） */
+  songListPlayBehavior?: PlayBehavior;
 }
 
 /** 外观设置 */

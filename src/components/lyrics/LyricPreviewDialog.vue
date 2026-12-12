@@ -4,14 +4,24 @@ import type { Track } from "@shared/types/player";
 import type { LyricPreviewState } from "@shared/types/lyricPreview";
 import { normalizeLyricOffset } from "@shared/utils/lyricVersion";
 import { getPresentationTime } from "@shared/utils/presentationTime";
+import { pause as pauseMain, play as playMain, seek as seekMain } from "@/core/player";
 import { resolveTrackSource } from "@/services/audioSource";
+import { getCurrentTime } from "@/services/playback";
+import { getLyricSpacing } from "@/services/lyric/spacing";
+import { useMediaStore } from "@/stores/media";
+import { useSettingsStore } from "@/stores/settings";
 import { useStatusStore } from "@/stores/status";
 import { formatTime } from "@/utils/time";
 import { toast } from "@/composables/useToast";
+import {
+  hasWordRomanization,
+  promoteDefaultPronunciation,
+  promotePronunciation,
+  resolveDefaultRomanization,
+} from "@/components/player/Lyrics/romanization";
 
 const props = defineProps<{
   open: boolean;
-  calibrating: boolean;
   candidate: LyricMatchCandidate;
   track: Track;
   lines: LyricLine[];
@@ -19,84 +29,198 @@ const props = defineProps<{
 const emit = defineEmits<{ "update:open": [open: boolean] }>();
 const { t } = useI18n();
 const status = useStatusStore();
+const media = useMediaStore();
+const settings = useSettingsStore();
 const visibility = useDocumentVisibility();
-const engine = ref<{ setCurrentTime(time: number, seeking?: boolean): void }>();
-const time = ref(0);
-const duration = ref(1);
-const playing = ref(false);
+const lineList = ref<HTMLElement>();
+const position = ref(0);
+const previewDuration = ref(0);
+const previewPlaying = ref(false);
 const loading = ref(false);
 const ready = ref(false);
 const saving = ref(false);
+const offsetLoading = ref(false);
 const busy = ref(false);
 const error = ref(false);
 const offset = ref(0);
+const savedOffset = ref(0);
 let sessionId: string | null = null;
 let anchor = { time: 0, at: 0 };
 let unsubscribe: (() => void) | undefined;
 
-/** 更新歌词位置，校准只使用当前版本的偏移草稿 */
-const renderTime = (seeking = false): void => {
-  engine.value?.setCurrentTime(
-    getPresentationTime(time.value, offset.value, status.deviceLatencyMs, 1),
-    seeking,
+const followsMain = computed(() => {
+  const { track } = media;
+  return (
+    track?.id === props.track.id &&
+    track.source === props.track.source &&
+    track.serverId === props.track.serverId &&
+    track.serverRevision === props.track.serverRevision &&
+    track.cueStartMs === props.track.cueStartMs
   );
-};
-const { pause, resume } = useRafFn(
-  () => {
-    time.value = Math.min(duration.value, anchor.time + performance.now() - anchor.at);
-    renderTime();
-  },
-  { immediate: false },
+});
+const playing = computed(() =>
+  followsMain.value ? status.state === "playing" : previewPlaying.value,
 );
+const duration = computed(() =>
+  Math.max(
+    1,
+    (followsMain.value ? status.duration : previewDuration.value) || props.track.duration,
+  ),
+);
+const speed = computed(() => (followsMain.value ? status.speed : 1));
+const canSeek = computed(() => (followsMain.value || ready.value) && !busy.value);
+const lyricTime = computed(() =>
+  getPresentationTime(position.value, offset.value, status.deviceLatencyMs, speed.value),
+);
+const displayLines = computed(() => {
+  const lyric = settings.lyric;
+  const spacing = getLyricSpacing(lyric, props.track, {
+    source: props.candidate.local ? "managed" : "online",
+    versionId: props.candidate.id,
+    format: props.candidate.format,
+    provider: props.candidate.origin === "appleMusic" ? "appleMusic" : undefined,
+  });
+  const lines =
+    spacing === "original"
+      ? props.lines.map((line) => ({ ...line, preserveRomanizationSpacing: true }))
+      : props.lines;
+  const pronounced =
+    lyric.largerLyricText === "pronunciation"
+      ? promoteDefaultPronunciation(
+          lines,
+          lyric.forceLinePronunciationAsMain,
+          spacing === "spaces",
+          lyric.showWordRomanization,
+          lyric.showRomanization,
+        )
+      : lines;
+  return pronounced.map((line, index) => {
+    const original = lines[index];
+    const originalText = original.words.map((word) => word.word).join("");
+    const text = line.words.map((word) => word.word).join("");
+    const promotedToPronunciation = text !== originalText;
+    const hasWords = line.words.length > 1;
+    const wordPronunciation = lyric.showWordRomanization && hasWordRomanization(original);
+    const showPairedSub =
+      wordPronunciation &&
+      (!promotedToPronunciation || original.words.length === line.words.length);
+    const subPosition: "top" | "bottom" = promotedToPronunciation ? "bottom" : "top";
+    const wordItems =
+      hasWords || showPairedSub
+        ? line.words.map((word, wordIndex) => ({
+            text: word.word,
+            startTime: word.startTime,
+            endTime: word.endTime,
+            subText: !showPairedSub
+              ? ""
+              : promotedToPronunciation
+                ? (original.words[wordIndex]?.word ?? "")
+                : (word.romanWord?.trim() ?? ""),
+          }))
+        : [];
+    return {
+      ...line,
+      text,
+      spacing,
+      showPairedSub,
+      subPosition,
+      wordItems,
+      translatedLyric: lyric.showTranslation ? line.translatedLyric : "",
+      romanLyric: showPairedSub
+        ? ""
+        : promotedToPronunciation
+          ? originalText
+          : wordPronunciation && spacing !== "auto"
+            ? promotePronunciation(original, "word", spacing === "spaces")
+                .words.map((word) => word.word)
+                .join("")
+            : lyric.showRomanization || wordPronunciation
+              ? resolveDefaultRomanization(line)
+              : "",
+    };
+  });
+});
+const activeLines = computed(() => {
+  if (!followsMain.value && !ready.value) return new Set<number>();
+  const time = lyricTime.value;
+  return new Set(
+    props.lines.flatMap((line, index) =>
+      line.startTime <= time && time < Math.max(line.endTime, line.startTime + 1) ? [index] : [],
+    ),
+  );
+});
+const primaryActiveIndex = computed(
+  () => [...activeLines.value].find((idx) => !props.lines[idx]?.isBG) ?? [...activeLines.value][0],
+);
+let manualScrollUntil = 0;
+
+/** 记录用户主动滚动，短时间内暂停自动居中滚动 */
+const markManualScroll = (): void => {
+  manualScrollUntil = performance.now() + 3000;
+};
 
 /**
- * 接收属于本次打开的原生试听快照
+ * 判断逐字预览中某个字是否已点亮
+ * @param lineIndex - 歌词行索引
+ * @param wordStartTime - 词元开始毫秒时间
+ * @returns 是否处于已点亮状态
+ */
+const isWordLit = (lineIndex: number, wordStartTime: number): boolean =>
+  activeLines.value.has(lineIndex) && lyricTime.value >= wordStartTime;
+
+/** 从独立试听或主播放器读取时钟，按帧率节流刷新以驱动直接点亮 */
+const syncPosition = (): void => {
+  const current = followsMain.value
+    ? getCurrentTime()
+    : anchor.time + (previewPlaying.value ? performance.now() - anchor.at : 0);
+  position.value = Math.min(
+    duration.value,
+    playing.value ? Math.floor(current / 33) * 33 : current,
+  );
+};
+const { pause, resume } = useRafFn(syncPosition, { immediate: false });
+
+/**
+ * 接收属于当前临时播放器的状态
  * @param state - 独立播放器状态
  */
 const receive = (state: LyricPreviewState): void => {
   if (state.sessionId !== sessionId) return;
   ready.value = state.ready;
-  playing.value = state.playing;
-  duration.value = state.duration;
+  previewPlaying.value = state.playing;
+  previewDuration.value = state.duration;
   if (!busy.value) {
-    time.value = state.position;
+    position.value = state.position;
     anchor = { time: state.position, at: performance.now() };
-    renderTime();
   }
   if (state.error) error.value = true;
 };
 
-/** 停止试听、释放订阅及动画，并让主进程恢复被试听暂停的主播放 */
-const close = (): void => {
+/** 停止独立试听，释放状态订阅和对应的原生播放器 */
+const closePreview = (): void => {
   const id = sessionId;
   sessionId = null;
-  pause();
   unsubscribe?.();
   unsubscribe = undefined;
-  playing.value = false;
+  previewPlaying.value = false;
+  previewDuration.value = 0;
   ready.value = false;
   loading.value = false;
   busy.value = false;
+  anchor = { time: 0, at: 0 };
   if (id) void window.api.lyricPreview.close(id).catch(() => {});
 };
 
-/** 打开试听并解析所选曲目的音源，不调用主播放器的加载或定位接口 */
+/** 经用户点击播放后为另一首歌解析音源并创建一次性试听 */
 const startPreview = async (): Promise<void> => {
-  close();
+  closePreview();
   const id = crypto.randomUUID();
   sessionId = id;
   const track = toRaw(props.track);
-  const candidate = toRaw(props.candidate);
-  time.value = 0;
-  duration.value = track.duration || 1;
-  offset.value = 0;
-  error.value = false;
   loading.value = true;
+  error.value = false;
   unsubscribe = window.api.lyricPreview.onState(receive);
   try {
-    const saved = await window.api.lyrics.getVersionOffset(track, candidate);
-    if (sessionId !== id) return;
-    offset.value = saved;
     const source = await resolveTrackSource(track, { silent: true });
     if (sessionId !== id) return;
     if (!source) throw new Error("音源不可用");
@@ -114,7 +238,7 @@ const startPreview = async (): Promise<void> => {
 };
 
 /**
- * 操作独立播放器，异步结果只更新原会话
+ * 操作当前临时播放器
  * @param action - 播放、暂停或定位
  * @param value - 定位毫秒数
  */
@@ -122,13 +246,11 @@ const control = async (action: "play" | "pause" | "seek", value?: number): Promi
   const id = sessionId;
   if (!id || !ready.value || busy.value) return;
   busy.value = true;
-  pause();
   try {
     const state = await window.api.lyricPreview.control(id, action, value);
     if (sessionId === id && state) {
       busy.value = false;
       receive(state);
-      if (action === "seek") renderTime(true);
     }
   } catch {
     if (sessionId === id) error.value = true;
@@ -137,21 +259,65 @@ const control = async (action: "play" | "pause" | "seek", value?: number): Promi
   }
 };
 
-/** 保存当前版本偏移，失败时保留草稿供重试 */
+/** 切换主播放器状态，或按需启动另一首歌的独立试听 */
+const togglePlay = (): void => {
+  if (!props.open || loading.value || busy.value) return;
+  if (followsMain.value) void (playing.value ? pauseMain() : playMain());
+  else if (ready.value) void control(playing.value ? "pause" : "play");
+  else void startPreview();
+};
+
+/**
+ * 定位正在跟随或试听的播放器
+ * @param time - 音源时间，单位为毫秒
+ */
+const seek = (time: number): void => {
+  if (!canSeek.value) return;
+  if (followsMain.value) void seekMain(time);
+  else void control("seek", time);
+};
+
+/**
+ * 将歌词行时间换算为音源时间后定位
+ * @param time - 歌词行的起始时间
+ */
+const seekLine = (time: number): void => {
+  seek(Math.max(0, time - offset.value + status.deviceLatencyMs * speed.value));
+};
+
+/**
+ * 将指定歌词行滚动到预览容器偏上的位置
+ * @param index - 目标歌词行索引
+ * @param behavior - 滚动方式
+ */
+const scrollToLine = (index: number | undefined, behavior: ScrollBehavior = "smooth"): void => {
+  if (index === undefined) return;
+  const container = lineList.value;
+  const el = container?.querySelector(`[data-line="${index}"]`) as HTMLElement | null;
+  if (!container || !el) return;
+  if (typeof container.scrollTo === "function") {
+    const top = Math.max(0, el.offsetTop - container.clientHeight * 0.22);
+    container.scrollTo({ top, behavior });
+  } else {
+    el.scrollIntoView?.({ block: "start", behavior });
+  }
+};
+
+/** 主动定位到当前主歌词并重置手动滚动冷却 */
+const locateActiveLine = (): void => {
+  manualScrollUntil = 0;
+  scrollToLine(primaryActiveIndex.value, "smooth");
+};
+
+/** 保存当前版本的独立偏移，留在预览中继续查看效果 */
 const save = async (): Promise<void> => {
-  if (saving.value) return;
-  const id = sessionId;
+  if (saving.value || offsetLoading.value) return;
+  const draft = offset.value;
   saving.value = true;
   try {
-    await window.api.lyrics.setVersionOffset(
-      toRaw(props.track),
-      toRaw(props.candidate),
-      offset.value,
-    );
-    if (sessionId === id) {
-      toast.success(t("lyricManager.offsetSaved"));
-      emit("update:open", false);
-    }
+    await window.api.lyrics.setVersionOffset(toRaw(props.track), toRaw(props.candidate), draft);
+    savedOffset.value = draft;
+    toast.success(t("lyricManager.offsetSaved"));
   } catch {
     toast.error(t("lyricManager.offsetSaveFailed"));
   } finally {
@@ -159,110 +325,260 @@ const save = async (): Promise<void> => {
   }
 };
 
-watch([playing, visibility, busy], ([play, visible, pending]) => {
-  if (play && visible === "visible" && !pending) resume();
-  else pause();
+watch(
+  () => props.open,
+  async (open, _, onCleanup) => {
+    closePreview();
+    if (!open) return;
+    let valid = true;
+    onCleanup(() => {
+      valid = false;
+    });
+    error.value = false;
+    offsetLoading.value = true;
+    offset.value = savedOffset.value = 0;
+    manualScrollUntil = 0;
+    syncPosition();
+    void nextTick(() => scrollToLine(primaryActiveIndex.value, "instant"));
+    try {
+      const saved = await window.api.lyrics.getVersionOffset(
+        toRaw(props.track),
+        toRaw(props.candidate),
+      );
+      if (valid) offset.value = savedOffset.value = saved;
+    } catch {
+      if (valid) toast.error(t("lyricManager.offsetLoadFailed"));
+    } finally {
+      if (valid) offsetLoading.value = false;
+    }
+  },
+  { immediate: true },
+);
+watch(followsMain, () => {
+  closePreview();
+  error.value = false;
+  syncPosition();
 });
-watch(offset, () => renderTime(true));
+watch(
+  [playing, visibility, busy, () => props.open],
+  ([play, visible, pending, open]) => {
+    if (open && play && visible === "visible" && !pending) resume();
+    else {
+      if (open && followsMain.value) syncPosition();
+      pause();
+    }
+  },
+  { immediate: true },
+);
+watch(
+  () => status.position,
+  () => {
+    if (props.open && followsMain.value) syncPosition();
+  },
+);
+watch(primaryActiveIndex, (nextIndex) => {
+  if (!props.open || (!playing.value && !followsMain.value) || nextIndex === undefined) return;
+  if (performance.now() < manualScrollUntil) return;
+  scrollToLine(nextIndex, "smooth");
+});
+watch(ready, (isReady) => {
+  if (isReady && props.open) {
+    manualScrollUntil = 0;
+    void nextTick(() => scrollToLine(primaryActiveIndex.value, "instant"));
+  }
+});
 watch(visibility, (value) => {
   if (value === "hidden" && props.open) {
-    close();
+    closePreview();
     emit("update:open", false);
   }
 });
-watch(
-  () => props.open,
-  (value) => (value ? void startPreview() : close()),
-  { immediate: true },
-);
-onBeforeUnmount(close);
+onBeforeUnmount(closePreview);
 </script>
 
 <template>
   <SDialog
     :open="open"
-    :title="t(calibrating ? 'lyricManager.adjustOffset' : 'lyricManager.effectPreview')"
+    :title="t('lyricManager.previewSource')"
+    :description="track.title"
     width="min(900px,90vw)"
     @update:open="emit('update:open', $event)"
   >
-    <div class="text-sm font-medium truncate">{{ track.title }}</div>
-    <p v-if="calibrating" class="text-xs text-on-surface-variant/65">
-      {{ t("lyricManager.offsetDescription") }}
-    </p>
-    <div class="h-[48vh] min-h-60 overflow-hidden rounded-xl bg-surface-panel">
-      <Lyrics
-        ref="engine"
-        class="h-full w-full text-3xl"
-        :lyric-lines="lines"
-        :playing="playing"
-        :initial-time="0"
-        @ready="renderTime(true)"
-        @seek="control('seek', Math.max(0, $event - offset + status.deviceLatencyMs))"
-      />
-    </div>
-    <p v-if="error" role="status" class="text-xs text-error">
-      {{ t("lyricManager.previewFailed") }}
-    </p>
-    <div class="mt-3 flex items-center gap-3">
-      <SButton
-        variant="secondary"
-        circle
-        :loading="loading"
-        :disabled="!ready || busy"
-        :title="t(playing ? 'lyricManager.pausePreview' : 'lyricManager.playPreview')"
-        @click="control(playing ? 'pause' : 'play')"
+    <div
+      class="overflow-hidden rounded-xl border border-solid border-outline-variant/20 bg-surface-panel"
+    >
+      <div
+        class="flex flex-wrap items-center gap-3 border-b border-b-solid border-outline-variant/20 px-4 py-3"
       >
-        <template #icon>
-          <IconLucidePause v-if="playing" />
-          <IconLucidePlay v-else />
-        </template>
-      </SButton>
-      <SSlider
-        class="flex-1"
-        :model-value="time"
-        :min="0"
-        :max="duration"
-        :step="1"
-        :disabled="!ready || busy"
-        @change="control('seek', $event)"
-      />
-      <time class="text-xs tabular-nums">{{ formatTime(time) }} / {{ formatTime(duration) }}</time>
-    </div>
-    <div v-if="calibrating" class="mt-4 flex flex-wrap items-center justify-center gap-2">
-      <SButton variant="secondary" @click="offset = normalizeLyricOffset(offset - 100)">
-        −100 ms
-      </SButton>
-      <label class="flex items-center gap-2 text-sm">
-        {{ t("lyricManager.versionOffset") }}
-        <SNumberInput
-          class="w-44"
-          :model-value="offset"
-          :min="-60000"
-          :max="60000"
-          :step="100"
-          unit="ms"
-          update-on="blur"
-          @update:model-value="offset = normalizeLyricOffset($event ?? 0)"
+        <span class="text-xs text-on-surface-variant">
+          {{ t(followsMain ? "lyricManager.previewFollowing" : "lyricManager.previewSession") }}
+        </span>
+        <SSlider
+          class="min-w-24 flex-1"
+          :model-value="position"
+          :min="0"
+          :max="duration"
+          :step="1"
+          :disabled="!canSeek"
+          @update:model-value="seek"
         />
-      </label>
-      <SButton variant="secondary" @click="offset = normalizeLyricOffset(offset + 100)">
-        +100 ms
-      </SButton>
-      <SButton variant="ghost" @click="offset = 0">{{ t("common.reset") }}</SButton>
-    </div>
-    <template #footer>
-      <SButton variant="secondary" @click="emit('update:open', false)">
-        {{ t("common.close") }}
-      </SButton>
-      <SButton
-        v-if="calibrating"
-        type="primary"
-        :loading="saving"
-        :disabled="loading"
-        @click="save"
+        <SButton
+          variant="secondary"
+          circle
+          :loading="loading"
+          :disabled="loading || busy"
+          :title="t(playing ? 'lyricManager.pausePreview' : 'lyricManager.playPreview')"
+          @click="togglePlay"
+        >
+          <template #icon>
+            <IconLucidePause v-if="playing" />
+            <IconLucidePlay v-else />
+          </template>
+        </SButton>
+        <time class="text-xs tabular-nums">
+          {{ formatTime(position) }} / {{ formatTime(duration) }}
+        </time>
+        <SButton
+          variant="ghost"
+          circle
+          :title="t('player.locateCurrentLyric')"
+          :disabled="!activeLines.size"
+          @click="locateActiveLine"
+        >
+          <template #icon><IconLucideLocateFixed /></template>
+        </SButton>
+        <p v-if="error" role="status" class="m-0 w-full text-xs text-red-500 dark:text-red-400">
+          {{ t("lyricManager.previewFailed") }}
+        </p>
+      </div>
+      <div
+        ref="lineList"
+        class="h-[46vh] min-h-48 overflow-y-auto px-4 py-3 sm:px-8"
+        @wheel="markManualScroll"
+        @pointerdown="markManualScroll"
+        @touchstart="markManualScroll"
       >
-        {{ t("common.save") }}
-      </SButton>
-    </template>
+        <button
+          v-for="(line, index) in displayLines"
+          :key="index"
+          v-memo="[line, activeLines.has(index), activeLines.has(index) ? lyricTime : -1, canSeek]"
+          type="button"
+          :data-line="index"
+          :data-active="activeLines.has(index)"
+          :data-background="line.isBG"
+          :disabled="!canSeek"
+          class="block w-full appearance-none rounded-lg border-0 bg-transparent px-3 transition-colors"
+          :class="[
+            line.isDuet ? 'text-right' : 'text-left',
+            line.isBG
+              ? 'py-1 text-sm font-medium italic opacity-85 sm:text-base'
+              : 'pt-3 pb-2 text-xl font-semibold sm:text-2xl',
+            activeLines.has(index)
+              ? 'bg-on-surface/5 text-on-surface'
+              : 'text-on-surface-variant/55',
+            canSeek && 'cursor-pointer hover:bg-on-surface/5 hover:text-on-surface',
+          ]"
+          @click="seekLine(line.startTime)"
+        >
+          <span
+            v-if="line.wordItems.length"
+            class="inline-flex flex-wrap items-end gap-y-1"
+            :class="line.isDuet ? 'justify-end' : 'justify-start'"
+          >
+            <span
+              v-for="(word, wordIndex) in line.wordItems"
+              :key="wordIndex"
+              class="inline-flex flex-col items-start"
+              :class="
+                line.showPairedSub && line.spacing !== 'original' && word.subText ? 'mr-1.5' : ''
+              "
+            >
+              <span
+                v-if="line.showPairedSub && line.subPosition === 'top' && word.subText"
+                class="text-[11px] font-normal leading-tight transition-colors duration-75"
+                :data-sub-lit="isWordLit(index, word.startTime)"
+                :class="
+                  isWordLit(index, word.startTime)
+                    ? 'text-on-surface/85'
+                    : 'text-on-surface-variant/45'
+                "
+              >
+                {{ word.subText }}
+              </span>
+              <span
+                class="whitespace-pre-wrap transition-colors duration-75"
+                :data-word-lit="isWordLit(index, word.startTime)"
+                :class="
+                  isWordLit(index, word.startTime)
+                    ? 'text-on-surface'
+                    : activeLines.has(index)
+                      ? 'text-on-surface/40'
+                      : 'text-on-surface-variant/50'
+                "
+              >
+                {{ word.text }}
+              </span>
+              <span
+                v-if="line.showPairedSub && line.subPosition === 'bottom' && word.subText"
+                class="text-xs font-normal leading-tight transition-colors duration-75"
+                :data-sub-lit="isWordLit(index, word.startTime)"
+                :class="
+                  isWordLit(index, word.startTime)
+                    ? 'text-on-surface/85'
+                    : 'text-on-surface-variant/45'
+                "
+              >
+                {{ word.subText }}
+              </span>
+            </span>
+          </span>
+          <span v-else class="block whitespace-pre-wrap break-words">{{ line.text }}</span>
+          <small
+            v-if="line.translatedLyric"
+            class="mt-0.5 block whitespace-pre-wrap text-xs font-normal opacity-75"
+          >
+            {{ line.translatedLyric }}
+          </small>
+          <small
+            v-if="line.romanLyric"
+            class="block whitespace-pre-wrap text-xs font-normal opacity-65"
+          >
+            {{ line.romanLyric }}
+          </small>
+        </button>
+      </div>
+      <div
+        class="flex flex-wrap items-center gap-2 border-t border-t-solid border-outline-variant/20 px-4 py-3"
+      >
+        <label class="flex items-center gap-2 text-sm" :title="t('lyricManager.offsetDescription')">
+          {{ t("lyricManager.versionOffset") }}
+          <SNumberInput
+            class="w-32"
+            :model-value="offset"
+            :min="-60000"
+            :max="60000"
+            :step="100"
+            :shift-step="10"
+            :ctrl-step="1"
+            unit="ms"
+            update-on="blur"
+            :disabled="offsetLoading"
+            @update:model-value="offset = normalizeLyricOffset($event ?? 0)"
+          />
+        </label>
+        <SButton variant="ghost" :disabled="offsetLoading" @click="offset = 0">
+          {{ t("common.reset") }}
+        </SButton>
+        <SButton
+          class="ml-auto"
+          type="primary"
+          :loading="saving"
+          :disabled="offsetLoading || offset === savedOffset"
+          @click="save"
+        >
+          {{ t("lyricManager.saveOffset") }}
+        </SButton>
+      </div>
+    </div>
   </SDialog>
 </template>

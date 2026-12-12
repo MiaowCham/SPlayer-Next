@@ -4,9 +4,23 @@ type AmlLyricLine = LyricLine & { __amllSkipWhitespaceSplit?: true };
 const cjkSyllablePattern =
   /[\p{Unified_Ideograph}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
 
-/** 默认渲染器优先使用逐行音译，缺失时才由逐字发音拼接。 */
-export const resolveDefaultRomanization = (line: LyricLine): string => {
+/**
+ * 默认渲染器优先使用逐行音译，缺失时按当前分词策略拼接
+ * @param line - 歌词行
+ * @param forceSyllableSpacing - 是否强制分隔逐字发音
+ * @returns 副行音译
+ */
+export const resolveDefaultRomanization = (
+  line: LyricLine,
+  forceSyllableSpacing = false,
+): string => {
   if (line.romanLyric.trim()) return line.romanLyric;
+  if (!forceSyllableSpacing && line.preserveRomanizationSpacing) {
+    return line.words
+      .map((word) => word.romanWord ?? "")
+      .join("")
+      .trim();
+  }
   return line.words
     .map((word) => word.romanWord?.trim().replace(/\s+/g, " "))
     .filter((word): word is string => !!word)

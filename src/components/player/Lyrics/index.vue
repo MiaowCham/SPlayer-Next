@@ -2,6 +2,8 @@
 import type { LyricLine } from "@shared/types/lyrics";
 
 import { useSettingsStore } from "@/stores/settings";
+import { useMediaStore } from "@/stores/media";
+import { getLyricSpacing } from "@/services/lyric/spacing";
 
 const props = withDefaults(
   defineProps<{
@@ -27,6 +29,13 @@ const emit = defineEmits<{
 }>();
 
 const settings = useSettingsStore();
+const media = useMediaStore();
+const spacing = computed(() => getLyricSpacing(settings.lyric, media.track, media.activeLyric));
+const displayedLines = computed(() =>
+  spacing.value === "original"
+    ? props.lyricLines.map((line) => ({ ...line, preserveRomanizationSpacing: true }))
+    : props.lyricLines,
+);
 
 type LyricEngineInstance = {
   setCurrentTime: (time: number, isSeeking?: boolean) => void;
@@ -80,7 +89,7 @@ defineExpose({
   <AMLLLyrics
     v-if="settings.lyric.engine === 'amll'"
     ref="activeEngineRef"
-    :lyric-lines="props.lyricLines"
+    :lyric-lines="displayedLines"
     :initial-time="props.initialTime"
     :playing="props.playing"
     :align-position="settings.lyric.alignPosition"
@@ -100,13 +109,15 @@ defineExpose({
     :show-ruby="settings.lyric.showRuby"
     :show-romanization="settings.lyric.showRomanization"
     :show-word-romanization="settings.lyric.showWordRomanization"
+    :show-original="settings.lyric.showOriginal"
     :disable-cjk-emphasis="settings.lyric.disableCjkEmphasis"
     :raise-align-position-on-overlap="settings.lyric.raiseAlignPositionOnOverlap"
     :swap-translation-pronunciation="settings.lyric.swapTranslationPronunciation"
     :larger-lyric-text="settings.lyric.largerLyricText"
-    :force-syllable-spacing="settings.lyric.forceSyllableSpacing"
+    :force-syllable-spacing="spacing === 'spaces'"
     :force-line-pronunciation-as-main="settings.lyric.forceLinePronunciationAsMain"
     :bg-always-below="settings.lyric.bgAlwaysBelow"
+    :enable-balanced-wrap="settings.lyric.enableBalancedWrap"
     @seek="emit('seek', $event)"
     @ready="emit('ready')"
   >
@@ -119,7 +130,7 @@ defineExpose({
   <DefaultLyrics
     v-else
     ref="activeEngineRef"
-    :lyric-lines="props.lyricLines"
+    :lyric-lines="displayedLines"
     :initial-time="props.initialTime"
     :playing="props.playing"
     :align-position="settings.lyric.alignPosition"
@@ -142,14 +153,14 @@ defineExpose({
     :raise-align-position-on-overlap="settings.lyric.raiseAlignPositionOnOverlap"
     :swap-translation-pronunciation="settings.lyric.swapTranslationPronunciation"
     :larger-lyric-text="settings.lyric.largerLyricText"
-    :force-syllable-spacing="settings.lyric.forceSyllableSpacing"
+    :force-syllable-spacing="spacing === 'spaces'"
     :force-line-pronunciation-as-main="settings.lyric.forceLinePronunciationAsMain"
     :bg-always-below="settings.lyric.bgAlwaysBelow"
-    :enable-balanced-wrap="settings.lyric.enableBalancedWrap"
     :show-translation="settings.lyric.showTranslation"
     :show-ruby="settings.lyric.showRuby"
     :show-romanization="settings.lyric.showRomanization"
     :show-word-romanization="settings.lyric.showWordRomanization"
+    :show-original="settings.lyric.showOriginal"
     @seek="emit('seek', $event)"
     @ready="emit('ready')"
   >

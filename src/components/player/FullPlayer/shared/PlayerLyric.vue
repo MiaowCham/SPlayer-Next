@@ -1,12 +1,20 @@
 <script setup lang="ts">
+import type { DropdownMenuItem } from "@/components/ui/SDropdownMenu.vue";
 import { getPresentationTime } from "@shared/utils/presentationTime";
+import { useCopyText } from "@/composables/useCopyText";
+import { toast } from "@/composables/useToast";
 import { useStatusStore } from "@/stores/status";
 import { useMediaStore } from "@/stores/media";
 import { useSettingsStore } from "@/stores/settings";
 import { usePlaybackTime } from "@/composables/usePlaybackTime";
 import { getCurrentTime } from "@/services/playback";
+import { loadForTrack } from "@/services/lyric/loader";
 import Lyrics from "@/components/player/Lyrics/index.vue";
 import * as player from "@/core/player";
+import IconLucideCopy from "~icons/lucide/copy";
+import IconLucideListChecks from "~icons/lucide/list-checks";
+import IconLucideLocateFixed from "~icons/lucide/locate-fixed";
+import IconLucideRefreshCw from "~icons/lucide/refresh-cw";
 import { useFullPlayer } from "../context";
 
 const props = defineProps<{
@@ -14,14 +22,20 @@ const props = defineProps<{
   visible: boolean;
 }>();
 
+const { t } = useI18n();
+const { copy: copyText } = useCopyText();
 const status = useStatusStore();
 const media = useMediaStore();
 const settings = useSettingsStore();
-const { lyricMounted, contentActive, onLyricReady, lyricLocateTick, progressLyricPreviewTime } = useFullPlayer();
+const { lyricMounted, contentActive, onLyricReady, lyricLocateTick, progressLyricPreviewTime } =
+  useFullPlayer();
 
 const lyricRef = ref<InstanceType<typeof Lyrics>>();
 const initialLyricTimeMs = ref(0);
+const displayTrack = computed(() => media.track ?? status.currentTrack);
 const hasLyric = computed(() => media.parsedLyric.length > 0 || media.lyricLoading);
+const copyLyricOpen = ref(false);
+const contextLyricLineText = ref("");
 
 /**
  * 读取叠加单曲偏移后的歌词时间
@@ -196,44 +210,127 @@ const lyricSubFontSize = computed(() => {
     ? `max(12px, calc(${settings.lyric.translationFontSize} / 1080 * 100vh))`
     : `${settings.lyric.translationFontSize}px`;
 });
+
+/**
+ * 过滤辅助注音/音译子元素后提取纯净文本
+ * @param root - 行内主文本或翻译节点
+ * @param excludeSelector - 需要忽略的注音选择器
+ * @returns 清理后的文本
+ */
+const extractCleanLyricText = (root: Element | null, excludeSelector: string): string => {
+  if (!root) return "";
+  const clone = root.cloneNode(true) as Element;
+  clone.querySelectorAll(excludeSelector).forEach((el) => el.remove());
+  return clone.textContent?.replace(/\s+/g, " ").trim() ?? "";
+};
+
+/**
+ * 右键歌词区域时捕获鼠标命中的单行歌词文本
+ * @param event - 鼠标右键事件
+ */
+const onLyricContextMenu = (event: MouseEvent): void => {
+  const target = event.target as Element | null;
+  const lineEl = target?.closest("[data-amll-role='line'], .lp-line");
+  if (!lineEl) {
+    contextLyricLineText.value = "";
+    return;
+  }
+  const mainEl = lineEl.querySelector("[data-amll-role='main'], .lp-main");
+  const transEl = lineEl.querySelector("[data-amll-role='translation'], .lp-trans");
+  const mainText = extractCleanLyricText(
+    mainEl,
+    ".FmKaba_romanWord, .FmKaba_rubyWord, .amll-roman-mask, .lp-word-roman, .lp-ruby, rt",
+  );
+  const transText = transEl?.textContent?.trim() ?? "";
+  contextLyricLineText.value = [mainText, transText].filter(Boolean).join("\n");
+};
+
+const lyricContextMenuItems = computed<DropdownMenuItem[]>(() => [
+  {
+    key: "copyLine",
+    label: t("player.lyricContext.copyLine"),
+    icon: markRaw(IconLucideCopy),
+    disabled: !contextLyricLineText.value,
+  },
+  {
+    key: "copyMenu",
+    label: t("player.lyricContext.copyMenu"),
+    icon: markRaw(IconLucideListChecks),
+    disabled: !hasLyric.value,
+  },
+  {
+    key: "locate",
+    label: t("player.lyricContext.locate"),
+    icon: markRaw(IconLucideLocateFixed),
+    separator: true,
+    disabled: !hasLyric.value,
+  },
+  {
+    key: "refresh",
+    label: t("player.lyricContext.refresh"),
+    icon: markRaw(IconLucideRefreshCw),
+    disabled: !displayTrack.value,
+  },
+]);
+
+/**
+ * 执行歌词行右键菜单操作
+ * @param key - 菜单项键名
+ */
+const onLyricContextSelect = (key: string): void => {
+  if (key === "copyLine") {
+    void copyText(contextLyricLineText.value);
+  } else if (key === "copyMenu") {
+    copyLyricOpen.value = true;
+  } else if (key === "locate") {
+    locateCurrentLyric();
+  } else if (key === "refresh" && media.detail) {
+    toast.info(t("player.lyricContext.refreshed"));
+    void loadForTrack(media.detail);
+  }
+};
 </script>
 
 <template>
   <!-- 字号设在外层，让布局插入的头部信息与歌词同比缩放 -->
   <div class="relative flex-1 min-h-0 flex flex-col" :style="{ fontSize: lyricFontSize }">
     <slot name="header" />
-    <div
-      data-player-layout="lyric"
-      class="lyric-area relative flex-1 min-h-0"
-      :style="{
-        '--lp-credit-opacity': '1',
-        '--lp-sub-font-size': lyricSubFontSize,
-        fontWeight: String(settings.lyric.fontWeight),
-        fontFamily: settings.lyric.fontFamily || undefined,
-        '--lyric-font-zh': settings.lyric.fontFamilyChinese || undefined,
-        '--lyric-font-ja': settings.lyric.fontFamilyJapanese || undefined,
-        '--lyric-font-ko': settings.lyric.fontFamilyKorean || undefined,
-        '--lyric-font-latin': settings.lyric.fontFamilyLatin || undefined,
-        mixBlendMode: settings.lyric.lyricBlendMode,
-      }"
-    >
-      <Lyrics
-        v-if="lyricMounted && hasLyric"
-        ref="lyricRef"
-        :lyric-lines="media.parsedLyric"
-        :initial-time="initialLyricTimeMs"
-        :playing="status.isPlaying"
-        :minimize-spring-params="minimizeLyricSpring"
-        @seek="handleLyricSeek"
-        @ready="onReady"
-      />
+    <SContextMenu cover :items="lyricContextMenuItems" @select="onLyricContextSelect">
       <div
-        v-else-if="lyricMounted"
-        class="w-full h-full flex items-center justify-center text-cover/30"
+        data-player-layout="lyric"
+        class="lyric-area relative flex-1 min-h-0"
+        :style="{
+          '--lp-credit-opacity': '1',
+          '--lp-sub-font-size': lyricSubFontSize,
+          fontWeight: String(settings.lyric.fontWeight),
+          fontFamily: settings.lyric.fontFamily || undefined,
+          '--lyric-font-zh': settings.lyric.fontFamilyChinese || undefined,
+          '--lyric-font-ja': settings.lyric.fontFamilyJapanese || undefined,
+          '--lyric-font-ko': settings.lyric.fontFamilyKorean || undefined,
+          '--lyric-font-latin': settings.lyric.fontFamilyLatin || undefined,
+          mixBlendMode: settings.lyric.lyricBlendMode,
+        }"
+        @contextmenu.capture="onLyricContextMenu"
       >
-        暂无歌词
+        <Lyrics
+          v-if="lyricMounted && hasLyric"
+          ref="lyricRef"
+          :lyric-lines="media.parsedLyric"
+          :initial-time="initialLyricTimeMs"
+          :playing="status.isPlaying"
+          :minimize-spring-params="minimizeLyricSpring"
+          @seek="handleLyricSeek"
+          @ready="onReady"
+        />
+        <div
+          v-else-if="lyricMounted"
+          class="w-full h-full flex items-center justify-center text-cover/30"
+        >
+          暂无歌词
+        </div>
       </div>
-    </div>
+    </SContextMenu>
+    <CopyLyricsDialog v-model:open="copyLyricOpen" />
   </div>
 </template>
 

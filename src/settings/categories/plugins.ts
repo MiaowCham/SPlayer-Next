@@ -2,6 +2,7 @@ import type { SettingCategory } from "@/types/settings-schema";
 import PluginImport from "@/components/settings/custom/PluginImport.vue";
 import PluginList from "@/components/settings/custom/PluginList.vue";
 import IconLucidePuzzle from "~icons/lucide/puzzle";
+import IconLucidePackagePlus from "~icons/lucide/package-plus";
 
 const pluginsCategory: SettingCategory = {
   id: "plugins",
@@ -9,6 +10,7 @@ const pluginsCategory: SettingCategory = {
   sections: [
     {
       id: "pluginManage",
+      icon: IconLucidePackagePlus,
       tag: { text: "Beta" },
       items: [
         {
@@ -23,6 +25,7 @@ const pluginsCategory: SettingCategory = {
     },
     {
       id: "pluginsList",
+      icon: IconLucidePuzzle,
       items: [
         {
           key: "pluginList",

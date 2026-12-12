@@ -24,10 +24,16 @@ const props = withDefaults(
     align?: "center" | "left" | "right";
     /** 简单模式 */
     simple?: boolean;
+    /** 隐藏专辑行 */
+    hideAlbum?: boolean;
+    /** 隐藏元信息标签行 */
+    hideTags?: boolean;
   }>(),
   {
     align: "center",
     simple: false,
+    hideAlbum: false,
+    hideTags: false,
   },
 );
 
@@ -254,7 +260,7 @@ const alignItems = computed(() => {
       {{ displayTrack.comment }}
     </div>
     <!-- 元信息标签行 -->
-    <div class="flex items-center gap-1.5 text-[1em] my-1 text-cover/60">
+    <div v-if="!hideTags" class="flex items-center gap-1.5 text-[1em] my-1 text-cover/60">
       <span
         class="inline-flex items-center justify-center leading-none px-1.5 py-1.2 rounded-md border border-solid border-cover/30"
       >
@@ -383,7 +389,10 @@ const alignItems = computed(() => {
       </span>
     </div>
     <!-- 专辑 -->
-    <div v-if="albumText" class="max-w-full flex items-center gap-1.5 text-[1.2em] text-cover/60">
+    <div
+      v-if="!hideAlbum && albumText"
+      class="max-w-full flex items-center gap-1.5 text-[1.2em] text-cover/60"
+    >
       <IconLucideDisc3 class="shrink-0 translate-y-px text-cover/40" />
       <span
         class="truncate"

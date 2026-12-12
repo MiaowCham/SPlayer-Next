@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import type { DailyPlayStats, HourlyPlayStats, LibraryStats } from "@shared/types/stats";
 import { isLosslessCodec } from "@/utils/quality";
-import StatsDonutChart from "./StatsDonutChart.vue";
-import IconLucideMusic from "~icons/lucide/music";
 
 const props = defineProps<{
   /** 每日播放统计（近 90 天） */
@@ -222,9 +220,11 @@ const codecLabel = (codec: string): string => {
 </script>
 
 <template>
-  <div class="grid grid-cols-[300px_minmax(0,1fr)] gap-5 xl:grid-cols-[300px_minmax(0,1fr)_400px]">
+  <div
+    class="grid grid-cols-1 gap-5 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)_400px]"
+  >
     <!-- 近 90 天热力图 -->
-    <SCard radius="xl" class="flex h-52 min-w-0 flex-col gap-3">
+    <SCard radius="xl" class="flex min-h-52 min-w-0 flex-col gap-3">
       <div class="flex items-baseline justify-between gap-3">
         <h3 class="text-base font-semibold text-on-surface">
           {{ t("stats.listeningActivity") }}
@@ -292,7 +292,7 @@ const codecLabel = (codec: string): string => {
     </SCard>
 
     <!-- 播放时段分布 -->
-    <SCard radius="xl" class="flex h-52 min-w-0 flex-col gap-2">
+    <SCard radius="xl" class="flex min-h-52 min-w-0 flex-col gap-2">
       <div class="flex items-baseline justify-between gap-3">
         <h3 class="text-base font-semibold text-on-surface">
           {{ t("stats.listeningHours") }}
@@ -367,7 +367,7 @@ const codecLabel = (codec: string): string => {
     </SCard>
 
     <!-- 音质构成 -->
-    <SCard radius="xl" class="col-span-2 flex h-52 min-w-0 flex-col gap-3 xl:col-span-1">
+    <SCard radius="xl" class="flex min-h-52 min-w-0 flex-col gap-3 lg:col-span-2 xl:col-span-1">
       <div class="flex items-baseline justify-between gap-3">
         <h3 class="text-base font-semibold text-on-surface">
           {{ t("stats.audioQuality") }}

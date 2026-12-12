@@ -10,6 +10,7 @@ import ClassicLayout from "./layouts/standard/ClassicLayout.vue";
 import FullCoverLayout from "./layouts/standard/FullCoverLayout.vue";
 import FullLyricLayout from "./layouts/standard/FullLyricLayout.vue";
 import AppleLayout from "./layouts/apple/AppleLayout.vue";
+import SpamLayout from "./layouts/spam/SpamLayout.vue";
 
 /** 布局设置与布局组件的对应关系 */
 const LAYOUTS: Record<PlayerLayout, Component> = {
@@ -17,6 +18,7 @@ const LAYOUTS: Record<PlayerLayout, Component> = {
   fullCover: FullCoverLayout,
   fullLyric: FullLyricLayout,
   apple: AppleLayout,
+  spam: SpamLayout,
 };
 
 const status = useStatusStore();

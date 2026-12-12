@@ -168,7 +168,7 @@ onBeforeUnmount(() => {
         <template #icon><IconLucideRefreshCw /></template>
       </SButton>
     </div>
-    <SInput v-model="query" :placeholder="t('lyricManager.searchTrackPlaceholder')">
+    <SInput v-model="query" clearable :placeholder="t('lyricManager.searchTrackPlaceholder')">
       <template #prefix><IconLucideSearch class="size-4" /></template>
     </SInput>
     <div class="flex gap-2">
@@ -208,7 +208,8 @@ onBeforeUnmount(() => {
         >
           <button
             v-if="item.track"
-            class="min-w-0 flex-1 cursor-pointer rounded-xl border-none bg-transparent p-3 text-left text-on-surface focus-visible:ring-2 focus-visible:ring-primary/40"
+            type="button"
+            class="min-w-0 flex-1 cursor-pointer rounded-xl border-0 bg-transparent p-3 text-left text-on-surface focus-visible:ring-2 focus-visible:ring-primary/40"
             @click="emit('select', item.track)"
           >
             <div class="truncate font-medium">{{ item.track.title }}</div>

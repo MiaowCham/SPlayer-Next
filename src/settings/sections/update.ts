@@ -2,9 +2,11 @@ import type { SettingSection } from "@/types/settings-schema";
 import { UPDATE_CHANNELS } from "@shared/types/settings";
 import { IS_APPX } from "@/utils/config";
 import { useUpdateStore } from "@/stores/update";
+import IconLucideRefreshCw from "~icons/lucide/refresh-cw";
 
 export const updateSection: SettingSection = {
   id: "update",
+  icon: IconLucideRefreshCw,
   visible: () => !IS_APPX,
   items: [
     {
@@ -18,7 +20,7 @@ export const updateSection: SettingSection = {
       })),
       defaultValue: "stable",
       confirm: {
-        when: (next) => next === "beta" || next === "nightly",
+        when: (next) => next === "beta" || next === "alpha" || next === "nightly",
         titleKey: "settings.confirm.testChannelTitle",
         contentKey: "settings.confirm.testChannelContent",
         type: "warning",

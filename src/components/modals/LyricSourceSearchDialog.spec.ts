@@ -6,6 +6,9 @@ import LyricSourceSearchDialog from "./LyricSourceSearchDialog.vue";
 
 const state = vi.hoisted(() => ({ search: vi.fn(), load: vi.fn(), save: vi.fn() }));
 vi.mock("@/services/lyric/sourceSearch", () => ({ searchLyricVersions: state.search }));
+vi.mock("@/stores/settings", () => ({
+  useSettingsStore: () => ({ lyric: { lyricVersionSpacing: {} } }),
+}));
 vi.mock("@/composables/useToast", () => ({
   toast: { warning: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));

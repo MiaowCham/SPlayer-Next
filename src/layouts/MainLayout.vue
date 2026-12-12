@@ -17,7 +17,14 @@ const route = useRoute();
 const router = useRouter();
 const status = useStatusStore();
 const settings = useSettingsStore();
-const { sidebarCollapsed } = useResponsiveLayout();
+const { isNarrow, sidebarCollapsed, sidebarExpandedInOverlay, closeSidebarOverlay } =
+  useResponsiveLayout();
+
+useEventListener(window, "keydown", (event: KeyboardEvent) => {
+  if (event.key === "Escape" && sidebarExpandedInOverlay.value) {
+    closeSidebarOverlay();
+  }
+});
 
 // 接入 orpheus 协议唤起与外部音频文件播放
 useOrpheusProtocol();
@@ -123,6 +130,27 @@ const sidebarClass = computed(() => {
   return classes.join(" ");
 });
 
+/** 窄窗口下固定定位侧边栏样式，保持固定定位以避免展开/收起切换时动画跳变 */
+const narrowAsideClass = computed(() => {
+  const expanded = sidebarExpandedInOverlay.value;
+  const widthShadow = expanded ? "z-[55] w-60 shadow-2xl" : "z-[53] w-16 shadow-none";
+  if (appearance.layoutMode === "floating") {
+    return [
+      "fixed top-3 bottom-3 left-3 rounded-xl border border-solid",
+      expanded ? "border-primary/15" : "border-primary/10",
+      widthShadow,
+    ];
+  }
+  const bottomClass =
+    showPlayerBar.value && appearance.layoutMode === "default" ? "bottom-20" : "bottom-0";
+  return [
+    "fixed top-0 left-0 border-r border-r-solid",
+    bottomClass,
+    expanded ? "border-r-outline-variant/20" : "border-r-primary/10",
+    widthShadow,
+  ];
+});
+
 /** 主界面底部边距 */
 const mainMarginClass = computed(() =>
   showPlayerBar.value && appearance.layoutMode !== "floating" ? "mb-20" : "",
@@ -162,10 +190,29 @@ const playerBarInnerClass = computed(() => {
     :style="playerTransitionActive ? { transition: 'none' } : undefined"
     :class="isPlayerExpanded && fullPlayerReady ? 'scale-95 opacity-0 pointer-events-none' : ''"
   >
+    <!-- 窄窗口悬浮展开时的底层占位与遮罩 -->
+    <div v-if="isNarrow" class="w-16 shrink-0" :class="sidebarClass" aria-hidden="true" />
+    <Transition
+      enter-active-class="transition-opacity duration-200"
+      leave-active-class="transition-opacity duration-200"
+      enter-from-class="opacity-0"
+      leave-to-class="opacity-0"
+    >
+      <div
+        v-if="sidebarExpandedInOverlay"
+        class="fixed inset-0 z-[52] bg-black/25 backdrop-blur-[1px]"
+        @click="closeSidebarOverlay"
+      />
+    </Transition>
+
     <!-- 侧边栏 -->
     <aside
-      class="shrink-0 bg-surface-panel overflow-y-auto z-10 transition-[width,margin] duration-300"
-      :class="[sidebarCollapsed ? 'w-16' : 'w-60', sidebarClass]"
+      class="bg-surface-panel overflow-y-auto transition-[width,margin,box-shadow] duration-300 ease-out"
+      :class="
+        isNarrow
+          ? narrowAsideClass
+          : ['shrink-0 z-10', sidebarCollapsed ? 'w-16' : 'w-60', sidebarClass]
+      "
     >
       <SideBar />
     </aside>

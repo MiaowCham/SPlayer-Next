@@ -5,14 +5,11 @@ import playerCategory from "./categories/player";
 import lyricCategory from "./categories/lyric";
 import externalLyricCategory from "./categories/externalLyric";
 import platformCategory from "./categories/platform";
-import hotkeysCategory from "./categories/hotkeys";
-import servicesCategory from "./categories/services";
-import aiIntegrationCategory from "./categories/aiIntegration";
+import storageDownloadCategory from "./categories/storageDownload";
 import mediaSourceCategory from "./categories/streaming";
-import downloadCategory from "./categories/download";
-import localCacheCategory from "./categories/localCache";
+import servicesMoreCategory from "./categories/servicesMore";
+import aiIntegrationCategory from "./categories/aiIntegration";
 import pluginsCategory from "./categories/plugins";
-import otherCategory from "./categories/other";
 import { updateSection } from "./sections/update";
 import AboutSettings from "@/components/settings/custom/AboutSettings.vue";
 import IconLucideInfo from "~icons/lucide/info";
@@ -24,13 +21,10 @@ export const settingsSchema: SettingCategory[] = [
   lyricCategory,
   externalLyricCategory,
   platformCategory,
-  hotkeysCategory,
-  servicesCategory,
-  aiIntegrationCategory,
+  storageDownloadCategory,
   mediaSourceCategory,
-  downloadCategory,
-  localCacheCategory,
+  servicesMoreCategory,
+  aiIntegrationCategory,
   pluginsCategory,
-  otherCategory,
   { id: "about", icon: IconLucideInfo, component: AboutSettings, sections: [updateSection] },
 ];

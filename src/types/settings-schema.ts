@@ -97,7 +97,15 @@ export interface SettingTag {
 export interface SettingSection {
   /** i18n key: settings.section.{id} */
   id: string;
+  /** 分区图标 */
+  icon?: Component;
+  /** 分区描述 i18n key */
+  descriptionKey?: string;
+  /** 分组小标题 i18n key */
+  group?: string;
   items: SettingItem[];
+  /** 进入当前分区后显示的下级菜单 */
+  sections?: SettingSection[];
   /** 标题旁的徽标 */
   tag?: SettingTag;
   /** 条件隐藏分区 */
@@ -109,6 +117,10 @@ export interface SettingCategory {
   /** i18n key: settings.group.{id}，同时作为菜单 key */
   id: string;
   icon: Component;
+  /** 分类首页顶部的预览组件 */
+  headerComponent?: Component;
+  /** 分类首页直接展示的设置项 */
+  items?: SettingItem[];
   /** 声明式区块 */
   sections?: SettingSection[];
   /** 整页自定义组件 */

@@ -378,6 +378,8 @@ export interface DownloadSettings {
   dir: string | null;
   /** 下载音质 */
   quality: PluginQuality;
+  /** 点击下载时弹窗询问音质 */
+  askQualityBeforeDownload: boolean;
   /** 模拟播放下载：NCM 用播放接口替代下载接口，避免占用每日下载次数 */
   usePlaybackForDownload: boolean;
   /** 文件名模板，支持 {artist} {title} {album}；不含子目录 */

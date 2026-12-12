@@ -25,7 +25,7 @@ let dynamicIslandOpen = false;
 let taskbarLyricOpen = false;
 
 const repeatLabel = (mode: RepeatMode): string =>
-  ({ list: t("repeatList"), one: t("repeatOne") })[mode];
+  ({ off: t("repeatOff"), list: t("repeatList"), one: t("repeatOne") })[mode];
 
 /** 获取菜单图标 */
 const menuIcon = (name: string) => {
@@ -90,8 +90,17 @@ const buildMenu = (): Menu => {
     },
     {
       label: repeatLabel(repeatMode),
-      icon: menuIcon(repeatMode === "one" ? "repeat-once" : "repeat"),
+      icon: menuIcon(
+        repeatMode === "one" ? "repeat-once" : repeatMode === "off" ? "sequential" : "repeat",
+      ),
       submenu: [
+        {
+          label: t("repeatOff"),
+          icon: menuIcon("sequential"),
+          type: "radio",
+          checked: repeatMode === "off",
+          click: () => sendToMain("player:event", { type: "setRepeat", data: { mode: "off" } }),
+        },
         {
           label: t("repeatList"),
           icon: menuIcon("repeat"),

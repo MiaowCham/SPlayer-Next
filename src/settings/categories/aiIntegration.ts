@@ -3,6 +3,8 @@ import McpConfigDialog from "@/components/settings/custom/McpConfigDialog.vue";
 import McpStatusCard from "@/components/settings/custom/McpStatusCard.vue";
 import AiModelConfig from "@/components/settings/custom/AiModelConfig.vue";
 import IconLucideBot from "~icons/lucide/bot";
+import IconLucideCpu from "~icons/lucide/cpu";
+import IconLucidePlug from "~icons/lucide/plug";
 
 const aiIntegrationCategory: SettingCategory = {
   id: "aiIntegration",
@@ -10,6 +12,7 @@ const aiIntegrationCategory: SettingCategory = {
   sections: [
     {
       id: "aiModel",
+      icon: IconLucideCpu,
       tag: { text: "Beta" },
       items: [
         {
@@ -23,6 +26,7 @@ const aiIntegrationCategory: SettingCategory = {
     },
     {
       id: "mcp",
+      icon: IconLucidePlug,
       tag: { text: "Beta" },
       items: [
         {

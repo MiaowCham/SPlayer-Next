@@ -236,6 +236,7 @@ export const scheduleNextTrackPreload = (): void => {
     skipKeywordsSongs: settings.preset.skipKeywordsSongs,
     skipTrackKeywords: settings.preset.skipTrackKeywords,
     shuffleMode: status.shuffleMode,
+    repeatMode: status.repeatMode,
   });
 
   if (!candidateResult) {

@@ -126,6 +126,7 @@ export const defaultSystemConfig: SystemConfig = {
     enabled: false,
     dir: null,
     quality: "lossless",
+    askQualityBeforeDownload: true,
     usePlaybackForDownload: false,
     fileTemplate: "{artist} - {title}",
     folderScheme: "none",

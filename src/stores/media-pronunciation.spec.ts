@@ -123,99 +123,13 @@ describe("拼音过滤与媒体同步", () => {
   });
 });
 
-describe("歌词异步增强", () => {
-  const enhanced: LyricLine[] = [
-    {
-      ...raw[0],
-      translatedLyric: "Hello",
-      generatedTranslation: { method: "llm", language: "en-US" },
-    },
-  ];
-  let complete: (result: { lines: LyricLine[]; warnings: string[] }) => void;
-  beforeEach(() => {
-    settings.lyric.hideChinesePronunciation = false;
-    settings.lyric.llmTranslation = true;
-    settings.locale = "en-US";
-    mocks.enhance.mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          complete = resolve;
-        }),
-    );
-  });
-
-  it("先显示原歌词，增强完成同步所有歌词窗口并保留原文件", async () => {
-    store.setLyric(
-      { source: "managed", format: "lrc", versionId: "version-a" },
-      { content: "original" },
-    );
-    expect(store.parsedLyric[0].translatedLyric).toBe("");
-    expect(store.lyricLoading).toBe(false);
-    expect(store.lyricEnhancementPending).toBe(true);
-    expect(mocks.enhance.mock.lastCall![0]).toMatchObject({
-      locale: "en-US",
-      translate: true,
-      pronunciation: "off",
-    });
-    expect(mocks.enhance.mock.lastCall![0].versionKey).toContain("version-a");
-    complete({ lines: enhanced, warnings: [] });
-    await flushPromises();
-    expect(store.parsedLyric).toEqual(enhanced);
-    expect(mocks.sync.mock.lastCall![0].lyric).toEqual(enhanced);
-    expect(store.lyricContent?.content).toBe("original");
-    expect(store.lyricEnhancementPending).toBe(false);
-  });
-
-  it.each(["clear", "resetLyricState"] as const)(
-    "%s 后增强结果不会重新点亮旧歌词",
-    async (action) => {
-      store.setLyric({ source: "external", format: "lrc" }, { content: "original" });
-      store[action]();
-      complete({ lines: enhanced, warnings: [] });
-      await flushPromises();
-      expect(store.parsedLyric).toEqual([]);
-      expect(store.lyricEnhancementPending).toBe(false);
-    },
-  );
-
-  it("关闭功能恢复原文并丢弃在途增强", async () => {
-    store.setLyric({ source: "external", format: "lrc" }, { content: "original" });
-    settings.lyric.llmTranslation = false;
-    await nextTick();
-    complete({ lines: enhanced, warnings: [] });
-    await flushPromises();
-    expect(store.parsedLyric[0].translatedLyric).toBe("");
-    expect(store.lyricEnhancementPending).toBe(false);
-  });
-
-  it("切歌使旧结果失效", async () => {
-    store.setLyric({ source: "external", format: "lrc" }, { content: "original" });
-    store.setTrack({ id: "next", source: "local", title: "next", artists: [], duration: 1000 });
-    complete({ lines: enhanced, warnings: [] });
-    await flushPromises();
-    expect(store.parsedLyric[0].translatedLyric).toBe("");
-    expect(store.parsedLyric[0].generatedTranslation).toBeUndefined();
-    expect(store.lyricEnhancementPending).toBe(false);
-  });
-
-  it("增强失败保留原歌词并提供可见错误状态", async () => {
-    mocks.enhance.mockRejectedValueOnce(new Error("offline"));
-    store.setLyric({ source: "external", format: "lrc" }, { content: "original" });
-    await flushPromises();
-    expect(store.parsedLyric[0].translatedLyric).toBe("");
-    expect(store.lyricEnhancementWarnings.length).toBe(1);
-    expect(store.lyricEnhancementPending).toBe(false);
-  });
-
-  it("增强后继续应用发音隐藏，避免跨窗口泄露隐藏拼音", async () => {
-    settings.lyric.hideChinesePronunciation = true;
-    mocks.filter.mockResolvedValue(filtered);
-    store.setLyric({ source: "external", format: "lrc" }, { content: "original" });
-    await flushPromises();
-    expect(store.parsedLyric[0].romanLyric).toBe("");
-    complete({ lines: enhanced, warnings: [] });
-    await flushPromises();
-    expect(mocks.filter).toHaveBeenLastCalledWith(enhanced);
-    expect(store.parsedLyric[0].romanLyric).toBe("");
-  });
+it("已有歌词增强设置不会触发后台生成", async () => {
+  settings.lyric.hideChinesePronunciation = false;
+  settings.lyric.llmTranslation = true;
+  settings.lyric.pronunciationOptimization = "dictionary";
+  store.setLyric({ source: "external", format: "lrc" }, { content: "original" });
+  await flushPromises();
+  expect(store.parsedLyric[0].romanLyric).toBe("ni hao");
+  expect(store.lyricContent?.content).toBe("original");
+  expect(mocks.enhance).not.toHaveBeenCalled();
 });

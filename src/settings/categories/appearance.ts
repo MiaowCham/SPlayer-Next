@@ -2,16 +2,33 @@ import type { SettingCategory } from "@/types/settings-schema";
 import { useSettingsStore } from "@/stores/settings";
 import { useThemeStore } from "@/stores/theme";
 import FontConfig from "@/components/settings/custom/FontConfig.vue";
+import AppearancePreview from "@/components/settings/custom/AppearancePreview.vue";
 import BackgroundImagePicker from "@/components/settings/custom/BackgroundImagePicker.vue";
 import SidebarCustomizeConfig from "@/components/settings/custom/SidebarCustomizeConfig.vue";
 import IconLucidePalette from "~icons/lucide/palette";
+import IconLucideImage from "~icons/lucide/image";
+import IconLucideLayoutPanelLeft from "~icons/lucide/layout-panel-left";
+import IconLucideSparkles from "~icons/lucide/sparkles";
+import IconLucidePanelBottom from "~icons/lucide/panel-bottom";
+import IconLucideMaximize2 from "~icons/lucide/maximize-2";
+import IconLucideDisc3 from "~icons/lucide/disc-3";
 
 const appearanceCategory: SettingCategory = {
   id: "appearance",
   icon: IconLucidePalette,
+  headerComponent: AppearancePreview,
+  items: [
+    {
+      key: "fontConfig",
+      type: "custom",
+      component: FontConfig,
+    },
+  ],
   sections: [
     {
       id: "theme",
+      icon: IconLucidePalette,
+      group: "settings.sectionGroup.themeStyle",
       items: [
         {
           key: "themeMode",
@@ -62,6 +79,8 @@ const appearanceCategory: SettingCategory = {
     },
     {
       id: "appearanceStyle",
+      icon: IconLucideImage,
+      group: "settings.sectionGroup.themeStyle",
       items: [
         {
           key: "appearanceStyle",
@@ -115,17 +134,9 @@ const appearanceCategory: SettingCategory = {
       ],
     },
     {
-      id: "font",
-      items: [
-        {
-          key: "fontConfig",
-          type: "custom",
-          component: FontConfig,
-        },
-      ],
-    },
-    {
       id: "layout",
+      icon: IconLucideLayoutPanelLeft,
+      group: "settings.sectionGroup.interfaceLayout",
       items: [
         {
           key: "layoutMode",
@@ -181,6 +192,8 @@ const appearanceCategory: SettingCategory = {
     },
     {
       id: "softwareAnimations",
+      icon: IconLucideSparkles,
+      group: "settings.sectionGroup.interfaceLayout",
       items: [
         {
           key: "reduceMotion",
@@ -210,6 +223,8 @@ const appearanceCategory: SettingCategory = {
     },
     {
       id: "playerBar",
+      icon: IconLucidePanelBottom,
+      group: "settings.sectionGroup.interfaceLayout",
       items: [
         {
           key: "showLyricInBar",
@@ -266,6 +281,8 @@ const appearanceCategory: SettingCategory = {
     },
     {
       id: "fullPlayer",
+      icon: IconLucideMaximize2,
+      group: "settings.sectionGroup.interfaceLayout",
       items: [
         {
           key: "playerLayout",
@@ -276,6 +293,7 @@ const appearanceCategory: SettingCategory = {
             { value: "fullCover", labelKey: "settings.playerLayout.fullCover" },
             { value: "fullLyric", labelKey: "settings.playerLayout.fullLyric" },
             { value: "apple", labelKey: "settings.playerLayout.apple" },
+            { value: "spam", labelKey: "settings.playerLayout.spam" },
           ],
           defaultValue: "classic",
           // 封面占比与自动居中只作用于经典布局
@@ -341,6 +359,8 @@ const appearanceCategory: SettingCategory = {
     },
     {
       id: "playerBackground",
+      icon: IconLucideDisc3,
+      group: "settings.sectionGroup.interfaceLayout",
       items: [
         {
           key: "playerBgType",
@@ -350,6 +370,8 @@ const appearanceCategory: SettingCategory = {
             { value: "blur", labelKey: "settings.playerBgType.blur" },
             { value: "solid", labelKey: "settings.playerBgType.solid" },
             { value: "animation", labelKey: "settings.playerBgType.animation" },
+            { value: "apple-music", labelKey: "settings.playerBgType.appleMusic" },
+            { value: "apple-music-classic", labelKey: "settings.playerBgType.appleMusicClassic" },
             { value: "apple-music", labelKey: "settings.playerBgType.appleMusic" },
             { value: "apple-music-classic", labelKey: "settings.playerBgType.appleMusicClassic" },
           ],
@@ -370,7 +392,10 @@ const appearanceCategory: SettingCategory = {
             {
               key: "playerBgRenderer",
               type: "select",
-              visible: () => useSettingsStore().player.playerBgType === "animation",
+              visible: () =>
+            ["animation", "apple-music", "apple-music-classic"].includes(
+              useSettingsStore().player.playerBgType,
+            ),
               binding: { store: "settings", path: "player.playerBgRenderer" },
               options: [
                 { value: "mesh", labelKey: "settings.playerBgRenderer.mesh" },
@@ -421,6 +446,7 @@ const appearanceCategory: SettingCategory = {
               binding: { store: "settings", path: "player.playerBgBeat" },
               visible: () =>
                 useSettingsStore().player.playerBgType === "apple-music" ||
+                useSettingsStore().player.playerBgType === "apple-music-classic" ||
                 (useSettingsStore().player.playerBgType === "animation" &&
                   useSettingsStore().player.playerBgRenderer === "mesh"),
               defaultValue: false,

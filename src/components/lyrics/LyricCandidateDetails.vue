@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import type { LyricMatchCandidate } from "@shared/types/lyrics";
 import type { Track } from "@shared/types/player";
-import CopyLyricsDialog from "@/components/modals/CopyLyricsDialog.vue";
+import type { DropdownMenuItem } from "@/components/ui/SDropdownMenu.vue";
 import { buildClipboardLyric } from "@/utils/lyric/clipboard";
 import { lyricMatchQuality, lyricSourceOffset } from "@shared/utils/lyricSource";
 import { parseLyric } from "@/utils/lyric/parse";
 import { formatTime } from "@/utils/time";
 import { useCopyText } from "@/composables/useCopyText";
+import { lyricVersionOffsetKey } from "@shared/utils/lyricVersion";
+import { useSettingsStore } from "@/stores/settings";
+import IconLucideCheck from "~icons/lucide/check";
 const props = defineProps<{
   candidate: LyricMatchCandidate;
   track: Track;
@@ -28,6 +31,7 @@ const emit = defineEmits<{
 }>();
 const { t, locale } = useI18n();
 const { copy: copyText } = useCopyText();
+const settings = useSettingsStore();
 const preview = computed(() => {
   try {
     return {
@@ -41,11 +45,7 @@ const preview = computed(() => {
 const hasWords = computed(() => preview.value.lines.some((line) => line.words.length > 1));
 const hasTranslation = computed(() => preview.value.lines.some((line) => line.translatedLyric));
 const effectOpen = ref(false);
-const calibrating = ref(false);
 const copyOpen = ref(false);
-const copyMenuOpen = ref(false);
-const actionsOpen = ref(false);
-const searchMenuOpen = ref(false);
 const versionOffset = ref<number | null>(null);
 const matchQuality = computed(() => lyricMatchQuality(props.track, props.candidate.sourceTrack));
 const sourceOffset = computed(() => lyricSourceOffset(props.candidate));
@@ -67,30 +67,110 @@ watch(
   { immediate: true },
 );
 
+const searchMenuItems = computed<DropdownMenuItem[]>(() => [
+  { key: "auto", label: t("lyricManager.autoReplaceVersion") },
+  { key: "search", label: t("lyricManager.searchSelectVersion") },
+  { key: "id", label: t("lyricManager.importVersionId") },
+]);
+
+const versionKey = computed(() => lyricVersionOffsetKey(props.track, props.candidate.id));
+const currentSpacing = computed<"auto" | "original" | "spaces">(
+  () => settings.lyric.lyricVersionSpacing[versionKey.value] ?? "auto",
+);
+
+const actionMenuItems = computed<DropdownMenuItem[]>(() => [
+  { key: "refetch", label: t("lyricManager.refetchVersion"), disabled: props.loading },
+  { key: "edit", label: t("lyricManager.optimize") },
+  { key: "source", label: t("lyricManager.openSource"), show: !!props.sourceUrl },
+  {
+    key: "spacing",
+    label: t("settings.lyricVersionSpacing.label"),
+    separator: true,
+    show: !!props.candidate.content,
+    children: [
+      {
+        key: "spacing:auto",
+        label: t("settings.lyricVersionSpacing.auto"),
+        icon: currentSpacing.value === "auto" ? IconLucideCheck : undefined,
+      },
+      {
+        key: "spacing:original",
+        label: t("settings.lyricVersionSpacing.original"),
+        icon: currentSpacing.value === "original" ? IconLucideCheck : undefined,
+      },
+      {
+        key: "spacing:spaces",
+        label: t("settings.lyricVersionSpacing.spaces"),
+        icon: currentSpacing.value === "spaces" ? IconLucideCheck : undefined,
+      },
+    ],
+  },
+  {
+    key: "remove",
+    label: t("lyricManager.deleteVersion"),
+    separator: !!props.candidate.content,
+    disabled: !props.canDelete || props.loading,
+  },
+]);
+
+const copyMenuItems = computed<DropdownMenuItem[]>(() => [
+  { key: "select", label: t("lyricManager.selectCopy") },
+  { key: "text", label: t("lyricManager.copyText"), separator: true },
+  { key: "textTranslation", label: t("lyricManager.copyTextTranslation") },
+  { key: "timedText", label: t("lyricManager.copyTimedText"), separator: true },
+  { key: "timedTranslation", label: t("lyricManager.copyTimedTranslation") },
+]);
+
+/**
+ * 执行替换版本菜单项
+ * @param key - 替换方式
+ */
+const onSearchMenuSelect = (key: string): void => {
+  if (key === "auto" || key === "search" || key === "id") emit("search", key);
+};
+
+/**
+ * 执行更多操作菜单项
+ * @param key - 操作键名
+ */
+const onActionMenuSelect = (key: string): void => {
+  if (key === "refetch") emit("refetch");
+  else if (key === "edit") emit("edit");
+  else if (key === "source") emit("source");
+  else if (key === "remove") emit("remove");
+  else if (key === "spacing:original" || key === "spacing:spaces") {
+    settings.lyric.lyricVersionSpacing[versionKey.value] = key.slice("spacing:".length) as
+      "original" | "spaces";
+  } else if (key === "spacing:auto") {
+    delete settings.lyric.lyricVersionSpacing[versionKey.value];
+  }
+};
+
+/**
+ * 执行复制歌词菜单项
+ * @param key - 复制类型键名
+ */
+const onCopyMenuSelect = (key: string): void => {
+  if (key === "select") copyOpen.value = true;
+  else if (key === "text") void copy(false, false);
+  else if (key === "textTranslation") void copy(true, false);
+  else if (key === "timedText") void copy(false, true);
+  else if (key === "timedTranslation") void copy(true, true);
+};
+
 /**
  * 复制当前版本的正文，按所选格式附加翻译或时间轴
  * @param translation - 是否附带翻译
  * @param timestamps - 是否附带行时间戳
  */
 const copy = async (translation: boolean, timestamps: boolean): Promise<void> => {
-  copyMenuOpen.value = false;
   await copyText(buildClipboardLyric(preview.value.lines, translation, timestamps));
-};
-/**
- * 打开当前版本的独立试听或偏移校准
- * @param adjustOffset - 是否显示偏移编辑
- */
-const openPreview = (adjustOffset: boolean): void => {
-  calibrating.value = adjustOffset;
-  effectOpen.value = true;
 };
 watch(
   () => props.candidate.id,
   () => {
     effectOpen.value = false;
     copyOpen.value = false;
-    copyMenuOpen.value = false;
-    actionsOpen.value = false;
   },
 );
 </script>
@@ -127,7 +207,12 @@ watch(
           <template #icon><IconLucideCheckCircle2 /></template>
           {{ t(selected ? "lyricManager.selected" : "lyricManager.confirmVersion") }}
         </SButton>
-        <SPopover v-model:open="searchMenuOpen" side="bottom" align="start">
+        <SDropdownMenu
+          :items="searchMenuItems"
+          side="bottom"
+          align="start"
+          @select="onSearchMenuSelect"
+        >
           <template #trigger>
             <SButton
               variant="secondary"
@@ -141,48 +226,19 @@ watch(
               <IconLucideChevronDown class="size-4" />
             </SButton>
           </template>
-          <div class="flex min-w-48 flex-col gap-1" @click="searchMenuOpen = false">
-            <SButton variant="ghost" @click="emit('search', 'auto')">
-              {{ t("lyricManager.autoReplaceVersion") }}
-            </SButton>
-            <SButton variant="ghost" @click="emit('search', 'search')">
-              {{ t("lyricManager.searchSelectVersion") }}
-            </SButton>
-            <SButton variant="ghost" @click="emit('search', 'id')">
-              {{ t("lyricManager.importVersionId") }}
-            </SButton>
-          </div>
-        </SPopover>
-        <SPopover v-model:open="actionsOpen" side="bottom" align="end">
+        </SDropdownMenu>
+        <SDropdownMenu
+          :items="actionMenuItems"
+          side="bottom"
+          align="end"
+          @select="onActionMenuSelect"
+        >
           <template #trigger>
             <SButton variant="secondary" circle :title="t('lyricManager.moreActions')">
               <template #icon><IconLucideEllipsis /></template>
             </SButton>
           </template>
-          <div class="flex min-w-44 flex-col gap-1" @click="actionsOpen = false">
-            <SButton variant="ghost" :disabled="loading" @click="emit('refetch')">
-              {{ t("lyricManager.refetchVersion") }}
-            </SButton>
-            <SButton variant="ghost" @click="emit('edit')">
-              {{ t("lyricManager.optimize") }}
-            </SButton>
-            <SButton v-if="sourceUrl" variant="ghost" @click="emit('source')">
-              {{ t("lyricManager.openSource") }}
-            </SButton>
-            <SButton
-              variant="ghost"
-              :disabled="!canDelete || loading"
-              :title="
-                !canDelete
-                  ? t(inUse ? 'lyricManager.inUseDeleteHint' : 'lyricManager.readOnlyVersion')
-                  : undefined
-              "
-              @click="emit('remove')"
-            >
-              {{ t("lyricManager.deleteVersion") }}
-            </SButton>
-          </div>
-        </SPopover>
+        </SDropdownMenu>
       </div>
     </div>
     <div class="shrink-0 border-b border-solid border-outline-variant/15 p-4">
@@ -227,21 +283,12 @@ watch(
           variant="ghost"
           size="small"
           :disabled="preview.error || !preview.lines.length"
-          @click="openPreview(false)"
+          @click="effectOpen = true"
         >
           <template #icon><IconLucidePlay /></template>
-          {{ t("lyricManager.effectPreview") }}
+          {{ t("lyricManager.previewSource") }}
         </SButton>
-        <SButton
-          variant="ghost"
-          size="small"
-          :disabled="preview.error || !preview.lines.length"
-          @click="openPreview(true)"
-        >
-          <template #icon><IconLucideSlidersHorizontal /></template>
-          {{ t("lyricManager.adjustOffset") }}
-        </SButton>
-        <SPopover v-model:open="copyMenuOpen" side="bottom" align="end">
+        <SDropdownMenu :items="copyMenuItems" side="bottom" align="end" @select="onCopyMenuSelect">
           <template #trigger>
             <SButton
               variant="ghost"
@@ -253,32 +300,7 @@ watch(
               <template #icon><IconLucideCopy /></template>
             </SButton>
           </template>
-          <div class="flex min-w-48 flex-col gap-1">
-            <SButton
-              variant="ghost"
-              @click="
-                copyOpen = true;
-                copyMenuOpen = false;
-              "
-            >
-              {{ t("lyricManager.selectCopy") }}
-            </SButton>
-            <div class="my-1 border-t border-solid border-outline-variant/20" />
-            <SButton variant="ghost" @click="copy(false, false)">
-              {{ t("lyricManager.copyText") }}
-            </SButton>
-            <SButton variant="ghost" @click="copy(true, false)">
-              {{ t("lyricManager.copyTextTranslation") }}
-            </SButton>
-            <div class="my-1 border-t border-solid border-outline-variant/20" />
-            <SButton variant="ghost" @click="copy(false, true)">
-              {{ t("lyricManager.copyTimedText") }}
-            </SButton>
-            <SButton variant="ghost" @click="copy(true, true)">
-              {{ t("lyricManager.copyTimedTranslation") }}
-            </SButton>
-          </div>
-        </SPopover>
+        </SDropdownMenu>
       </div>
     </div>
     <SVirtualList class="min-h-0 flex-1 px-4 py-2" :items="preview.lines" :item-height="48">
@@ -317,7 +339,6 @@ watch(
     v-if="effectOpen"
     :key="candidate.id"
     v-model:open="effectOpen"
-    :calibrating="calibrating"
     :track="track"
     :candidate="candidate"
     :lines="preview.lines"

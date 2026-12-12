@@ -2,6 +2,8 @@ import { ref, onBeforeUnmount, getCurrentInstance, type Ref } from "vue";
 
 /** 浮层全局自增层级基准 */
 export const DEFAULT_Z_INDEX = 300;
+/** 当前激活的浮层/弹窗数量 */
+export const activePopupCount = ref(0);
 
 let currentNextZIndex = DEFAULT_Z_INDEX;
 let activeCount = 0;
@@ -32,6 +34,7 @@ export const usePopupZIndex = (customZIndex?: Ref<number | undefined> | number) 
     }
     if (!isRegistered) {
       activeCount++;
+      activePopupCount.value = activeCount;
       isRegistered = true;
     }
     zIndex.value = nextZIndex();
@@ -41,9 +44,11 @@ export const usePopupZIndex = (customZIndex?: Ref<number | undefined> | number) 
   const release = (): void => {
     if (isRegistered) {
       activeCount--;
+      activePopupCount.value = activeCount;
       isRegistered = false;
       if (activeCount <= 0) {
         activeCount = 0;
+        activePopupCount.value = 0;
         currentNextZIndex = DEFAULT_Z_INDEX;
       }
     }

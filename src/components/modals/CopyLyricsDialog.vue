@@ -162,13 +162,9 @@ const handleExport = async (): Promise<void> => {
     const artist = track.artists.map((item) => item.name).join(", ");
     const suffixName = t("player.copyLyric.fileSuffix");
     const fileName = `${track.title} - ${artist} - ${suffixName}.png`.replace(/[\\/:*?"<>|]/g, " ");
-    const res = await window.api.system.saveFile(
-      await blob.arrayBuffer(),
-      fileName,
-      t("player.copyLyric.saveDialogTitle"),
-    );
-    if (res.success) toast.success(t("player.copyLyric.saved"));
-    else if (!res.canceled) toast.error(t("player.copyLyric.exportFailed"));
+    const res = await window.api.system.saveFile(await blob.arrayBuffer(), fileName);
+    if (res.success && res.path) toast.success(t("player.copyLyric.saved"));
+    else if (!res.success) toast.error(t("player.copyLyric.exportFailed"));
   } catch {
     toast.error(t("player.copyLyric.exportFailed"));
   } finally {
@@ -206,7 +202,7 @@ const handleExport = async (): Promise<void> => {
         </SCheckbox>
       </div>
       <!-- 复制内容选项 -->
-      <div class="flex flex-col gap-2 border-t border-outline-variant/30 pt-3">
+      <div class="flex flex-col gap-2 border-t border-t-solid border-outline-variant/30 pt-3">
         <span v-if="suffix" class="text-right text-xs text-on-surface/50 truncate">
           {{ suffix }}
         </span>

@@ -8,7 +8,7 @@ import type { MusicSearchCandidate } from "./plugin";
 export type PlayerState = "idle" | "loading" | "playing" | "paused" | "stopped";
 
 /** 循环模式 */
-export type RepeatMode = "list" | "one";
+export type RepeatMode = "off" | "list" | "one";
 
 /** 随机模式 */
 export type ShuffleMode = "off" | "on";

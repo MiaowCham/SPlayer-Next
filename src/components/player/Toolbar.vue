@@ -91,6 +91,7 @@ const onMoreMenuSelect = async (key: string): Promise<void> => {
     <div v-if="settings.appearance.showQualitySwitch" class="contents lt-md:hidden">
       <QualityControl :cover="cover" />
     </div>
+    <PlayerOutputMenu :cover="cover" />
     <div class="contents lt-xs:hidden">
       <SPopover trigger="hover" side="top" :cover="cover" content-class="px-3 pb-2 pt-3">
         <template #trigger>

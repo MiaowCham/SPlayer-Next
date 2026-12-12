@@ -27,6 +27,11 @@ const hasTrack = computed(() => !!media.track);
       circle
       ripple
       :size="compact ? 32 : 38"
+      :class="
+        !fmMode && !heartMode && shuffleMode === 'off'
+          ? 'opacity-45 hover:opacity-80'
+          : 'opacity-100'
+      "
       @click="
         fmMode
           ? player.dislikeFmTrack()
@@ -38,8 +43,7 @@ const hasTrack = computed(() => !!media.track);
       <template #icon>
         <IconLucideHeartOff v-if="fmMode" />
         <IconSpHeartMode v-else-if="heartMode" />
-        <IconLucideShuffle v-else-if="shuffleMode === 'on'" />
-        <IconSpPlayOrder v-else />
+        <IconLucideShuffle v-else />
       </template>
     </SButton>
     <SButton
@@ -92,11 +96,13 @@ const hasTrack = computed(() => !!media.track);
       ripple
       :size="compact ? 32 : 38"
       :disabled="fmMode"
+      :title="fmMode ? undefined : $t(`player.repeatMode.${repeatMode}`)"
       @click="player.cycleRepeatMode()"
     >
       <template #icon>
         <IconLucideInfinity v-if="fmMode" />
         <IconLucideRepeat1 v-else-if="repeatMode === 'one'" />
+        <IconSpPlayOrder v-else-if="repeatMode === 'off'" />
         <IconLucideRepeat v-else />
       </template>
     </SButton>

@@ -72,6 +72,16 @@ const contentClass = computed(() => {
 
   return base;
 });
+
+/**
+ * 阻止点击窗口控制按钮时触发外部交互关闭抽屉
+ * @param event - Reka UI 外部交互事件
+ */
+const onInteractOutside = (event: Event): void => {
+  if ((event.target as Element | null)?.closest?.("[data-window-controls]")) {
+    event.preventDefault();
+  }
+};
 </script>
 
 <template>
@@ -94,7 +104,11 @@ const contentClass = computed(() => {
       />
 
       <!-- 抽屉面板 -->
-      <DialogContent :class="contentClass" :style="{ width, zIndex }">
+      <DialogContent
+        :class="contentClass"
+        :style="{ width, zIndex }"
+        @interact-outside="onInteractOutside"
+      >
         <!-- 无障碍标题（始终存在，视觉隐藏） -->
         <DialogTitle class="sr-only">{{ title ?? "抽屉" }}</DialogTitle>
         <DialogDescription class="sr-only">{{ description ?? "" }}</DialogDescription>

@@ -5,5 +5,7 @@ const { t } = useI18n();
 const manager = useDeviceLatencyDialog();
 </script>
 <template>
-  <SButton variant="secondary" @click="manager.show">{{ t("deviceLatency.manage") }}</SButton>
+  <SButton type="primary" variant="secondary" size="small" @click="manager.show">
+    {{ t("deviceLatency.manage") }}
+  </SButton>
 </template>

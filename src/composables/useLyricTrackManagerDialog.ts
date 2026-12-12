@@ -1,16 +1,16 @@
-import { readonly, ref } from "vue";
+import { computed, readonly, ref, shallowRef } from "vue";
 import type { Track } from "@shared/types/player";
 
 export type LyricTrackManagerContext = "database" | "context-menu" | "player";
 
 const open = ref(false);
-const track = ref<Track | null>(null);
+const track = shallowRef<Track | null>(null);
 const context = ref<LyricTrackManagerContext>("context-menu");
 
 /** 单曲歌词管理弹窗控制 */
 export const useLyricTrackManagerDialog = () => ({
   open: readonly(open),
-  track: readonly(track),
+  track: computed(() => track.value),
   context: readonly(context),
 
   /** 打开全部曲目的歌词工作区 */

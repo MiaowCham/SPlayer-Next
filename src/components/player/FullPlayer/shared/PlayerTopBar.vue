@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PlayerLayout } from "@/types/settings";
+import { activePopupCount } from "@/composables/useZIndex";
 import { useSettingsStore } from "@/stores/settings";
 import { useWindowControls } from "@/composables/useWindowControls";
 import { useFullPlayer } from "../context";
@@ -10,6 +11,7 @@ const LAYOUT_OPTIONS: { value: PlayerLayout; labelKey: string }[] = [
   { value: "fullCover", labelKey: "settings.playerLayout.fullCover" },
   { value: "fullLyric", labelKey: "settings.playerLayout.fullLyric" },
   { value: "apple", labelKey: "settings.playerLayout.apple" },
+  { value: "spam", labelKey: "settings.playerLayout.spam" },
 ];
 
 const { t } = useI18n();
@@ -34,7 +36,11 @@ const selectLayout = (layout: PlayerLayout): void => {
   <div
     data-player-layout="top-bar"
     class="absolute top-0 inset-x-0 h-14 z-10 app-drag-region transition-opacity duration-400 flex items-center justify-between px-3"
-    :class="immersive && !layoutPopoverOpen ? 'opacity-0 pointer-events-none' : 'opacity-100'"
+    :class="
+      immersive && !layoutPopoverOpen && activePopupCount === 0
+        ? 'opacity-0 pointer-events-none'
+        : 'opacity-100'
+    "
     @mouseenter="onBarEnter"
     @mouseleave="onBarLeave"
   >
@@ -97,12 +103,15 @@ const selectLayout = (layout: PlayerLayout): void => {
                   class="layout-preview-cover absolute inset-y-0 left-0 w-[60%] bg-cover/45"
                 />
                 <span
-                  v-else-if="option.value === 'apple'"
+                  v-else-if="option.value === 'apple' || option.value === 'spam'"
                   class="absolute left-[14%] top-1/2 -translate-y-1/2 w-[24%] flex flex-col gap-1"
                 >
                   <span class="w-full aspect-square rounded-sm bg-cover/45" />
                   <span class="h-0.5 w-full rounded-full bg-cover/30" />
-                  <span class="h-0.5 w-[60%] self-center rounded-full bg-cover/30" />
+                  <span
+                    class="h-0.5 rounded-full bg-cover/30"
+                    :class="option.value === 'spam' ? 'w-full' : 'w-[60%] self-center'"
+                  />
                 </span>
                 <span
                   class="absolute right-[10%] top-1/2 -translate-y-1/2 flex flex-col gap-1"

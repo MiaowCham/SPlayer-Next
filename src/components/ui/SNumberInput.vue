@@ -8,6 +8,10 @@ export interface SNumberInputProps {
   min?: number;
   max?: number;
   step?: number;
+  /** 按住 Shift 点击步进按钮的步长 */
+  shiftStep?: number;
+  /** 按住 Ctrl 点击步进按钮的步长 */
+  ctrlStep?: number;
   /** 单位后缀 */
   unit?: string;
   size?: "small" | "medium" | "large";
@@ -111,6 +115,47 @@ const handleEscape = (event: KeyboardEvent): void => {
 const commitAfterStep = (): void => {
   if (props.updateOn === "blur") void nextTick(commitValue);
 };
+
+const hasModifierStep = computed(
+  () => props.shiftStep !== undefined || props.ctrlStep !== undefined,
+);
+const isDecrementDisabled = computed(
+  () => props.disabled || (props.min !== undefined && (displayValue.value ?? 0) <= props.min),
+);
+const isIncrementDisabled = computed(
+  () => props.disabled || (props.max !== undefined && (displayValue.value ?? 0) >= props.max),
+);
+
+/**
+ * 计算按住组合键时的步长
+ * @param event - 点击事件
+ * @returns 实际步长
+ */
+const resolveStep = (event: MouseEvent): number => {
+  if (event.ctrlKey && props.ctrlStep !== undefined) return props.ctrlStep;
+  if (event.shiftKey && props.shiftStep !== undefined) return props.shiftStep;
+  return props.step ?? 1;
+};
+
+/**
+ * 按当前组合键步长增减数值
+ * @param direction - 步进方向（1 增加，-1 减少）
+ * @param event - 点击事件
+ */
+const stepBy = (direction: 1 | -1, event: MouseEvent): void => {
+  if (props.disabled) return;
+  const step = resolveStep(event);
+  const base = displayValue.value ?? 0;
+  let next = Math.round((base + direction * step) * 1e9) / 1e9;
+  if (props.min !== undefined) next = Math.max(props.min, next);
+  if (props.max !== undefined) next = Math.min(props.max, next);
+  if (props.updateOn === "blur") {
+    draftValue.value = next;
+    commitValue();
+  } else {
+    emit("update:modelValue", next);
+  }
+};
 </script>
 
 <template>
@@ -142,7 +187,23 @@ const commitAfterStep = (): void => {
     ]"
     @update:model-value="onUpdate"
   >
+    <button
+      v-if="hasModifierStep"
+      type="button"
+      :disabled="isDecrementDisabled"
+      :class="[
+        stepperClass,
+        'h-full inline-flex items-center justify-center shrink-0 bg-transparent border-none outline-none cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent',
+        cover
+          ? 'text-cover/70 hover:text-cover hover:bg-cover/10 disabled:hover:text-cover/70'
+          : 'text-on-surface-variant/70 hover:text-on-surface hover:bg-on-surface/8 disabled:hover:text-on-surface-variant/70',
+      ]"
+      @click="stepBy(-1, $event)"
+    >
+      <IconLucideMinus class="size-3.5" />
+    </button>
     <NumberFieldDecrement
+      v-else
       :class="[
         stepperClass,
         'h-full inline-flex items-center justify-center shrink-0 bg-transparent border-none outline-none cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent',
@@ -181,7 +242,23 @@ const commitAfterStep = (): void => {
     >
       {{ unit }}
     </span>
+    <button
+      v-if="hasModifierStep"
+      type="button"
+      :disabled="isIncrementDisabled"
+      :class="[
+        stepperClass,
+        'h-full inline-flex items-center justify-center shrink-0 bg-transparent border-none outline-none cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent',
+        cover
+          ? 'text-cover/70 hover:text-cover hover:bg-cover/10 disabled:hover:text-cover/70'
+          : 'text-on-surface-variant/70 hover:text-on-surface hover:bg-on-surface/8 disabled:hover:text-on-surface-variant/70',
+      ]"
+      @click="stepBy(1, $event)"
+    >
+      <IconLucidePlus class="size-3.5" />
+    </button>
     <NumberFieldIncrement
+      v-else
       :class="[
         stepperClass,
         'h-full inline-flex items-center justify-center shrink-0 bg-transparent border-none outline-none cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent',

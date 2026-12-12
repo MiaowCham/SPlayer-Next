@@ -9,6 +9,7 @@ interface MainMessages {
   removeFromLiked: string;
   shuffle: string;
   sequential: string;
+  repeatOff: string;
   repeatList: string;
   repeatOne: string;
   openDesktopLyric: string;
@@ -31,6 +32,7 @@ const messages: Record<LocaleCode, MainMessages> = {
     removeFromLiked: "从我喜欢中移除",
     shuffle: "随机播放",
     sequential: "顺序播放",
+    repeatOff: "顺序播放",
     repeatList: "列表循环",
     repeatOne: "单曲循环",
     openDesktopLyric: "开启桌面歌词",
@@ -51,6 +53,7 @@ const messages: Record<LocaleCode, MainMessages> = {
     removeFromLiked: "Remove from Liked",
     shuffle: "Shuffle",
     sequential: "Sequential",
+    repeatOff: "Sequential",
     repeatList: "Repeat All",
     repeatOne: "Repeat One",
     openDesktopLyric: "Open Desktop Lyric",

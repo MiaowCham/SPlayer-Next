@@ -1110,7 +1110,7 @@ export const registerPlayerIpc = (): void => {
     setTrayPlayMode(repeat, shuffle);
     mediaService.setPlayMode({
       shuffle: shuffle === "on",
-      repeat: repeat === "one" ? "Track" : "List",
+      repeat: repeat === "one" ? "Track" : repeat === "off" ? "None" : "List",
     });
   });
 
@@ -1206,9 +1206,7 @@ export const registerPlayerIpc = (): void => {
         case "SetRepeat":
           if (event.repeat === "Track") playerControl.setRepeat("one");
           else if (event.repeat === "List") playerControl.setRepeat("list");
-          // 应用没有"不循环"，系统循环按钮切到 None 时视为在两种模式间切换，避免卡在列表循环
-          else if (event.repeat === "None")
-            playerControl.setRepeat(getTrayPlayMode().repeat === "one" ? "list" : "one");
+          else if (event.repeat === "None") playerControl.setRepeat("off");
           break;
       }
     } catch {}

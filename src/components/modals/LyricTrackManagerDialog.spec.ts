@@ -51,7 +51,15 @@ const remote: LyricMatchCandidate = {
 
 const dialogStubs = {
   SDialog: { template: '<div><slot/><slot name="footer" :close="() => {}"/></div>' },
+  SAlert: { props: ["title"], template: "<div><div>{{ title }}</div><slot/></div>" },
   SButton: { template: "<button><slot/></button>" },
+  SDropdownMenu: {
+    name: "SDropdownMenu",
+    props: ["items"],
+    emits: ["select"],
+    template: '<div><slot name="trigger"/></div>',
+  },
+  SImg: true,
   SPopover: { template: '<div><slot name="trigger"/><slot/></div>' },
   STag: { template: "<span><slot/></span>" },
   LyricOptimizeDialog: true,
@@ -62,13 +70,16 @@ const dialogStubs = {
   },
   LyricManagerTracks: true,
   LyricSourceSearchDialog: { name: "LyricSourceSearchDialog", template: "<div />" },
+  LyricMultiSourceSearchDialog: { name: "LyricMultiSourceSearchDialog", template: "<div />" },
   SInput: true,
+  SSelect: true,
   SCheckbox: true,
   IconLucideDisc3: true,
   IconLucidePlay: true,
   IconLucideRefreshCw: true,
   IconLucideSparkles: true,
   IconLucidePlus: true,
+  IconLucideChevronDown: true,
   IconLucideEllipsis: true,
 };
 
@@ -211,6 +222,29 @@ describe("歌词来源列表增量缓存", () => {
       expect(wrapper.text()).toContain("netease.lrc");
       expect(wrapper.text()).toContain("qqmusic.lrc");
       expect(wrapper.text()).toContain("lyricManager.smartSelectionActive");
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
+  it("导入按钮提供搜索歌词、文本导入与文件导入三个入口", async () => {
+    const wrapper = mountDialog();
+    try {
+      manager.show({ source: "local", id: "test", title: "歌", artists: [], duration: 3000 });
+      await flushPromises();
+      const dropdowns = wrapper.findAllComponents({ name: "SDropdownMenu" });
+      const importMenu = dropdowns.find((node) =>
+        (node.props("items") as { key: string }[]).some((item) => item.key === "search"),
+      );
+      expect(importMenu).toBeTruthy();
+      expect((importMenu!.props("items") as { key: string }[]).map((item) => item.key)).toEqual([
+        "search",
+        "text",
+        "file",
+      ]);
+      importMenu!.vm.$emit("select", "search");
+      await flushPromises();
+      expect(wrapper.findComponent({ name: "LyricMultiSourceSearchDialog" }).exists()).toBe(true);
     } finally {
       wrapper.unmount();
     }

@@ -137,7 +137,11 @@ export const openLyricPreview = async (
   source: string,
   send: PreviewSession["send"],
 ): Promise<LyricPreviewState> => {
-  closeLyricPreview();
+  const prevResume = mainResume;
+  closeLyricPreview(undefined, false);
+  if (prevResume && prevResume.player === getPlayer()) {
+    mainResume = { ...prevResume, sessionId };
+  }
   const session: PreviewSession = {
     id: sessionId,
     player: new (getEngine().AudioPlayer)(),

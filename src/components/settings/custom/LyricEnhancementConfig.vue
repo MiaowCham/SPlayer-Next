@@ -2,7 +2,8 @@
 import type { AiModelState } from "@shared/types/ai";
 import type { LyricDictionaryStatus } from "@shared/types/lyricEnhancement";
 import { toast } from "@/composables/useToast";
-import AiModelConfig from "@/components/settings/custom/AiModelConfig.vue";
+
+defineOptions({ inheritAttrs: false });
 
 const { t } = useI18n();
 const configOpen = ref(false);
@@ -94,17 +95,16 @@ onMounted(refresh);
 </script>
 
 <template>
-  <div class="flex flex-col gap-3">
+  <div class="flex flex-col gap-2.5">
     <div
-      class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-solid border-outline-variant/15 bg-surface-panel px-4 py-3"
+      class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-solid border-outline-variant/15 bg-surface-panel px-4 py-3.5"
     >
       <div class="min-w-0 flex-1">
-        <div class="flex items-center gap-2 text-sm font-medium text-on-surface">
-          <IconLucideBot class="size-4" />
-          {{ t("settings.lyricEnhancement.modelTitle") }}
-          <STag size="tiny" type="warning" variant="soft">Beta</STag>
+        <div class="flex items-center gap-2 text-base text-on-surface">
+          <span>{{ t("settings.lyricEnhancement.modelTitle") }}</span>
+          <STag type="primary">Beta</STag>
         </div>
-        <div class="mt-1 truncate text-xs text-on-surface-variant/70">
+        <div class="mt-0.5 truncate text-sm text-on-surface-variant/70">
           {{
             activeModel
               ? `${activeModel.name} · ${activeModel.model}`
@@ -112,20 +112,19 @@ onMounted(refresh);
           }}
         </div>
       </div>
-      <SButton variant="secondary" size="small" @click="configOpen = true">
+      <SButton type="primary" variant="secondary" size="small" @click="configOpen = true">
         {{ t("settings.lyricEnhancement.configureModel") }}
       </SButton>
     </div>
 
     <div
-      class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-solid border-outline-variant/15 bg-surface-panel px-4 py-3"
+      class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-solid border-outline-variant/15 bg-surface-panel px-4 py-3.5"
     >
       <div class="min-w-0 flex-1">
-        <div class="flex items-center gap-2 text-sm font-medium text-on-surface">
-          <IconLucideBookOpen class="size-4" />
-          {{ t("settings.lyricEnhancement.dictionaryTitle") }}
+        <div class="flex items-center gap-2 text-base text-on-surface">
+          <span>{{ t("settings.lyricEnhancement.dictionaryTitle") }}</span>
         </div>
-        <div class="mt-1 text-xs text-on-surface-variant/70">
+        <div class="mt-0.5 text-sm text-on-surface-variant/70">
           {{ t("settings.lyricEnhancement.dictionaryDescription") }}
           <span v-if="dictionary.installed">· {{ t("settings.lyricEnhancement.installed") }}</span>
           <span v-else>· {{ t("settings.lyricEnhancement.notInstalled") }}</span>
@@ -143,6 +142,7 @@ onMounted(refresh);
         </SButton>
         <SButton
           v-else
+          type="primary"
           variant="secondary"
           size="small"
           :loading="dictionary.downloading"
@@ -152,23 +152,20 @@ onMounted(refresh);
           {{ t("settings.lyricEnhancement.downloadDictionary") }}
         </SButton>
         <SButton variant="secondary" size="small" :loading="clearingCache" @click="clearCache">
-          <template #icon><IconLucideTrash2 class="size-4" /></template>
+          <template #icon><IconLucideTrash2 /></template>
           {{ t("settings.lyricEnhancement.clearCache") }}
         </SButton>
       </div>
     </div>
 
-    <div
-      v-if="error"
-      role="alert"
-      class="break-all rounded-md bg-red-500/10 px-3 py-2 text-xs text-red-500"
-    >
+    <SAlert v-if="error" role="alert" type="error" class="break-all">
       {{ error }}
-    </div>
+    </SAlert>
 
     <SDialog
       v-model:open="configOpen"
       :title="t('settings.lyricEnhancement.configureModel')"
+      variant="settings"
       width="min(760px, 92vw)"
     >
       <AiModelConfig />

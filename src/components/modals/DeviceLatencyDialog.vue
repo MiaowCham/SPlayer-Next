@@ -38,7 +38,8 @@ const refresh = async (): Promise<void> => {
     refreshing.value = false;
   }
 };
-/** 切换设备使用默认或独立延迟
+/**
+ * 切换设备使用默认或独立延迟
  * @param id - 设备标识
  * @param mode - 延迟模式
  */
@@ -58,9 +59,11 @@ watch(manager.open, (value) => {
     destroy-on-close
     @update:open="manager.setOpen"
   >
-    <div v-if="manager.open.value" class="flex flex-col gap-4">
-      <div
-        class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-solid border-outline-variant/15 bg-surface-panel p-4"
+    <div class="flex flex-col gap-4">
+      <SCard
+        variant="settings"
+        radius="xl"
+        class="flex flex-wrap items-center justify-between gap-4 p-4"
       >
         <div class="flex items-center gap-3">
           <IconLucideRadio class="size-6 text-primary" />
@@ -71,14 +74,27 @@ watch(manager.open, (value) => {
             </div>
           </div>
         </div>
-        <SNumberInput v-model="defaultLatency" class="w-36" :min="0" :step="1" unit="ms" />
-      </div>
-      <h3 class="mb-0 mt-1 text-base font-semibold">{{ t("deviceLatency.devices") }}</h3>
+        <SNumberInput
+          v-model="defaultLatency"
+          class="w-36"
+          :min="0"
+          :step="100"
+          :shift-step="10"
+          :ctrl-step="1"
+          unit="ms"
+        />
+      </SCard>
+      <h3 class="mb-0 mt-1 flex items-center gap-2 text-base font-semibold">
+        <span class="w-0.75 h-4 rounded-full bg-primary" />
+        {{ t("deviceLatency.devices") }}
+      </h3>
       <div class="flex max-h-[48vh] flex-col gap-2 overflow-y-auto">
-        <div
+        <SCard
           v-for="device in devices"
           :key="device.id"
-          class="flex flex-wrap items-center gap-3 rounded-xl border border-solid border-outline-variant/15 bg-surface-panel p-4"
+          variant="settings"
+          radius="xl"
+          class="flex flex-wrap items-center gap-3 p-4"
         >
           <IconLucideSpeaker
             class="size-6 shrink-0"
@@ -111,12 +127,14 @@ watch(manager.open, (value) => {
               class="w-36 shrink-0"
               :model-value="getDeviceLatency(device.id)"
               :min="0"
-              :step="1"
+              :step="100"
+              :shift-step="10"
+              :ctrl-step="1"
               unit="ms"
               @update:model-value="setDeviceLatencyOverride(device.id, $event ?? 0)"
             />
           </div>
-        </div>
+        </SCard>
         <div v-if="!devices.length" class="p-8 text-center text-on-surface-variant/60">
           {{ t("deviceLatency.noDevices") }}
         </div>
@@ -129,6 +147,9 @@ watch(manager.open, (value) => {
       <SButton variant="secondary" :loading="refreshing" @click="refresh">
         <template #icon><IconLucideRefreshCw /></template>
         {{ t("deviceLatency.refresh") }}
+      </SButton>
+      <SButton variant="ghost" @click="manager.setOpen(false)">
+        {{ t("common.close") }}
       </SButton>
     </template>
   </SDialog>

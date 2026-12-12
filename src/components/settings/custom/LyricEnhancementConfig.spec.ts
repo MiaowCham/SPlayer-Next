@@ -49,6 +49,7 @@ const mountConfig = (): VueWrapper =>
       ],
       stubs: {
         AiModelConfig: { template: "<div data-test='ai-model-config' />" },
+        SAlert: { template: "<div><slot /></div>" },
         IconLucideBot: true,
         IconLucideBookOpen: true,
         IconLucideTrash2: true,
@@ -105,7 +106,7 @@ afterEach(() => {
 });
 
 describe("歌词增强设置 UI", () => {
-  it("读取当前模型和词典状态，并提供带 Beta 标记的开关设置", async () => {
+  it("读取当前模型和词典状态，歌词设置页不挂载增强入口", async () => {
     wrapper = mountConfig();
     await flushPromises();
     expect(wrapper.text()).toContain("翻译模型 · example-model");
@@ -115,23 +116,9 @@ describe("歌词增强设置 UI", () => {
     const section = lyricCategory.sections?.find(
       (item) => item.id === "lyricTranslationPronunciation",
     );
-    const translation = section?.items.find((item) => item.key === "llmTranslation");
-    const pronunciation = section?.items.find((item) => item.key === "pronunciationOptimization");
-    expect(translation).toMatchObject({
-      type: "switch",
-      defaultValue: false,
-      tag: { text: "Beta" },
-    });
-    expect(pronunciation).toMatchObject({
-      type: "select",
-      defaultValue: "off",
-      tag: { text: "Beta" },
-      options: expect.arrayContaining([
-        { value: "off", labelKey: "settings.pronunciationOptimization.off" },
-        { value: "llm", labelKey: "settings.pronunciationOptimization.llm" },
-        { value: "dictionary", labelKey: "settings.pronunciationOptimization.dictionary" },
-      ]),
-    });
+    for (const key of ["llmTranslation", "pronunciationOptimization", "lyricEnhancementConfig"]) {
+      expect(section?.items.some((item) => item.key === key)).toBe(false);
+    }
   });
 
   it("词典下载失败显示错误，成功后更新状态并通知当前歌词", async () => {

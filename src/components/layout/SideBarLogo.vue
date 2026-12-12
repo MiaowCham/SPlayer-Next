@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useResponsiveLayout } from "@/composables/useResponsiveLayout";
 import { useSettingsStore } from "@/stores/settings";
 
 defineProps<{
@@ -8,10 +9,12 @@ defineProps<{
 const router = useRouter();
 const { t } = useI18n();
 const { appearance } = useSettingsStore();
+const { isNarrow, toggleSidebarOverlay } = useResponsiveLayout();
 
 const handleClick = (): void => {
   if (appearance.sidebarShortcutToggle) {
-    appearance.sidebarCollapsed = !appearance.sidebarCollapsed;
+    if (isNarrow.value) toggleSidebarOverlay();
+    else appearance.sidebarCollapsed = !appearance.sidebarCollapsed;
     return;
   }
   router.push("/");
