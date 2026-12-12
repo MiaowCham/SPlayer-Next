@@ -58,3 +58,10 @@ export const requestAppleMusicTTML = (track: Track) => window.api.lyrics.fetchAp
 /** 仅读取 Apple Music TTML 持久化缓存。 */
 export const requestCachedAppleMusicTTML = (track: Track) =>
   window.api.lyrics.getCachedAppleMusicTTML(track);
+
+/**
+ * 按歌曲元数据搜索 TTML 歌词
+ * @param track - 歌曲信息
+ * @returns IPC 请求结果
+ */
+export const requestTTMLSearch = (track: Track) => window.api.lyrics.searchTTML(track);

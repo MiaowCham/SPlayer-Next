@@ -1,6 +1,11 @@
 import type { Track, TrackDetail } from "@shared/types/player";
-import type { LyricFormat, LyricInput } from "@shared/types/lyrics";
-import type { LyricData, LyricMatchResult } from "@shared/types/lyrics";
+import type {
+  LyricData,
+  LyricFormat,
+  LyricInput,
+  LyricManualMatch,
+  LyricMatchResult,
+} from "@shared/types/lyrics";
 
 import type { Platform } from "@shared/types/platform";
 import { isPlatform } from "@shared/types/platform";
@@ -13,11 +18,13 @@ import {
   requestPlatformLyric,
   requestStreamingLyric,
   requestTTMLOverlay,
+  requestTTMLSearch,
 } from "./request";
+import { hasWordTiming, parseMainLines, verifyCandidate } from "./verify";
 
-/** 渲染进程歌词日志：经 IPC 落到主进程文件日志。 */
+/** 渲染进程歌词日志：经 IPC 落到主进程文件日志 */
 const logLyric = (level: "info" | "warn" | "error", message: string): void => {
-  void window.api.lyrics.log(level, message);
+  void window.api.lyrics.log?.(level, message);
 };
 
 /** 支持 AMLL TTML DB 的平台列表 */
@@ -25,7 +32,7 @@ const TTML_PLATFORMS = ["netease", "qqmusic"] as const;
 
 /** 单个平台返回的在线歌词 */
 export interface OnlineResult {
-  source: { source: "online"; format: LyricFormat; platform: Platform };
+  source: { source: "online"; format: LyricFormat; platform: Platform; timeShiftMs?: number };
   input: LyricInput;
 }
 
@@ -33,12 +40,14 @@ export interface OnlineResult {
 export interface ResolvedLyric {
   source: NonNullable<LyricData>;
   input: LyricInput;
+  /** 手动选择等用户指定的歌词，不自动触发 TTML 覆盖 */
+  pinned?: boolean;
 }
 
 /** 本地歌词读取结果 */
 export type LocalLyric = { source: NonNullable<LyricData>; content: string };
 
-/** 读取用户手动管理歌词。 */
+/** 读取用户手动管理歌词 */
 export const resolveManagedLyric = async (track: Track): Promise<ResolvedLyric | null> => {
   const lyric = await window.api.lyrics.getManaged(track);
   if (!lyric?.content.trim()) return null;
@@ -51,6 +60,7 @@ export const resolveManagedLyric = async (track: Track): Promise<ResolvedLyric |
       romaji: lyric.romaji,
       romajiFormat: lyric.romajiFormat,
     },
+    pinned: true,
   };
 };
 
@@ -141,124 +151,241 @@ export const isBetterFormat = (
   return candRank < currRank;
 };
 
-/** 判断在线结果是否优于本地歌词 */
-const isOnlineResultUpgrade = (result: OnlineResult, localFormat: LyricFormat): boolean =>
-  isBetterFormat(result.source.format, localFormat);
+/** 最佳候选被拒时最多补试的同平台候选数 */
+const FALLBACK_CANDIDATE_LIMIT = 3;
 
-interface OnlinePreferenceOptions {
-  hasLocal: boolean;
-  localFormat: LyricFormat | null;
+/**
+ * 最佳候选内容不符时，补试同平台其他同名同歌手的版本
+ * 通过验证的候选会记为该平台的匹配，下次直接使用
+ * @param platform - 平台
+ * @param track - 歌曲信息
+ * @param baselineLines - 验证基准
+ * @param isCurrent - 竞态检查
+ * @returns 通过验证的歌词及其主歌词行，没有则返回 null
+ */
+const resolveFallbackCandidate = async (
+  platform: Platform,
+  track: Track,
+  baselineLines: ReturnType<typeof parseMainLines>,
+  isCurrent: () => boolean,
+): Promise<{ result: OnlineResult; lines: ReturnType<typeof parseMainLines> } | null> => {
+  const keyword = [track.title, ...(track.artists ?? []).map((artist) => artist.name)].join(" ");
+  const resp = await window.api.lyrics.searchCandidates(platform, keyword, track);
+  if (!resp.ok || !isCurrent()) return null;
+  const title = track.title.toLowerCase();
+  const candidates = resp.data
+    .filter(
+      (candidate) =>
+        !candidate.best &&
+        candidate.tags.includes("artist") &&
+        candidate.name.toLowerCase().includes(title),
+    )
+    .slice(0, FALLBACK_CANDIDATE_LIMIT);
+  for (const candidate of candidates) {
+    const result = await requestPlatformMatch(track, platform, candidate);
+    if (!isCurrent()) return null;
+    const lines = result ? parseMainLines(result.source.format, result.input.content) : [];
+    if (!result || lines.length === 0) continue;
+    const accepted = await verifyCandidate(baselineLines, lines, result, track);
+    if (!isCurrent()) return null;
+    if (accepted) {
+      void window.api.lyrics.rememberMatch(track, platform, candidate.id);
+      return { result: accepted, lines };
+    }
+  }
+  return null;
+};
+
+export interface OnlinePreferenceOptions {
+  /** 已有的本地或服务端歌词，作为候选的验证基准 */
+  local?: ResolvedLyric | null;
+  hasLocal?: boolean;
+  localFormat?: LyricFormat | null;
   preference?: import("@/types/settings").LyricSourcePreference;
   onCandidate?: (result: OnlineResult) => void;
   shouldContinue?: () => boolean;
-  /** 用户已指定搜索条件时，不得以当前平台 ID 绕过该条件。 */
+  /** 后台场景逐个请求，结果已无法被超越时不再请求后续平台 */
+  sequential?: boolean;
+  /** 用户已指定搜索条件时，不得以当前平台 ID 绕过该条件 */
   forceQuery?: boolean;
 }
 
 /**
+ * 以歌曲自身平台或已有歌词为基准，从其余平台选出通过验证的最优歌词
+ * 基准到达后立即上屏；有基准时等到结果不可能再变才提交，播放中最多替换一次
+ * @param track - 歌曲信息
+ * @param platforms - 参与请求的平台
+ * @param options - 基准歌词与请求选项
+ * @returns 最优在线歌词，没有比已有歌词更优的结果时为 null
+ */
+const resolveVerifiedOnline = async (
+  track: Track,
+  platforms: Platform[],
+  options: OnlinePreferenceOptions,
+): Promise<OnlineResult | null> => {
+  const isCurrent = options.shouldContinue ?? (() => true);
+  const formatOrder = useSettingsStore().lyric.lyricFormatOrder ?? DEFAULT_LYRIC_FORMAT_ORDER;
+  const formatRank = (format: LyricFormat): number => {
+    const index = formatOrder.indexOf(format);
+    return index === -1 ? Infinity : index;
+  };
+
+  const ownPlatform = platforms.find((platform) => platform === track.source);
+  const others = platforms.filter((platform) => platform !== ownPlatform);
+  const requests = new Map(
+    options.sequential
+      ? []
+      : others.map(
+          (platform) =>
+            [platform, resolvePlatformLyric(platform, track, options.forceQuery)] as const,
+        ),
+  );
+  const own = ownPlatform
+    ? await resolvePlatformLyric(ownPlatform, track, options.forceQuery)
+    : null;
+  if (!isCurrent()) return null;
+  if (own) options.onCandidate?.(own);
+
+  const baseline = options.local ?? own;
+  const baselineLines = baseline
+    ? parseMainLines(baseline.source.format, baseline.input.content)
+    : [];
+  const hasBaseline = baseline !== null && baselineLines.length > 0;
+  let best = own;
+  let bestRank = hasBaseline
+    ? formatRank(baseline.source.format)
+    : options.localFormat
+      ? formatRank(options.localFormat)
+      : Infinity;
+  let committed = own;
+  const pending = new Set(others);
+  const canBeatBest = (platform: Platform): boolean =>
+    PLATFORM_MAIN_FORMATS[platform].some((format) => formatRank(format) < bestRank);
+
+  const evaluate = async (platform: Platform): Promise<void> => {
+    const result = await (
+      requests.get(platform) ?? resolvePlatformLyric(platform, track, options.forceQuery)
+    );
+    if (!isCurrent()) return;
+    if (result) {
+      const lines = parseMainLines(result.source.format, result.input.content);
+      // 没有真实逐字时间的候选只相当于普通 LRC
+      const rankOf = (lyricLines: typeof lines, format: LyricFormat): number =>
+        formatRank(hasWordTiming(lyricLines) ? format : "lrc");
+      const rank = rankOf(lines, result.source.format);
+      if (lines.length > 0 && rank < bestRank) {
+        let accepted = hasBaseline
+          ? await verifyCandidate(baselineLines, lines, result, track)
+          : result;
+        let acceptedRank = rank;
+        if (!isCurrent()) return;
+        if (!accepted && hasBaseline) {
+          const fallback = await resolveFallbackCandidate(
+            platform,
+            track,
+            baselineLines,
+            isCurrent,
+          );
+          if (!isCurrent()) return;
+          accepted = fallback?.result ?? null;
+          acceptedRank = fallback ? rankOf(fallback.lines, fallback.result.source.format) : rank;
+        }
+        if (accepted && acceptedRank < bestRank) {
+          best = accepted;
+          bestRank = acceptedRank;
+        }
+      }
+    }
+    // 验证结束才算完成，否则复核中的更优候选会被其他平台抢先
+    pending.delete(platform);
+    // 没有基准时屏幕还是空的，先到先显示
+    if (best && best !== committed && (!hasBaseline || ![...pending].some(canBeatBest))) {
+      committed = best;
+      options.onCandidate?.(best);
+    }
+  };
+
+  if (options.sequential) {
+    for (const platform of others) {
+      if (!isCurrent()) return null;
+      if (canBeatBest(platform)) await evaluate(platform);
+    }
+  } else {
+    await Promise.all(others.map(evaluate));
+  }
+  return isCurrent() ? best : null;
+};
+
+/**
  * 按歌词来源偏好获取在线歌词
  * @param track - 歌曲信息
- * @param options - 本地歌词状态与请求有效性选项
+ * @param options - 基准歌词与请求选项
  * @returns 符合偏好的在线歌词，无可用结果时为 null
  */
 export const resolveOnlineByPreference = async (
   track: Track,
-  options: OnlinePreferenceOptions,
+  options: OnlinePreferenceOptions = {},
 ): Promise<OnlineResult | null> => {
   if (track.source === "plugin") return null;
   const settings = useSettingsStore();
   let preference = options.preference ?? settings.lyric.lyricSourcePreference;
   const isCurrent = options.shouldContinue ?? (() => true);
+  const local = options.local ?? null;
+  const hasLocal = Boolean(local || options.hasLocal);
+  const localFormat = local?.source.format ?? options.localFormat ?? null;
+
   if (preference === "local") {
-    if (options.hasLocal) return null;
+    if (hasLocal) return null;
     preference = "auto";
   }
   if (preference === "self") {
     const result = isPlatform(track.source)
       ? await resolvePlatformLyric(track.source, track, options.forceQuery)
       : null;
-    if (result || options.hasLocal) return result;
+    if (result || hasLocal) return result;
     preference = "auto";
   }
   if (preference !== "auto") {
     const preferred = await resolvePlatformLyric(preference, track, options.forceQuery);
-    if (preferred || options.hasLocal) return preferred;
+    if (!isCurrent()) return null;
+    if (preferred || hasLocal) return preferred;
     preference = "auto";
   }
 
   const order = settings.lyric.lyricSourceOrder ?? DEFAULT_LYRIC_SOURCE_ORDER;
   const platformOrder = order.filter(isPlatform);
   const formatOrder = settings.lyric.lyricFormatOrder ?? DEFAULT_LYRIC_FORMAT_ORDER;
-  let candidates: Platform[] = [...platformOrder];
-  if (options.hasLocal) {
-    if (!settings.lyric.smartPreferOnline || !options.localFormat) return null;
-    candidates = platformOrder.filter((platform) =>
-      platformCanUpgrade(platform, options.localFormat!, formatOrder),
+  let candidates =
+    preference === "auto" ? [...platformOrder] : platformOrder.filter((p) => p !== preference);
+  if (hasLocal) {
+    if (!settings.lyric.smartPreferOnline || !localFormat) return null;
+    candidates = candidates.filter((platform) =>
+      platformCanUpgrade(platform, localFormat, formatOrder),
     );
     if (candidates.length === 0) return null;
   }
+
   logLyric(
     "info",
     `resolveOnlineByPreference: preference=${preference}, smartPreferOnline=${settings.lyric.smartPreferOnline}, candidates=${candidates.join(",")}`,
   );
 
-  // 智能选择：比较全部候选后按格式优先级取最优
-  if (settings.lyric.smartPreferOnline) {
-    let best: OnlineResult | null = null;
-    const rankOf = (result: OnlineResult): number => {
-      const idx = formatOrder.indexOf(result.source.format);
-      return idx === -1 ? Infinity : idx;
-    };
-    const isBetter = (candidate: OnlineResult, current: OnlineResult | null): boolean => {
-      if (!current) return true;
-      return rankOf(candidate) < rankOf(current);
-    };
-    await Promise.all(
-      candidates.map(async (platform) => {
-        const result = await resolvePlatformLyric(platform, track, options.forceQuery);
-        if (!isCurrent()) return;
-        if (!result) {
-          logLyric("info", `  ${platform}: miss`);
-          return;
-        }
-        logLyric("info", `  ${platform}: hit ${result.source.format} rank=${rankOf(result)}`);
-        if (isBetter(result, best)) {
-          best = result;
-          options.onCandidate?.(result);
-        }
-      }),
-    );
-    const chosen = best as OnlineResult | null;
-    logLyric(
-      "info",
-      `  best=${chosen ? `${chosen.source.platform}:${chosen.source.format}` : "null"}`,
-    );
-    return isCurrent() ? best : null;
-  }
+  if (settings.lyric.smartPreferOnline) return resolveVerifiedOnline(track, candidates, options);
 
-  for (const platform of candidates) {
+  // 自身平台的歌词最可靠，优先于音源排序
+  const ownFirst = [...candidates].sort(
+    (left, right) => Number(right === track.source) - Number(left === track.source),
+  );
+  for (const platform of ownFirst) {
     const result = await resolvePlatformLyric(platform, track, options.forceQuery);
     if (!isCurrent()) return null;
-    if (!result) {
-      logLyric("info", `  ${platform}: miss`);
-      continue;
-    }
-    if (
-      options.hasLocal &&
-      options.localFormat &&
-      !isOnlineResultUpgrade(result, options.localFormat)
-    ) {
-      logLyric("info", `  ${platform}: hit ${result.source.format} 但不优于本地`);
-      continue;
-    }
-    logLyric("info", `  ${platform}: hit ${result.source.format} → 采用`);
-    return result;
+    if (result) return result;
   }
   return null;
 };
 
 /** 判断是否应该尝试 TTML 升级 */
-const shouldTryTTMLByFormat = (mainFormat: LyricFormat): boolean => {
+const shouldTryTTMLByFormat = (mainFormat: LyricFormat | null): boolean => {
   const settings = useSettingsStore();
   if (!settings.system.lyric.enableOnlineTTMLLyric) return false;
   if (!(settings.lyric.lyricSourceOrder ?? DEFAULT_LYRIC_SOURCE_ORDER).includes("amll")) {
@@ -268,24 +395,33 @@ const shouldTryTTMLByFormat = (mainFormat: LyricFormat): boolean => {
   const order = settings.lyric.lyricFormatOrder ?? DEFAULT_LYRIC_FORMAT_ORDER;
   const ttmlIdx = order.indexOf("ttml");
   if (ttmlIdx === -1) return false;
-  const mainIdx = order.indexOf(mainFormat);
+  const mainIdx = mainFormat ? order.indexOf(mainFormat) : -1;
   return mainIdx === -1 || ttmlIdx < mainIdx;
 };
 
+/** 用于校验 TTML 覆盖的基准歌词，即当前展示的主歌词 */
+export interface LyricBaseline {
+  format: LyricFormat;
+  content: string;
+}
+
 /**
- * 获取在线歌词对应的 TTML 覆盖版本
+ * 获取歌曲的 TTML 覆盖版本，优先按平台 ID 直取，未命中时按元数据搜索
+ * ID 直取是精确匹配，直接采用；搜索是模糊匹配，有基准歌词时需比对版本
  * @param track - 歌曲信息
- * @param online - 已有在线歌词结果
+ * @param baseline - 当前展示的主歌词，没有歌词时为 null
+ * @param preferredPlatform - 单曲锁定 AMLL 来源时仅查对应平台
+ * @param forceQuery - 用户自定义搜索时跳过歌曲 ID 直取
  * @returns 可用的 TTML 歌词，无覆盖版本时为 null
  */
 export const resolveTTMLOverlay = async (
   track: Track,
-  online: OnlineResult,
+  baseline: LyricBaseline | null,
   preferredPlatform?: "netease" | "qqmusic",
   forceQuery = false,
 ): Promise<ResolvedLyric | null> => {
   if (track.source === "plugin") return null;
-  if (!preferredPlatform && !shouldTryTTMLByFormat(online.source.format)) return null;
+  if (!preferredPlatform && !shouldTryTTMLByFormat(baseline?.format ?? null)) return null;
   const candidates = await Promise.all(
     TTML_PLATFORMS.filter((platform) => !preferredPlatform || platform === preferredPlatform).map(
       async (platform) => ({
@@ -298,39 +434,47 @@ export const resolveTTMLOverlay = async (
     (candidate): candidate is typeof candidate & { response: { ok: true; data: string } } =>
       candidate.response.ok && !!candidate.response.data,
   );
-  if (!match) return null;
-  return {
-    source: { source: "online", format: "ttml", platform: match.platform, provider: "amll" },
-    input: { content: match.response.data },
+  if (match) {
+    return {
+      source: { source: "online", format: "ttml", platform: match.platform, provider: "amll" },
+      input: { content: match.response.data },
+    };
+  }
+  if (preferredPlatform) return null;
+  const searched = await requestTTMLSearch(track);
+  if (!searched.ok || !searched.data) return null;
+  const lyric: ResolvedLyric = {
+    source: { source: "online", format: "ttml", provider: "amll" },
+    input: { content: searched.data },
   };
+  const baselineLines = baseline ? parseMainLines(baseline.format, baseline.content) : [];
+  // 无基准时无从比较，与平台搜索的处理保持一致
+  if (baselineLines.length === 0) return lyric;
+  return verifyCandidate(baselineLines, parseMainLines("ttml", searched.data), lyric, track);
 };
 
 /**
  * 按歌词来源偏好解析流媒体歌词
  * @param track - 流媒体歌曲
- * @param shouldContinue - 竞态检查
+ * @param options - 请求选项，服务端歌词也通过 onCandidate 立即提交
  * @returns 最终歌词候选，不存在则返回 null
  */
 export const resolveStreamingByPreference = async (
   track: Track,
-  shouldContinue: () => boolean = () => true,
-  override?: import("@/types/settings").LyricSourcePreference,
+  options: Omit<OnlinePreferenceOptions, "local"> = {},
 ): Promise<ResolvedLyric | null> => {
-  const preference = override ?? useSettingsStore().lyric.lyricSourcePreference;
+  const preference = options.preference ?? useSettingsStore().lyric.lyricSourcePreference;
+  const shouldContinue = options.shouldContinue ?? (() => true);
   let serverLyric: ResolvedLyric | null = null;
 
   if (preference === "self" || preference === "auto") {
     serverLyric = await resolveStreamingLyric(track);
     if (!shouldContinue()) return null;
     if (preference === "self") return serverLyric;
+    if (serverLyric) options.onCandidate?.(serverLyric);
   }
 
-  const online = await resolveOnlineByPreference(track, {
-    hasLocal: !!serverLyric,
-    localFormat: serverLyric?.source.format ?? null,
-    preference,
-    shouldContinue,
-  });
+  const online = await resolveOnlineByPreference(track, { ...options, local: serverLyric });
   if (!shouldContinue()) return null;
   if (online) {
     return { source: online.source, input: online.input };
@@ -341,30 +485,36 @@ export const resolveStreamingByPreference = async (
 };
 
 /**
- * 从本地 TTML 仓库解析歌词
+ * 从本地歌词库解析歌词
  * @param track - 歌曲信息
- * @returns 本地仓库歌词，不存在则返回 null
+ * @param forceQuery - 跳过平台 ID，仅按歌名匹配
+ * @returns 本地歌词库歌词，不存在则返回 null
  */
 export const resolveLocalRepoLyric = async (
   track: Track,
   forceQuery = false,
 ): Promise<ResolvedLyric | null> => {
   const settings = useSettingsStore();
-  if (
-    !settings.system.localLyric?.enableLocalTTMLOverride ||
-    !settings.system.localLyric?.repoDir
-  ) {
-    return null;
-  }
-  const resp = await window.api.lyrics.matchLocalTTML(track, forceQuery);
+  const localLyric = settings.system.localLyric;
+  if (!localLyric?.enableLocalLyricOverride || localLyric.repoDirs.length === 0) return null;
+  const resp = await window.api.lyrics.matchLocalLyric(
+    track,
+    [...settings.lyric.lyricFormatOrder],
+    forceQuery,
+  );
   if (!resp.ok || !resp.data) return null;
+  const format = detectFormat(resp.data);
   return {
-    source: { source: "external", format: "ttml", provider: "localTtml" },
+    source: {
+      source: "external",
+      format,
+      ...(format === "ttml" ? { provider: "localTtml" as const } : {}),
+    },
     input: { content: resp.data },
   };
 };
 
-/** 从 Apple Music 获取 TTML；作为内置歌词来源的最后兜底。 */
+/** 从 Apple Music 获取 TTML；作为内置歌词来源的最后兜底 */
 export const resolveAppleMusicTTML = async (track: Track): Promise<ResolvedLyric | null> => {
   if (!useSettingsStore().system.lyric.enableAppleMusicTTMLLyric) return null;
   const response = await requestAppleMusicTTML(track);
@@ -373,6 +523,59 @@ export const resolveAppleMusicTTML = async (track: Track): Promise<ResolvedLyric
     source: { source: "online", format: "ttml", provider: "appleMusic" },
     input: { content: response.data },
   };
+};
+
+/**
+ * 按平台歌曲 id 请求歌词
+ * KG 取词依赖歌名和时长，歌曲信息与候选不一致时要用候选自己的信息
+ * @param track - 歌曲信息
+ * @param platform - 平台
+ * @param match - 候选
+ * @returns 对应歌词，不存在则返回 null
+ */
+const requestPlatformMatch = async (
+  track: Track,
+  platform: Platform,
+  match: LyricManualMatch,
+): Promise<OnlineResult | null> => {
+  const resp = await window.api.lyrics.matchById(
+    platform,
+    match.id,
+    { ...track, title: match.name, duration: match.duration ?? track.duration },
+    false,
+  );
+  return resp.ok && resp.data ? toOnlineResult(resp.data) : null;
+};
+
+/**
+ * 请求手动选择或候选对应的歌词
+ * @param track - 歌曲信息
+ * @param match - 手动选择或候选
+ * @returns 对应歌词，不存在则返回 null
+ */
+export const requestManualLyric = async (
+  track: Track,
+  match: LyricManualMatch,
+): Promise<ResolvedLyric | null> => {
+  if (match.platform === "ttml") {
+    const ttml = await window.api.lyrics.fetchTTMLById(match.id);
+    if (!ttml.ok || !ttml.data) return null;
+    return { source: { source: "online", format: "ttml", provider: "amll" }, input: { content: ttml.data } };
+  }
+  return requestPlatformMatch(track, match.platform, match);
+};
+
+/**
+ * 解析用户指定的歌词，手动选择优先于本地歌词库
+ * 选择的歌词暂时取不到时不阻塞播放，继续走后续来源
+ * @param track - 歌曲信息
+ * @returns 用户指定的歌词，不存在则返回 null
+ */
+export const resolveUserLyric = async (track: Track): Promise<ResolvedLyric | null> => {
+  const match = await window.api.lyrics.getManualMatch(track);
+  const lyric = match && (await requestManualLyric(track, match));
+  if (lyric) return { ...lyric, pinned: true };
+  return resolveLocalRepoLyric(track);
 };
 
 /**
@@ -428,95 +631,75 @@ export const resolveLyricForPreload = async (
   track: Track,
   shouldContinue: () => boolean,
 ): Promise<ResolvedLyric | null> => {
-  const storedPreference = await window.api.lyrics.getTrackPreference(track);
-  if (!shouldContinue()) return null;
-  const globalPreference = useSettingsStore().lyric.lyricSourcePreference;
-  const preference = storedPreference
-    ? storedPreference.source === "platform" || storedPreference.source === "amll"
-      ? storedPreference.platform
-      : storedPreference.source === "localTtml"
-        ? "local"
-        : storedPreference.source === "appleMusic"
-          ? "auto"
-          : storedPreference.source
-    : globalPreference;
-  const wantsManaged = storedPreference
-    ? storedPreference.source === "auto" || storedPreference.source === "local"
-    : preference === "auto" || preference === "local";
-  const wantsLocalRepo = storedPreference
-    ? storedPreference.source === "auto" ||
-      storedPreference.source === "local" ||
-      storedPreference.source === "localTtml"
-    : preference === "auto" || preference === "local";
-  if (wantsManaged) {
-    const managed = await resolveManagedLyric(track);
-    if (!shouldContinue()) return null;
-    if (managed) return managed;
-  }
   if (track.source === "local") return null;
 
-  if (wantsLocalRepo) {
-    const localRepo = await resolveLocalRepoLyric(track);
-    if (!shouldContinue()) return null;
-    if (localRepo) return localRepo;
-  }
+  const managed = await resolveManagedLyric(track);
+  if (!shouldContinue()) return null;
+  if (managed) return managed;
+
+  const userLyric = await resolveUserLyric(track);
+  if (!shouldContinue()) return null;
+  if (userLyric) return userLyric;
 
   if (track.source === "plugin") {
     const plugin = await resolvePluginLyric(track);
     return shouldContinue() ? plugin : null;
   }
 
-  // 插件优选：请求先行发出，与下方正常解析并发
   const pluginTask = isPluginLyricPreferred() ? resolvePluginLyric(track) : null;
 
   if (track.source === "streaming") {
-    const streaming = await resolveStreamingByPreference(track, shouldContinue, preference);
+    const streaming = await resolveStreamingByPreference(track, {
+      shouldContinue,
+      sequential: true,
+    });
     if (!shouldContinue()) return null;
     if (pluginTask) {
       const plugin = await pluginTask;
       if (!shouldContinue()) return null;
-      if (plugin && isBetterFormat(plugin.source.format, streaming?.source.format ?? null)) {
+      if (plugin && (!streaming || isBetterFormat(plugin.source.format, streaming.source.format))) {
         return plugin;
       }
-      return streaming ?? plugin ?? null;
     }
-    if (streaming) return streaming;
-    // Apple Music 搜索可能较慢，不阻塞下一首预载；当前歌曲加载时会异步升级。
-    const plugin = await resolvePluginLyric(track);
-    return shouldContinue() ? plugin : null;
+    const base =
+      streaming ?? (!isPluginLyricPreferred() ? await resolvePluginLyric(track) : null);
+    if (!shouldContinue()) return null;
+    if (base?.source.source === "online" && base.source.format !== "ttml") {
+      const ttml = await resolveTTMLOverlay(track, {
+        format: base.source.format,
+        content: base.input.content,
+      });
+      if (!shouldContinue()) return null;
+      if (ttml) return ttml;
+    }
+    if (base) return base;
+    return (await resolveAppleMusicTTML(track)) ?? null;
   }
 
-  const online = await resolveOnlineByPreference(track, {
-    hasLocal: false,
-    localFormat: null,
-    preference,
-    shouldContinue,
-  });
+  const online = await resolveOnlineByPreference(track, { shouldContinue, sequential: true });
   if (!shouldContinue()) return null;
   let normal: ResolvedLyric | null = null;
   if (online) {
-    const ttml =
-      storedPreference?.source === "platform"
-        ? null
-        : await resolveTTMLOverlay(
-            track,
-            online,
-            storedPreference?.source === "amll" ? storedPreference.platform : undefined,
-          );
+    const ttml = await resolveTTMLOverlay(track, {
+      format: online.source.format,
+      content: online.input.content,
+    });
     if (!shouldContinue()) return null;
-    normal = ttml ?? { source: online.source, input: online.input };
+    normal = ttml ?? online;
   }
   if (pluginTask) {
     const plugin = await pluginTask;
     if (!shouldContinue()) return null;
-    if (plugin && isBetterFormat(plugin.source.format, normal?.source.format ?? null)) {
+    if (plugin && (!normal || isBetterFormat(plugin.source.format, normal.source.format))) {
       return plugin;
     }
-    return normal ?? plugin ?? null;
   }
   if (normal) return normal;
-
-  // Apple Music 搜索由当前歌曲加载器异步执行，避免预载阶段阻塞首屏歌词。
-  const plugin = await resolvePluginLyric(track);
-  return shouldContinue() ? plugin : null;
+  if (!isPluginLyricPreferred()) {
+    const fallback = await resolvePluginLyric(track);
+    if (!shouldContinue()) return null;
+    if (fallback) return fallback;
+  }
+  const apple = await resolveAppleMusicTTML(track);
+  return shouldContinue() ? apple : null;
 };

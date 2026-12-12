@@ -21,12 +21,12 @@ minimumReleaseAgeExclude:
   - electron-to-chromium@1.5.403
   - lyric-dom
   - lyric-kit
-  - "@applemusic-like-lyrics/core@0.6.0"
+  - "@applemusic-like-lyrics/core"
 
 overrides:
   node-abi: ^4.33.0
 
 patchedDependencies:
-  "@applemusic-like-lyrics/core@0.6.0": patches/@applemusic-like-lyrics__core@0.6.0.patch
-  lyric-dom@0.2.1: patches/lyric-dom@0.2.1.patch
-  lyric-kit@0.6.1: patches/lyric-kit@0.6.1.patch
+  "@applemusic-like-lyrics/core@0.7.2": patches/@applemusic-like-lyrics__core@0.7.2.patch
+  lyric-dom@0.3.1: patches/lyric-dom@0.3.1.patch
+  lyric-kit@0.7.0: patches/lyric-kit@0.7.0.patch

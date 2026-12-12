@@ -144,6 +144,7 @@ defineExpose({
     :force-syllable-spacing="settings.lyric.forceSyllableSpacing"
     :force-line-pronunciation-as-main="settings.lyric.forceLinePronunciationAsMain"
     :bg-always-below="settings.lyric.bgAlwaysBelow"
+    :enable-balanced-wrap="settings.lyric.enableBalancedWrap"
     :show-translation="settings.lyric.showTranslation"
     :show-ruby="settings.lyric.showRuby"
     :show-romanization="settings.lyric.showRomanization"

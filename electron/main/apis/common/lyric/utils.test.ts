@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import type { Track } from "@shared/types/player";
 import {
   buildLyricSearchKeyword,
+  getCandidateTags,
+  getTTMLSearchText,
   normalizeNeteaseLrc,
   pickBestCandidate,
   type LyricCandidate,
@@ -16,6 +18,34 @@ const track = (partial: Partial<Track>): Track => ({
   artists: [{ name: "目标歌手" }],
   duration: 180_000,
   ...partial,
+});
+
+describe("getCandidateTags", () => {
+  const candidate = (partial: Partial<LyricCandidate<string>>): LyricCandidate<string> => ({
+    name: "同名歌曲",
+    artist: "目标歌手",
+    duration: 182_000,
+    extra: "1",
+    ...partial,
+  });
+
+  it("歌名、歌手、时长都吻合时全部标记", () => {
+    assert.deepEqual(getCandidateTags(candidate({}), track({})), ["name", "artist", "duration"]);
+  });
+
+  it("不吻合或缺少信息的项不标记", () => {
+    assert.deepEqual(
+      getCandidateTags(
+        candidate({ name: "同名歌曲 Live", artist: "其他歌手", duration: 200_000 }),
+        track({}),
+      ),
+      [],
+    );
+    assert.deepEqual(getCandidateTags(candidate({ duration: undefined }), track({})), [
+      "name",
+      "artist",
+    ]);
+  });
 });
 
 describe("pickBestCandidate", () => {
@@ -77,6 +107,15 @@ describe("buildLyricSearchKeyword", () => {
   });
 });
 
+describe("getTTMLSearchText", () => {
+  const song = track({ title: "Lemon", artists: [{ name: "米津玄師" }] });
+
+  it("默认关键词只搜歌名，手动输入的关键词原样使用", () => {
+    assert.equal(getTTMLSearchText("Lemon 米津玄師", song), "Lemon");
+    assert.equal(getTTMLSearchText("Lemon 其他", song), "Lemon 其他");
+  });
+});
+
 describe("normalizeNeteaseLrc", () => {
   it("把 JSON 逐字行转成标准 LRC 行", () => {
     const input = [
@@ -84,14 +123,16 @@ describe("normalizeNeteaseLrc", () => {
       '{"t":500,"c":[{"tx":"你"},{"tx":"好"}]}',
       "[00:01.000]世界",
     ].join("\n");
-    assert.equal(normalizeNeteaseLrc(input), "[00:00.000]作词: 张卡斯\n[00:00.500]你好\n[00:01.000]世界");
+    assert.equal(
+      normalizeNeteaseLrc(input),
+      "[00:00.000]作词: 张卡斯\n[00:00.500]你好\n[00:01.000]世界",
+    );
   });
 
   it("丢弃负时间戳的元数据行并保留纯文本 LRC", () => {
-    const input = [
-      '{"t":-1000,"c":[{"tx":"作词: "},{"tx":"某人"}]}',
-      "[00:02.800]正文",
-    ].join("\n");
+    const input = ['{"t":-1000,"c":[{"tx":"作词: "},{"tx":"某人"}]}', "[00:02.800]正文"].join(
+      "\n",
+    );
     assert.equal(normalizeNeteaseLrc(input), "[00:02.800]正文");
   });
 
@@ -100,10 +141,7 @@ describe("normalizeNeteaseLrc", () => {
       '{"t":0,"c":[{"tx":"第"},{"tx":"一"},{"tx":"句"}]}',
       '{"t":1200,"c":[{"tx":"第"},{"tx":"二"},{"tx":"句"}]}',
     ].join("\n");
-    assert.equal(
-      normalizeNeteaseLrc(input),
-      "[00:00.000]第一句\n[00:01.200]第二句",
-    );
+    assert.equal(normalizeNeteaseLrc(input), "[00:00.000]第一句\n[00:01.200]第二句");
   });
 
   it("无 JSON 行时原样返回", () => {

@@ -42,6 +42,7 @@ export const defaultSystemConfig: SystemConfig = {
     scanDirs: [],
   },
   desktopLyric: {
+    orientation: "horizontal",
     fontSize: 24,
     fontWeight: 600,
     fontFamily: "",
@@ -49,7 +50,6 @@ export const defaultSystemConfig: SystemConfig = {
     doubleLine: true,
     align: "center",
     wordByWord: true,
-    autoGenerateWordByWord: true,
     playedColor: "rgb(254, 121, 113)",
     unplayedColor: "rgb(255, 255, 255)",
     strokeColor: "rgba(0, 0, 0, 0.5)",
@@ -98,7 +98,7 @@ export const defaultSystemConfig: SystemConfig = {
   },
   lyric: {
     enableOnlineTTMLLyric: false,
-    amllDbServer: "https://amlldb.bikonoo.com/%p/%s.ttml",
+    amllDbServer: "",
     enableAppleMusicTTMLLyric: false,
     appleMusicTTMLNoticeAcknowledged: false,
     appleMusicTokenStorage: "secure",
@@ -109,8 +109,8 @@ export const defaultSystemConfig: SystemConfig = {
     appleMusicTranslationScript: "",
   },
   localLyric: {
-    enableLocalTTMLOverride: false,
-    repoDir: "",
+    enableLocalLyricOverride: false,
+    repoDirs: [],
     managedDir: "",
   },
   cache: {
@@ -120,6 +120,7 @@ export const defaultSystemConfig: SystemConfig = {
       cacheStreaming: false,
       sizeLimitGb: 10,
     },
+    motionCoverSizeLimitMb: 300,
   },
   download: {
     enabled: false,
@@ -169,7 +170,7 @@ export const defaultSystemConfig: SystemConfig = {
     onboardingCompleted: false,
     agreedAgreementVersion: 1,
     neteaseRealIp: false,
-    kugouLoginVersion: "standard",
+    kugouLoginVersion: "concept",
     networkProxy: {
       protocol: "off",
       host: "127.0.0.1",
@@ -205,5 +206,9 @@ export const defaultSystemConfig: SystemConfig = {
     },
   },
   plugins: defaultPluginsConfig,
-  hotkeys: defaultHotkeyConfig,
+  // 仅保存用户覆盖项
+  hotkeys: {
+    globalEnabled: defaultHotkeyConfig.globalEnabled,
+    bindings: {},
+  },
 };

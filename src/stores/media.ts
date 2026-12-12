@@ -4,6 +4,7 @@ import { isPlatform } from "@shared/types/platform";
 import { findLyricIndex } from "@shared/utils/lyric";
 import { useSettingsStore } from "@/stores/settings";
 import { watchLyricPreference } from "@/services/lyric/loader";
+import { applyTimestampOffset, clampLastLineEnd } from "lyric-kit";
 import { parseLyric } from "@/utils/lyric/parse";
 import { applyLyricLanguages } from "@/utils/lyric/language";
 import {
@@ -202,6 +203,7 @@ export const useMediaStore = defineStore("media", () => {
     () => [
       useSettingsStore().lyric.chineseScriptPreference,
       useSettingsStore().lyric.hideChinesePronunciation,
+      useSettingsStore().lyric.autoGenerateWordByWord,
     ],
     () => {
       if (activeLyric.value && lyricContent.value) {
@@ -218,6 +220,7 @@ export const useMediaStore = defineStore("media", () => {
   const setLyric = (source: LyricData, input: LyricInput | null): void => {
     const currentTransformToken = ++transformToken;
     let nextLines: LyricLine[] = [];
+    let hasWordTiming = false;
     const settings = useSettingsStore();
     if (source && input) {
       try {
@@ -228,8 +231,34 @@ export const useMediaStore = defineStore("media", () => {
           platform:
             source.platform ?? (isPlatform(track.value?.source) ? track.value.source : undefined),
         });
+        if (source.timeShiftMs) applyTimestampOffset(lines, source.timeShiftMs);
         nextLines = applyLyricExclude(lines, track.value);
         normalizeLyricLines(nextLines);
+        nextLines = clampLastLineEnd(nextLines, track.value?.duration);
+        const segmenter = settings.lyric.autoGenerateWordByWord
+          ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
+          : null;
+        for (const line of nextLines) {
+          const timed =
+            (line.words.length > 1 ||
+              ["ttml", "lys", "yrc", "qrc", "krc"].includes(source.format)) &&
+            line.words.some((word) => word.endTime > word.startTime);
+          if (timed) {
+            hasWordTiming = true;
+            continue;
+          }
+          if (!segmenter || line.endTime <= line.startTime) continue;
+          const text = line.words.map((word) => word.word).join("");
+          const characters = Array.from(segmenter.segment(text), (part) => part.segment);
+          if (!characters.length) continue;
+          const duration = line.endTime - line.startTime;
+          line.words = characters.map((word, index) => ({
+            word,
+            startTime: line.startTime + Math.round((duration * index) / characters.length),
+            endTime: line.startTime + Math.round((duration * (index + 1)) / characters.length),
+          }));
+          hasWordTiming = true;
+        }
         // Fuck Mode
         applyLyricLanguages(nextLines);
       } catch (e) {
@@ -239,7 +268,7 @@ export const useMediaStore = defineStore("media", () => {
     }
     // 解析后无有效行视作无歌词
     const hasContent = nextLines.length > 0;
-    activeLyric.value = hasContent ? source : null;
+    activeLyric.value = hasContent ? { ...source, wordTimed: hasWordTiming } : null;
     lyricContent.value = hasContent ? input : null;
     // 首次字典加载期间不先广播未过滤发音，避免多个歌词窗口短暂闪出拼音。
     parsedLyric.value = settings.lyric.hideChinesePronunciation ? [] : nextLines;

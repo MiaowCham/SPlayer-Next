@@ -1,6 +1,6 @@
 import type { LyricInput, LyricFormat, LyricLine } from "@shared/types/lyrics";
 import type { DownloadLyricFormat } from "@shared/types/download";
-import { parseLyric as parseKitLyric, toEnhancedLRC, toLRC, toTTML } from "lyric-kit";
+import { applyTimestampOffset, parseLyric as parseKitLyric, toEnhancedLRC, toLRC, toTTML } from "lyric-kit";
 import { parseLyric } from "./parse";
 
 /**
@@ -11,7 +11,7 @@ import { parseLyric } from "./parse";
  * @returns 歌词文本，无有效内容时返回 null
  */
 export const buildDownloadLyric = (
-  input: LyricInput,
+  input: LyricInput & { timeShiftMs?: number },
   mainFormat: LyricFormat,
   target: DownloadLyricFormat | "ttml",
 ): string | null => {
@@ -34,6 +34,7 @@ export const buildDownloadLyric = (
     return null;
   }
   if (!lines.length) return null;
+  if (input.timeShiftMs) applyTimestampOffset(lines, input.timeShiftMs);
   if (target === "ttml")
     return mainFormat === "ttml" || mainFormat === "ttmlLine"
       ? input.content.trim()

@@ -1,0 +1,547 @@
+diff --git a/dist/amll-core.cjs b/dist/amll-core.cjs
+index bd8e38c..2daae80 100644
+--- a/dist/amll-core.cjs
++++ b/dist/amll-core.cjs
+@@ -39,7 +39,7 @@ let _pixi_filter_bulge_pinch = require("@pixi/filter-bulge-pinch");
+ let _pixi_filter_color_matrix = require("@pixi/filter-color-matrix");
+ let _pixi_sprite = require("@pixi/sprite");
+ let _ungap_structured_clone = require("@ungap/structured-clone");
+-_ungap_structured_clone = __toESM(_ungap_structured_clone, 1);
++// 依赖的 CommonJS 入口已导出 default，重复包装会使其变成模块对象
+ let bezier_easing = require("bezier-easing");
+ bezier_easing = __toESM(bezier_easing, 1);
+ //#region src/bg-render/base.ts
+@@ -3754,7 +3754,10 @@ const DEFAULT_OPTIMIZE_OPTIONS = {
+ * 规范化歌词中的空格，将多个连续空格替换为一个空格
+ */
+ function normalizeSpaces(lines) {
+-	for (const line of lines) for (const word of line.words) word.word = word.word.replace(/\s+/g, " ");
++	for (const line of lines) {
++		if (line.__amllSkipWhitespaceSplit === true) continue;
++		for (const word of line.words) word.word = word.word.replace(/\s+/g, " ");
++	}
+ }
+ /**
+ * 将行级时间戳强行设为字级时间戳
+@@ -4960,6 +4963,14 @@ var TimelineController = class {
+ 		else this.performPlayback(time);
+ 		if (activeInterlude && this.playingGroupsSet.size === 0) this.flushAllHighlighted();
+ 		if (isPastLastLine) this.flushAllHighlighted();
++		if (this.__amllAdvanceOverlapAnchor && this.playingGroupsSet.size > 0 && !this.playingGroupsSet.has(this.snapshot.scrollToIndex)) {
++			for (const id of this.highlightedGroupsSet) {
++				if (this.playingGroupsSet.has(id)) continue;
++				this.highlightedGroupsSet.delete(id);
++				this.removedHighlightedIds.push(id);
++			}
++			this.snapshot.scrollToIndex = Math.min(...this.playingGroupsSet);
++		}
+ 		this.updateInterludeFocus(activeInterlude);
+ 		const isInterludeChanged = prevInterlude !== activeInterlude;
+ 		const isFocusChanged = prevFocusOnInterlude !== this.snapshot.isFocusOnInterlude;
+@@ -5791,7 +5802,7 @@ var LyricPlayerBase = class extends EventTarget {
+ 		if (result.hasInterlude && canDisplayInterlude && interlude) {
+ 			const nextLineIndex = interlude.anchorLineIndex + 1;
+ 			const targetX = this.currentLyricGroups[nextLineIndex]?.mainLine.getLine().isDuet ?? false ? this.size[0] - this.layoutState.interludeDotsSize[0] : 0;
+-			this.interludeDots.setTransform(targetX, result.interludeY + dotMargin, strategy.snapPosY || !this.getEnableSpring());
++			this.interludeDots.setTransform(targetX, result.interludeY + (this.layoutConfig.alignAnchor === LayoutAlignAnchor.Top ? 0 : this.layoutConfig.alignAnchor === LayoutAlignAnchor.Bottom ? dotMargin * 2 : dotMargin), strategy.snapPosY || !this.getEnableSpring());
+ 		}
+ 		const visual = this.visualFrame;
+ 		visual.latestIndex = snapshot.latestHighlightedIndex ?? snapshot.scrollToIndex;
+@@ -5826,11 +5837,11 @@ var LyricPlayerBase = class extends EventTarget {
+ 	}
+ 	/**
+ 	* 推导某一行是否处于激活状态
+-	* @param index 歌词行索引
+-	* @param snapshot 当前帧的时间线快照
++	* @param index - 歌词行索引
++	* @param snapshot - 当前帧的时间线快照
+ 	*/
+ 	resolveIsActive(index, snapshot) {
+-		return snapshot.highlightedGroups.has(index) || index >= snapshot.scrollToIndex && index < this.visualFrame.latestIndex;
++		return snapshot.highlightedGroups.has(index);
+ 	}
+ 	/**
+ 	* 推导一行的目标透明度
+@@ -7275,7 +7286,7 @@ const WHITESPACE_RE = /\s/g;
+ * @param words 输入的单词数组
+ * @returns 重新分组后的单词数组
+ */
+-function chunkAndSplitLyricWords(words) {
++function chunkAndSplitLyricWords(words, skipWhitespaceSplit = false) {
+ 	const result = [];
+ 	let currentGroup = [];
+ 	const flushGroup = () => {
+@@ -7307,6 +7318,12 @@ function chunkAndSplitLyricWords(words) {
+ 			});
+ 			continue;
+ 		}
++		if (skipWhitespaceSplit) {
++			const trailingWhitespace = w.word.match(/\s+$/)?.[0] ?? "";
++			processAtom({ ...w, word: w.word.slice(0, w.word.length - trailingWhitespace.length) });
++			if (trailingWhitespace) processAtom({ ...w, word: trailingWhitespace, romanWord: "", ruby: undefined, startTime: w.endTime, endTime: w.endTime });
++			continue;
++		}
+ 		if (hasRuby) {
+ 			const leadingSpaceMatch = w.word.match(/^\s+/);
+ 			const trailingSpaceMatch = w.word.match(/\s+$/);
+@@ -7576,7 +7593,7 @@ function createFloatAnimation(wordEl, options) {
+ 	const { word, lineStartTime, isBG } = options;
+ 	const delay = word.startTime - lineStartTime;
+ 	const duration = Math.max(1e3, word.endTime - word.startTime);
+-	let up = .05;
++	let up = ({ low: .025, medium: .05, high: .075, "very-high": .1, extreme: .15 })[options.intensity] ?? .05;
+ 	if (isBG) up *= 2;
+ 	const a = wordEl.animate([{ transform: "translateY(0px)" }, { transform: `translateY(${-up}em)` }], {
+ 		duration: Number.isFinite(duration) ? duration : 0,
+@@ -8264,12 +8281,14 @@ var LyricLineEl = class extends LyricLineBase {
+ 	lastWord;
+ 	async resume() {
+ 		if (!this.isEnabled) return;
++		const relativeTime = clampPositive(this.lyricPlayer.getCurrentTime() - this.lyricLine.startTime);
+ 		for (const word of this.splittedWords) for (const a of word.elementAnimations) if (!this.lastWord || this.splittedWords.indexOf(this.lastWord) < this.splittedWords.indexOf(word)) {
++			a.currentTime = relativeTime;
+ 			const timing = a.effect?.getComputedTiming();
+ 			const endTime = Number(timing?.delay ?? 0) + Number(timing?.duration ?? 0);
+ 			if (a.playState !== "finished" && (a.currentTime || 0) < endTime) a.play();
+ 		}
+-		this.maskAnimator?.resume();
++		this.maskAnimator?.setCurrentTime(relativeTime, true);
+ 	}
+ 	async pause() {
+ 		if (!this.isEnabled) return;
+@@ -8283,12 +8302,14 @@ var LyricLineEl = class extends LyricLineBase {
+ 		if (!this.built) {
+ 			this.rebuildElement();
+ 			this.built = true;
+-		} else if (!this.maskAnimator) this.updateMaskImageSync();
++		} else if (!this.maskAnimator && !this.lyricPlayer.__amllDisableWordHighlight) this.updateMaskImageSync();
+ 		this.brightness.sync();
+ 	}
+ 	/** 离开渲染范围时释放副本，避免不可见元素继续持有镜像动画 */
+ 	hide() {
+ 		this.brightness.deactivate();
++		// 移出视口时释放遮罩；重新入场按当时的播放器时间重建
++		this.invalidateMask();
+ 	}
+ 	rebuildStyle() {
+ 		const style = this.element.style;
+@@ -8309,7 +8330,7 @@ var LyricLineEl = class extends LyricLineBase {
+ 			this.syncMaskAfterRebuild();
+ 			return;
+ 		}
+-		const chunkedWords = chunkAndSplitLyricWords(this.lyricLine.words);
++		const chunkedWords = chunkAndSplitLyricWords(this.lyricLine.words, this.lyricLine.__amllSkipWhitespaceSplit === true);
+ 		main.innerHTML = "";
+ 		for (const chunk of chunkedWords) this.buildWord(chunk, main);
+ 		this.setSubLinesText(trans, roman);
+@@ -8339,7 +8360,14 @@ var LyricLineEl = class extends LyricLineBase {
+ 		const mainWordEl = document.createElement("span");
+ 		const subElements = [];
+ 		const romanWord = word.romanWord?.trim() ?? "";
+-		const wordContainer = this.lineHasRubyWords ? document.createElement("span") : mainWordEl;
++		// 独立模式使用兄弟遮罩，词容器仍负责布局、上浮和强调
++		const separateMasks = this.lyricLine.__amllIndependentMainWordMask === true || this.lyricLine.__amllIndependentRomanWordMask === true;
++		const mainMaskElement = separateMasks ? document.createElement("span") : mainWordEl;
++		if (separateMasks) {
++			mainMaskElement.classList.add("amll-main-mask");
++			mainWordEl.appendChild(mainMaskElement);
++		}
++		const wordContainer = this.lineHasRubyWords ? document.createElement("span") : mainMaskElement;
+ 		const wordTextContainer = this.lineHasRubyWords ? document.createElement("span") : wordContainer;
+ 		if (this.lineHasRubyWords) {
+ 			const rubyWordEl = document.createElement("span");
+@@ -8356,8 +8384,8 @@ var LyricLineEl = class extends LyricLineBase {
+ 			wordContainer.classList.add(lyric_player_module_default.wordBody);
+ 			wordTextContainer.classList.add(lyric_player_module_default.rubyBaseWord);
+ 			wordContainer.appendChild(wordTextContainer);
+-			mainWordEl.appendChild(rubyWordEl);
+-			mainWordEl.appendChild(wordContainer);
++			mainMaskElement.appendChild(rubyWordEl);
++			mainMaskElement.appendChild(wordContainer);
+ 		}
+ 		const displayWord = word.word;
+ 		if (shouldEmphasize) {
+@@ -8380,20 +8408,29 @@ var LyricLineEl = class extends LyricLineBase {
+ 			wordEl.textContent = displayWord.trim();
+ 			wordTextContainer.appendChild(wordEl);
+ 		} else if (romanWord.length === 0) wordTextContainer.textContent = displayWord.trim();
++		let romanMaskElement;
+ 		if (this.lineHasRomanWords) {
+ 			const romanWordEl = document.createElement("span");
+-			romanWordEl.textContent = romanWord.length > 0 ? romanWord : "\xA0";
++			if (separateMasks) {
++				romanMaskElement = document.createElement("span");
++				romanMaskElement.classList.add("amll-roman-mask");
++				romanMaskElement.textContent = romanWord.length > 0 ? romanWord : "\xA0";
++				romanWordEl.appendChild(romanMaskElement);
++			} else romanWordEl.textContent = romanWord.length > 0 ? romanWord : "\xA0";
+ 			romanWordEl.classList.add(lyric_player_module_default.romanWord);
+-			wordContainer.appendChild(romanWordEl);
++			(separateMasks ? mainWordEl : wordContainer).appendChild(romanWordEl);
+ 		}
+ 		return {
+ 			...word,
+ 			mainElement: mainWordEl,
++			mainMaskElement,
++			romanMaskElement,
+ 			subElements,
+ 			elementAnimations: shouldEmphasize ? [] : [createFloatAnimation(mainWordEl, {
+ 				word: floatWord,
+ 				lineStartTime: this.lyricLine.startTime,
+-				isBG: this.lyricLine.isBG
++				isBG: this.lyricLine.isBG,
++				intensity: this.lyricLine.__amllFloatAnimationIntensity
+ 			})],
+ 			width: 0,
+ 			height: 0,
+@@ -8422,7 +8459,8 @@ var LyricLineEl = class extends LyricLineBase {
+ 			wordType: "normal",
+ 			obscene: false
+ 		});
+-		const emp = isCJK(merged.word) ? chunk.some((word) => LyricLineBase.shouldEmphasize(word)) : LyricLineBase.shouldEmphasize(merged);
++		const disableEmphasis = this.lyricLine.__amllDisableEmphasize || (this.lyricLine.__amllDisableCjkEmphasis && /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(merged.word));
++		const emp = !disableEmphasis && (isCJK(merged.word) ? chunk.some((word) => LyricLineBase.shouldEmphasize(word)) : LyricLineBase.shouldEmphasize(merged));
+ 		const wrapperWordEl = document.createElement("span");
+ 		wrapperWordEl.classList.add(lyric_player_module_default.emphasizeWrapper);
+ 		const characterElements = [];
+@@ -8507,12 +8545,32 @@ var LyricLineEl = class extends LyricLineBase {
+ 		this.maskSignature = signature;
+ 		if (this.balancer && LyricLineBase.wordSegmenter) this.balancer.balanceLineBreaks(this.lyricPlayer._getIsNonDynamic(), this.splittedWords.length > 0, LyricLineBase.wordSegmenter, mainStyle);
+ 		this.maskAnimator?.dispose();
+-		this.maskAnimator = createLineMaskAnimator(this.splittedWords, {
++		this.maskAnimator = void 0;
++		if (this.lyricLine.__amllDisableWordHighlight) return false;
++		const maskContext = {
+ 			lineStartTime: this.lyricLine.startTime,
+ 			lineEndTime: maxEndTime,
+ 			wordFadeWidth: this.lyricPlayer.getWordFadeWidth(),
+ 			supportMaskImage: this.lyricPlayer.supportMaskImage
+-		});
++		};
++		if (this.lyricLine.__amllIndependentMainWordMask || this.lyricLine.__amllIndependentRomanWordMask) {
++			// 两层分别测量，动画生命周期统一跟随歌词行
++			const animators = ["mainMaskElement", "romanMaskElement"].map((key) => {
++				const words = this.splittedWords.filter((word) => word[key]).map((word) => {
++					const el = word[key];
++					const padding = Number.parseFloat(getComputedStyle(el).paddingLeft) || 0;
++					return { ...word, mainElement: el, padding, width: el.clientWidth - padding * 2, height: el.clientHeight - padding * 2 };
++				});
++				return createLineMaskAnimator(words, maskContext);
++			});
++			this.maskAnimator = {
++				apply: () => animators.forEach((animator) => animator.apply()),
++				setCurrentTime: (time, playing) => animators.forEach((animator) => animator.setCurrentTime(time, playing)),
++				pause: () => animators.forEach((animator) => animator.pause()),
++				resume: () => animators.forEach((animator) => animator.resume()),
++				dispose: () => animators.forEach((animator) => animator.dispose())
++			};
++		} else this.maskAnimator = createLineMaskAnimator(this.splittedWords, maskContext);
+ 		this.maskAnimator.apply();
+ 		this.brightness.sync(true);
+ 		if (this.isEnabled) {
+@@ -8532,6 +8590,7 @@ var LyricLineEl = class extends LyricLineBase {
+ 	}
+ 	setTransform(scale = this.scale, opacity = this.opacity, blur = 0, delay = Duration.ZERO, mode = LyricLineRenderMode.SOLID, inBrightnessWindow = true) {
+ 		super.setTransform(scale, opacity, blur, delay);
++		if (this.lyricLine.__amllDisableWordHighlight) mode = LyricLineRenderMode.SOLID;
+ 		const isColdActivation = this.renderMode !== LyricLineRenderMode.GRADIENT && mode === LyricLineRenderMode.GRADIENT && !this.brightness.isReady;
+ 		this.setRenderMode(mode);
+ 		this.top = 0;
+diff --git a/dist/amll-core.d.cts b/dist/amll-core.d.cts
+index 9e70fa6..11d4034 100644
+--- a/dist/amll-core.d.cts
++++ b/dist/amll-core.d.cts
+@@ -1832,6 +1832,8 @@ interface TimelineDiff {
+   readonly isEndOfSongChanged: boolean;
+ }
+ declare class TimelineController {
++  /** SPlayer 重叠抬高时提前交接滚动锚点 */
++  __amllAdvanceOverlapAnchor?: boolean;
+   private lyricBounds;
+   /**
+    * 全部歌词行中最晚的结束时间，用于判定歌曲是否播放完毕
+diff --git a/dist/amll-core.d.mts b/dist/amll-core.d.mts
+index 61e67b0..ee8bc89 100644
+--- a/dist/amll-core.d.mts
++++ b/dist/amll-core.d.mts
+@@ -1831,6 +1831,8 @@ interface TimelineDiff {
+   readonly isEndOfSongChanged: boolean;
+ }
+ declare class TimelineController {
++  /** SPlayer 重叠抬高时提前交接滚动锚点 */
++  __amllAdvanceOverlapAnchor?: boolean;
+   private lyricBounds;
+   /**
+    * 全部歌词行中最晚的结束时间，用于判定歌曲是否播放完毕
+diff --git a/dist/amll-core.mjs b/dist/amll-core.mjs
+index 952d88a..e6f9eb2 100644
+--- a/dist/amll-core.mjs
++++ b/dist/amll-core.mjs
+@@ -3721,7 +3721,10 @@ const DEFAULT_OPTIMIZE_OPTIONS = {
+ * 规范化歌词中的空格，将多个连续空格替换为一个空格
+ */
+ function normalizeSpaces(lines) {
+-	for (const line of lines) for (const word of line.words) word.word = word.word.replace(/\s+/g, " ");
++	for (const line of lines) {
++		if (line.__amllSkipWhitespaceSplit === true) continue;
++		for (const word of line.words) word.word = word.word.replace(/\s+/g, " ");
++	}
+ }
+ /**
+ * 将行级时间戳强行设为字级时间戳
+@@ -4927,6 +4930,14 @@ var TimelineController = class {
+ 		else this.performPlayback(time);
+ 		if (activeInterlude && this.playingGroupsSet.size === 0) this.flushAllHighlighted();
+ 		if (isPastLastLine) this.flushAllHighlighted();
++		if (this.__amllAdvanceOverlapAnchor && this.playingGroupsSet.size > 0 && !this.playingGroupsSet.has(this.snapshot.scrollToIndex)) {
++			for (const id of this.highlightedGroupsSet) {
++				if (this.playingGroupsSet.has(id)) continue;
++				this.highlightedGroupsSet.delete(id);
++				this.removedHighlightedIds.push(id);
++			}
++			this.snapshot.scrollToIndex = Math.min(...this.playingGroupsSet);
++		}
+ 		this.updateInterludeFocus(activeInterlude);
+ 		const isInterludeChanged = prevInterlude !== activeInterlude;
+ 		const isFocusChanged = prevFocusOnInterlude !== this.snapshot.isFocusOnInterlude;
+@@ -5758,7 +5769,7 @@ var LyricPlayerBase = class extends EventTarget {
+ 		if (result.hasInterlude && canDisplayInterlude && interlude) {
+ 			const nextLineIndex = interlude.anchorLineIndex + 1;
+ 			const targetX = this.currentLyricGroups[nextLineIndex]?.mainLine.getLine().isDuet ?? false ? this.size[0] - this.layoutState.interludeDotsSize[0] : 0;
+-			this.interludeDots.setTransform(targetX, result.interludeY + dotMargin, strategy.snapPosY || !this.getEnableSpring());
++			this.interludeDots.setTransform(targetX, result.interludeY + (this.layoutConfig.alignAnchor === LayoutAlignAnchor.Top ? 0 : this.layoutConfig.alignAnchor === LayoutAlignAnchor.Bottom ? dotMargin * 2 : dotMargin), strategy.snapPosY || !this.getEnableSpring());
+ 		}
+ 		const visual = this.visualFrame;
+ 		visual.latestIndex = snapshot.latestHighlightedIndex ?? snapshot.scrollToIndex;
+@@ -5793,11 +5804,11 @@ var LyricPlayerBase = class extends EventTarget {
+ 	}
+ 	/**
+ 	* 推导某一行是否处于激活状态
+-	* @param index 歌词行索引
+-	* @param snapshot 当前帧的时间线快照
++	* @param index - 歌词行索引
++	* @param snapshot - 当前帧的时间线快照
+ 	*/
+ 	resolveIsActive(index, snapshot) {
+-		return snapshot.highlightedGroups.has(index) || index >= snapshot.scrollToIndex && index < this.visualFrame.latestIndex;
++		return snapshot.highlightedGroups.has(index);
+ 	}
+ 	/**
+ 	* 推导一行的目标透明度
+@@ -7242,7 +7253,7 @@ const WHITESPACE_RE = /\s/g;
+ * @param words 输入的单词数组
+ * @returns 重新分组后的单词数组
+ */
+-function chunkAndSplitLyricWords(words) {
++function chunkAndSplitLyricWords(words, skipWhitespaceSplit = false) {
+ 	const result = [];
+ 	let currentGroup = [];
+ 	const flushGroup = () => {
+@@ -7274,6 +7285,12 @@ function chunkAndSplitLyricWords(words) {
+ 			});
+ 			continue;
+ 		}
++		if (skipWhitespaceSplit) {
++			const trailingWhitespace = w.word.match(/\s+$/)?.[0] ?? "";
++			processAtom({ ...w, word: w.word.slice(0, w.word.length - trailingWhitespace.length) });
++			if (trailingWhitespace) processAtom({ ...w, word: trailingWhitespace, romanWord: "", ruby: undefined, startTime: w.endTime, endTime: w.endTime });
++			continue;
++		}
+ 		if (hasRuby) {
+ 			const leadingSpaceMatch = w.word.match(/^\s+/);
+ 			const trailingSpaceMatch = w.word.match(/\s+$/);
+@@ -7543,7 +7560,7 @@ function createFloatAnimation(wordEl, options) {
+ 	const { word, lineStartTime, isBG } = options;
+ 	const delay = word.startTime - lineStartTime;
+ 	const duration = Math.max(1e3, word.endTime - word.startTime);
+-	let up = .05;
++	let up = ({ low: .025, medium: .05, high: .075, "very-high": .1, extreme: .15 })[options.intensity] ?? .05;
+ 	if (isBG) up *= 2;
+ 	const a = wordEl.animate([{ transform: "translateY(0px)" }, { transform: `translateY(${-up}em)` }], {
+ 		duration: Number.isFinite(duration) ? duration : 0,
+@@ -8231,12 +8248,14 @@ var LyricLineEl = class extends LyricLineBase {
+ 	lastWord;
+ 	async resume() {
+ 		if (!this.isEnabled) return;
++		const relativeTime = clampPositive(this.lyricPlayer.getCurrentTime() - this.lyricLine.startTime);
+ 		for (const word of this.splittedWords) for (const a of word.elementAnimations) if (!this.lastWord || this.splittedWords.indexOf(this.lastWord) < this.splittedWords.indexOf(word)) {
++			a.currentTime = relativeTime;
+ 			const timing = a.effect?.getComputedTiming();
+ 			const endTime = Number(timing?.delay ?? 0) + Number(timing?.duration ?? 0);
+ 			if (a.playState !== "finished" && (a.currentTime || 0) < endTime) a.play();
+ 		}
+-		this.maskAnimator?.resume();
++		this.maskAnimator?.setCurrentTime(relativeTime, true);
+ 	}
+ 	async pause() {
+ 		if (!this.isEnabled) return;
+@@ -8250,12 +8269,14 @@ var LyricLineEl = class extends LyricLineBase {
+ 		if (!this.built) {
+ 			this.rebuildElement();
+ 			this.built = true;
+-		} else if (!this.maskAnimator) this.updateMaskImageSync();
++		} else if (!this.maskAnimator && !this.lyricPlayer.__amllDisableWordHighlight) this.updateMaskImageSync();
+ 		this.brightness.sync();
+ 	}
+ 	/** 离开渲染范围时释放副本，避免不可见元素继续持有镜像动画 */
+ 	hide() {
+ 		this.brightness.deactivate();
++		// 移出视口时释放遮罩；重新入场按当时的播放器时间重建
++		this.invalidateMask();
+ 	}
+ 	rebuildStyle() {
+ 		const style = this.element.style;
+@@ -8276,7 +8297,7 @@ var LyricLineEl = class extends LyricLineBase {
+ 			this.syncMaskAfterRebuild();
+ 			return;
+ 		}
+-		const chunkedWords = chunkAndSplitLyricWords(this.lyricLine.words);
++		const chunkedWords = chunkAndSplitLyricWords(this.lyricLine.words, this.lyricLine.__amllSkipWhitespaceSplit === true);
+ 		main.innerHTML = "";
+ 		for (const chunk of chunkedWords) this.buildWord(chunk, main);
+ 		this.setSubLinesText(trans, roman);
+@@ -8306,7 +8327,14 @@ var LyricLineEl = class extends LyricLineBase {
+ 		const mainWordEl = document.createElement("span");
+ 		const subElements = [];
+ 		const romanWord = word.romanWord?.trim() ?? "";
+-		const wordContainer = this.lineHasRubyWords ? document.createElement("span") : mainWordEl;
++		// 独立模式使用兄弟遮罩，词容器仍负责布局、上浮和强调
++		const separateMasks = this.lyricLine.__amllIndependentMainWordMask === true || this.lyricLine.__amllIndependentRomanWordMask === true;
++		const mainMaskElement = separateMasks ? document.createElement("span") : mainWordEl;
++		if (separateMasks) {
++			mainMaskElement.classList.add("amll-main-mask");
++			mainWordEl.appendChild(mainMaskElement);
++		}
++		const wordContainer = this.lineHasRubyWords ? document.createElement("span") : mainMaskElement;
+ 		const wordTextContainer = this.lineHasRubyWords ? document.createElement("span") : wordContainer;
+ 		if (this.lineHasRubyWords) {
+ 			const rubyWordEl = document.createElement("span");
+@@ -8323,8 +8351,8 @@ var LyricLineEl = class extends LyricLineBase {
+ 			wordContainer.classList.add(lyric_player_module_default.wordBody);
+ 			wordTextContainer.classList.add(lyric_player_module_default.rubyBaseWord);
+ 			wordContainer.appendChild(wordTextContainer);
+-			mainWordEl.appendChild(rubyWordEl);
+-			mainWordEl.appendChild(wordContainer);
++			mainMaskElement.appendChild(rubyWordEl);
++			mainMaskElement.appendChild(wordContainer);
+ 		}
+ 		const displayWord = word.word;
+ 		if (shouldEmphasize) {
+@@ -8347,20 +8375,29 @@ var LyricLineEl = class extends LyricLineBase {
+ 			wordEl.textContent = displayWord.trim();
+ 			wordTextContainer.appendChild(wordEl);
+ 		} else if (romanWord.length === 0) wordTextContainer.textContent = displayWord.trim();
++		let romanMaskElement;
+ 		if (this.lineHasRomanWords) {
+ 			const romanWordEl = document.createElement("span");
+-			romanWordEl.textContent = romanWord.length > 0 ? romanWord : "\xA0";
++			if (separateMasks) {
++				romanMaskElement = document.createElement("span");
++				romanMaskElement.classList.add("amll-roman-mask");
++				romanMaskElement.textContent = romanWord.length > 0 ? romanWord : "\xA0";
++				romanWordEl.appendChild(romanMaskElement);
++			} else romanWordEl.textContent = romanWord.length > 0 ? romanWord : "\xA0";
+ 			romanWordEl.classList.add(lyric_player_module_default.romanWord);
+-			wordContainer.appendChild(romanWordEl);
++			(separateMasks ? mainWordEl : wordContainer).appendChild(romanWordEl);
+ 		}
+ 		return {
+ 			...word,
+ 			mainElement: mainWordEl,
++			mainMaskElement,
++			romanMaskElement,
+ 			subElements,
+ 			elementAnimations: shouldEmphasize ? [] : [createFloatAnimation(mainWordEl, {
+ 				word: floatWord,
+ 				lineStartTime: this.lyricLine.startTime,
+-				isBG: this.lyricLine.isBG
++				isBG: this.lyricLine.isBG,
++				intensity: this.lyricLine.__amllFloatAnimationIntensity
+ 			})],
+ 			width: 0,
+ 			height: 0,
+@@ -8389,7 +8426,8 @@ var LyricLineEl = class extends LyricLineBase {
+ 			wordType: "normal",
+ 			obscene: false
+ 		});
+-		const emp = isCJK(merged.word) ? chunk.some((word) => LyricLineBase.shouldEmphasize(word)) : LyricLineBase.shouldEmphasize(merged);
++		const disableEmphasis = this.lyricLine.__amllDisableEmphasize || (this.lyricLine.__amllDisableCjkEmphasis && /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(merged.word));
++		const emp = !disableEmphasis && (isCJK(merged.word) ? chunk.some((word) => LyricLineBase.shouldEmphasize(word)) : LyricLineBase.shouldEmphasize(merged));
+ 		const wrapperWordEl = document.createElement("span");
+ 		wrapperWordEl.classList.add(lyric_player_module_default.emphasizeWrapper);
+ 		const characterElements = [];
+@@ -8474,12 +8512,32 @@ var LyricLineEl = class extends LyricLineBase {
+ 		this.maskSignature = signature;
+ 		if (this.balancer && LyricLineBase.wordSegmenter) this.balancer.balanceLineBreaks(this.lyricPlayer._getIsNonDynamic(), this.splittedWords.length > 0, LyricLineBase.wordSegmenter, mainStyle);
+ 		this.maskAnimator?.dispose();
+-		this.maskAnimator = createLineMaskAnimator(this.splittedWords, {
++		this.maskAnimator = void 0;
++		if (this.lyricLine.__amllDisableWordHighlight) return false;
++		const maskContext = {
+ 			lineStartTime: this.lyricLine.startTime,
+ 			lineEndTime: maxEndTime,
+ 			wordFadeWidth: this.lyricPlayer.getWordFadeWidth(),
+ 			supportMaskImage: this.lyricPlayer.supportMaskImage
+-		});
++		};
++		if (this.lyricLine.__amllIndependentMainWordMask || this.lyricLine.__amllIndependentRomanWordMask) {
++			// 两层分别测量，动画生命周期统一跟随歌词行
++			const animators = ["mainMaskElement", "romanMaskElement"].map((key) => {
++				const words = this.splittedWords.filter((word) => word[key]).map((word) => {
++					const el = word[key];
++					const padding = Number.parseFloat(getComputedStyle(el).paddingLeft) || 0;
++					return { ...word, mainElement: el, padding, width: el.clientWidth - padding * 2, height: el.clientHeight - padding * 2 };
++				});
++				return createLineMaskAnimator(words, maskContext);
++			});
++			this.maskAnimator = {
++				apply: () => animators.forEach((animator) => animator.apply()),
++				setCurrentTime: (time, playing) => animators.forEach((animator) => animator.setCurrentTime(time, playing)),
++				pause: () => animators.forEach((animator) => animator.pause()),
++				resume: () => animators.forEach((animator) => animator.resume()),
++				dispose: () => animators.forEach((animator) => animator.dispose())
++			};
++		} else this.maskAnimator = createLineMaskAnimator(this.splittedWords, maskContext);
+ 		this.maskAnimator.apply();
+ 		this.brightness.sync(true);
+ 		if (this.isEnabled) {
+@@ -8499,6 +8557,7 @@ var LyricLineEl = class extends LyricLineBase {
+ 	}
+ 	setTransform(scale = this.scale, opacity = this.opacity, blur = 0, delay = Duration.ZERO, mode = LyricLineRenderMode.SOLID, inBrightnessWindow = true) {
+ 		super.setTransform(scale, opacity, blur, delay);
++		if (this.lyricLine.__amllDisableWordHighlight) mode = LyricLineRenderMode.SOLID;
+ 		const isColdActivation = this.renderMode !== LyricLineRenderMode.GRADIENT && mode === LyricLineRenderMode.GRADIENT && !this.brightness.isReady;
+ 		this.setRenderMode(mode);
+ 		this.top = 0;
+diff --git a/dist/style.css b/dist/style.css
+index 0ac89ca..717584a 100644
+--- a/dist/style.css
++++ b/dist/style.css
+@@ -58,8 +58,8 @@
+   width: var(--amll-lp-width, 100%);
+   min-width: var(--amll-lp-width, 100%);
+   max-width: var(--amll-lp-width, 100%);
+-  contain: layout style paint;
+-  content-visibility: auto;
++  contain: layout style;
++  content-visibility: visible;
+   contain-intrinsic-size: auto 40px;
+   backface-visibility: hidden;
+   transform-origin: 0;
+@@ -341,3 +341,16 @@
+     }
+   }
+ }
++
++/* 独立遮罩预留强调和字形外伸空间，测量时扣除留白 */
++.amll-lyric-player .amll-main-mask,
++.amll-lyric-player .amll-roman-mask {
++  display: inline-block;
++  padding: 1em;
++  margin: -1em;
++  overflow: visible;
++}
++
++.amll-lyric-player .FmKaba_lyricMainLine {
++  white-space: pre-wrap;
++}

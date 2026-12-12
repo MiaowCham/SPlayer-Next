@@ -3,6 +3,7 @@
  * 并通过 recognition:event 广播进度
  */
 
+import { systemPreferences } from "electron";
 import { loadNativeModule } from "@main/utils/nativeLoader";
 import { broadcast } from "@main/utils/broadcast";
 import { getPlayer } from "@main/services/engine";
@@ -128,31 +129,38 @@ const emitError = (code: RecognitionErrorCode, message: string, token = sessionT
  * 开始一次识别
  * @param config - 采集来源与时长
  */
-export const startRecognition = (config: RecognitionConfig): void => {
+export const startRecognition = async (config: RecognitionConfig): Promise<void> => {
   cancelRecognition();
+  const token = ++sessionToken;
   const mod = getAudioCapture();
   if (!mod || !mod.AudioCaptureSession) {
-    emitError("unsupported", "当前环境不支持本机采集");
+    emitError("unsupported", "当前环境不支持本机采集", token);
     return;
   }
   const inst = new mod.AudioCaptureSession();
   if (!inst.isSupported()) {
-    emitError("unsupported", "当前平台不支持本机采集");
+    emitError("unsupported", "当前平台不支持本机采集", token);
     return;
   }
   if (!isAfpAvailable()) {
-    emitError("afp-unavailable", "音频指纹库不可用");
+    emitError("afp-unavailable", "音频指纹库不可用", token);
     return;
   }
 
-  // 采集前暂停自身播放，结束后恢复
-  wasPlaying = getPlayer().getStatus().state === "playing";
-  if (wasPlaying) getPlayer().pause();
-
-  activeSession = inst;
-  const token = ++sessionToken;
-  emit({ phase: "capturing" });
   try {
+    if (process.platform === "darwin" && config.source === "microphone") {
+      const granted = await systemPreferences.askForMediaAccess("microphone");
+      if (token !== sessionToken) return;
+      if (!granted) {
+        emitError("permission-denied", "缺少麦克风权限", token);
+        return;
+      }
+    }
+    // 采集前暂停自身播放，结束后恢复
+    wasPlaying = getPlayer().getStatus().state === "playing";
+    if (wasPlaying) getPlayer().pause();
+    activeSession = inst;
+    emit({ phase: "capturing" });
     inst.start(
       { source: config.source, durationMs: config.durationMs },
       (event: JsCaptureEvent) => {

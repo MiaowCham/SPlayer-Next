@@ -1,133 +1,146 @@
-// @vitest-environment node
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import fs from "node:fs";
-import fsp from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Track } from "@shared/types/player";
 
-const runtime = vi.hoisted(() => ({ dir: "" }));
+const state = vi.hoisted(() => ({
+  dirs: [] as string[],
+  enabled: true,
+  getMatchedId: vi.fn(),
+}));
+vi.mock("node:fs/promises", async (load) => {
+  const fs = await load<typeof import("node:fs/promises")>();
+  return { ...fs, readdir: vi.fn(fs.readdir) };
+});
 vi.mock("@main/store", () => ({
-  store: { get: (key: string) => (key === "localLyric.repoDir" ? runtime.dir : true) },
+  store: { get: (key: string) => (key === "localLyric.repoDirs" ? state.dirs : state.enabled) },
 }));
 vi.mock("@main/database/lyricMatchCache", () => ({
-  buildFingerprint: () => "fingerprint",
-  getMatchedId: () => null,
+  buildFingerprint: () => "track",
+  getMatchedId: state.getMatchedId,
 }));
+
 vi.mock("@main/utils/logger", () => ({
   coreLog: { info: vi.fn(), warn: vi.fn() },
 }));
-import { matchLocalTTML } from "./localLyricRepo";
 
-const track: Track = {
+import { matchLocalLyric, pruneLocalLyricRepos } from "./localLyricRepo";
+
+const song: Track = {
   id: "123",
   source: "netease",
-  title: "测试",
-  artists: [{ name: "歌手" }],
-  duration: 2000,
+  title: "夜曲",
+  artists: [{ name: "周杰伦" }],
+  duration: 0,
 };
-const ttml = (
-  space: string,
-) => `<tt xmlns="http://www.w3.org/ns/ttml" xmlns:amll="urn:amll"><head><metadata><amll:meta key="ncmMusicId" value="123"/><amll:meta key="musicName" value="测试"/><amll:meta key="artists" value="歌手"/></metadata></head><body><div><p begin="0s" end="2s">
-<span begin="0s" end="1s">Hello</span>${space}
+let root: string;
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), "splayer-lyrics-"));
+  state.dirs = [root];
+  state.enabled = true;
+  state.getMatchedId.mockReset();
+});
+afterEach(async () => {
+  state.dirs = [];
+  pruneLocalLyricRepos();
+  await rm(root, { recursive: true, force: true });
+});
+
+it("同 ID 按格式偏好和目录顺序选择，空文件继续回退", async () => {
+  const first = join(root, "A");
+  const second = join(root, "B");
+  for (const dir of [first, second]) await mkdir(dir);
+  await writeFile(join(first, "123.lrc"), "第一目录");
+  await writeFile(join(second, "收藏.123.lrc"), "第二目录");
+  await writeFile(join(second, "123.ttml"), '<tt><amll:meta key="ncmMusicId" value="123"/></tt>');
+  await writeFile(join(first, "123.ass"), " ");
+  state.dirs = [first, second];
+  expect(await matchLocalLyric(song)).toContain("<tt>");
+  vi.mocked(readdir).mockClear();
+  expect(await matchLocalLyric(song, ["ass", "lrc", "ttml"])).toBe("第一目录");
+  state.dirs.reverse();
+  expect(await matchLocalLyric(song, ["lrc"])).toBe("第二目录");
+  expect(readdir).not.toHaveBeenCalled();
+});
+
+it("TTML 解码标题并保留多个平台 ID，文件名不能把它分配给其他平台", async () => {
+  const text =
+    "<tt><head><amll:meta key='musicName' value='A &amp; B&#x21;'/>" +
+    "<amll:meta key='ncmMusicId' value='77'/><amll:meta key='ncmMusicId' value='78'/></head></tt>";
+  await writeFile(join(root, "77.ttml"), text);
+  expect(await matchLocalLyric({ ...song, title: "A & B!" })).toBe(text);
+  for (const id of ["77", "78"]) expect(await matchLocalLyric({ ...song, id })).toBe(text);
+  expect(await matchLocalLyric({ ...song, source: "qqmusic", extId: "77" })).toBeNull();
+  expect(await matchLocalLyric({ ...song, source: "kugou", extId: "77" })).toBeNull();
+});
+
+it("QM 的数字 songId 可匹配文件名，songmid 可匹配 TTML 或缓存记录", async () => {
+  const qq = { ...song, source: "qqmusic", id: "abcMID" } as const;
+  await writeFile(join(root, "abcMID.lys"), "仅文件名");
+  await writeFile(join(root, "收藏.987.srt"), "数字 ID");
+  expect(await matchLocalLyric(qq)).toBeNull();
+  expect(await matchLocalLyric({ ...qq, extId: "987" })).toBe("数字 ID");
+  state.getMatchedId.mockImplementation((_key, platform) =>
+    platform === "qqmusic" ? { platformId: "987", extra: { mid: qq.id } } : null,
+  );
+  expect(await matchLocalLyric({ ...song, source: "local" })).toBe("数字 ID");
+  const meta = '<tt><amll:meta key="qqMusicId" value="abcMID"/></tt>';
+  await writeFile(join(root, "收藏.ttml"), meta);
+  await vi.waitFor(async () => expect(await matchLocalLyric(qq)).toBe(meta));
+});
+
+it("按歌手区分同名歌词，子目录中的新增、原地修改与删除会更新索引", async () => {
+  const sub = join(root, "收藏");
+  await mkdir(sub);
+  expect(await matchLocalLyric(song)).toBeNull();
+  const file = join(sub, "自校.lrc");
+  await writeFile(file, "[ti:夜曲]\n[ar:周杰伦]");
+  await writeFile(join(sub, "翻唱.lys"), "[ti:夜曲]\n[ar:其他歌手]");
+  await vi.waitFor(async () => expect(await matchLocalLyric(song)).toContain("周杰伦"));
+  await writeFile(file, "[ti:新歌]\n[ar:周杰伦]");
+  await vi.waitFor(async () => {
+    expect(await matchLocalLyric({ ...song, title: "新歌" })).toContain("新歌");
+    expect(await matchLocalLyric(song)).toContain("其他歌手");
+  });
+  await rm(file);
+  await vi.waitFor(async () =>
+    expect(await matchLocalLyric({ ...song, title: "新歌" })).toBeNull(),
+  );
+});
+
+it("关闭时跳过扫描，并发匹配复用扫描，切换目录后旧请求不覆盖新结果", async () => {
+  state.enabled = false;
+  expect(await matchLocalLyric(song)).toBeNull();
+  expect(readdir).not.toHaveBeenCalled();
+  state.enabled = true;
+  await writeFile(join(root, "123.lrc"), "旧目录");
+  const other = join(root, "新目录");
+  await mkdir(other);
+  const pending = [matchLocalLyric(song), matchLocalLyric(song)];
+  state.dirs = [other];
+  pruneLocalLyricRepos();
+  expect(await matchLocalLyric(song)).toBeNull();
+  expect(await Promise.all(pending)).toEqual(["旧目录", "旧目录"]);
+  expect(await matchLocalLyric(song)).toBeNull();
+  expect(vi.mocked(readdir).mock.calls.filter(([dir]) => dir === root)).toHaveLength(1);
+});
+
+it("格式化 TTML 缺少显式空格时跳过并继续尝试下一份合法文件", async () => {
+  const broken = `<tt xmlns="http://www.w3.org/ns/ttml" xmlns:amll="urn:amll"><head><metadata><amll:meta key="ncmMusicId" value="123"/></metadata></head><body><div><p begin="0s" end="2s">
+<span begin="0s" end="1s">Hello</span>
 <span begin="1s" end="2s">world</span>
 </p></div></body></tt>`;
-
-beforeEach(() => {
-  runtime.dir = fs.mkdtempSync(path.join(os.tmpdir(), "splayer-ttml-"));
-});
-afterEach(() => {
-  fs.rmSync(runtime.dir, { recursive: true, force: true });
+  const valid = broken.replace("</span>\n<span", "</span><space/>\n<span");
+  await writeFile(join(root, "a.ttml"), broken);
+  await writeFile(join(root, "b.ttml"), valid);
+  expect(await matchLocalLyric(song)).toBe(valid);
 });
 
-describe("本地 TTML 格式化文件回退", () => {
-  it("同一平台 ID 的第一份文件无合法空格时尝试下一份", async () => {
-    fs.writeFileSync(path.join(runtime.dir, "a.ttml"), ttml(""));
-    const valid = ttml("<space/>");
-    fs.writeFileSync(path.join(runtime.dir, "b.ttml"), valid);
-    expect(await matchLocalTTML(track)).toBe(valid);
-  });
-
-  it("按标题匹配也会尝试后续合法候选", async () => {
-    fs.writeFileSync(path.join(runtime.dir, "a.ttml"), ttml(""));
-    const valid = ttml("<space/>");
-    fs.writeFileSync(path.join(runtime.dir, "b.ttml"), valid);
-    expect(await matchLocalTTML(track, true)).toBe(valid);
-  });
-
-  it("所有候选无效时返回 null，让调用方继续其他歌词来源", async () => {
-    fs.writeFileSync(path.join(runtime.dir, "a.ttml"), ttml(""));
-    fs.writeFileSync(path.join(runtime.dir, "b.ttml"), ttml("  "));
-    expect(await matchLocalTTML(track)).toBeNull();
-    expect(await matchLocalTTML(track, true)).toBeNull();
-  });
-});
-
-describe("本地 TTML 索引失效", () => {
-  it("子目录不可读时仍能匹配其他可读歌词", async () => {
-    const nested = path.join(runtime.dir, "locked");
-    fs.mkdirSync(nested);
-    const valid = ttml("<space/>");
-    fs.writeFileSync(path.join(runtime.dir, "a.ttml"), valid);
-    const readdir = fsp.readdir.bind(fsp);
-    vi.spyOn(fsp, "readdir").mockImplementation((...args) => {
-      if (args[0] === nested)
-        return Promise.reject(Object.assign(new Error("locked"), { code: "EACCES" }));
-      return readdir(...args);
-    });
-    expect(await matchLocalTTML(track)).toBe(valid);
-  });
-
-  it("根目录时间不变时仍发现子目录中的新增、改名与删除", async () => {
-    const nested = path.join(runtime.dir, "nested");
-    fs.mkdirSync(nested);
-    expect(await matchLocalTTML(track)).toBeNull();
-    const rootTime = fs.statSync(runtime.dir).mtimeMs;
-    const file = path.join(nested, "a.ttml");
-    const valid = ttml("<space/>");
-    fs.writeFileSync(file, valid);
-    expect(fs.statSync(runtime.dir).mtimeMs).toBe(rootTime);
-    expect(await matchLocalTTML(track)).toBe(valid);
-    const renamed = path.join(nested, "b.ttml");
-    fs.renameSync(file, renamed);
-    expect(await matchLocalTTML(track)).toBe(valid);
-    fs.unlinkSync(renamed);
-    expect(await matchLocalTTML(track)).toBeNull();
-    expect(fs.statSync(runtime.dir).mtimeMs).toBe(rootTime);
-  });
-
-  it("子目录文件修改平台 ID 与标题后不再使用旧索引键", async () => {
-    const nested = path.join(runtime.dir, "nested");
-    fs.mkdirSync(nested);
-    const file = path.join(nested, "a.ttml");
-    const original = ttml("<space/>");
-    fs.writeFileSync(file, original);
-    expect(await matchLocalTTML(track)).toBe(original);
-    const rootTime = fs.statSync(runtime.dir).mtimeMs;
-    const updated = original
-      .replace('value="123"', 'value="456"')
-      .replace('value="测试"', 'value="新标题"');
-    fs.writeFileSync(file, updated);
-    const modified = new Date(Date.now() + 2000);
-    fs.utimesSync(file, modified, modified);
-    expect(fs.statSync(runtime.dir).mtimeMs).toBe(rootTime);
-    expect(await matchLocalTTML(track)).toBeNull();
-    expect(await matchLocalTTML({ ...track, id: "456", title: "新标题" })).toBe(updated);
-  });
-
-  it("并发切换目录时不会把旧目录的索引交给新请求", async () => {
-    const originalDir = runtime.dir;
-    const other = fs.mkdtempSync(path.join(os.tmpdir(), "splayer-ttml-"));
-    try {
-      fs.writeFileSync(path.join(originalDir, "a.ttml"), ttml("<space/>"));
-      const first = matchLocalTTML(track);
-      runtime.dir = other;
-      const second = matchLocalTTML(track);
-      await first;
-      expect(await second).toBeNull();
-    } finally {
-      runtime.dir = originalDir;
-      fs.rmSync(other, { recursive: true, force: true });
-    }
-  });
+it("forceQuery 时跳过平台 ID，仅按歌名匹配本地歌词", async () => {
+  const valid = '<tt><amll:meta key="ncmMusicId" value="123"/><amll:meta key="musicName" value="其他歌名"/></tt>';
+  await writeFile(join(root, "123.ttml"), valid);
+  expect(await matchLocalLyric(song, undefined, true)).toBeNull();
+  expect(await matchLocalLyric({ ...song, title: "其他歌名" }, undefined, true)).toBe(valid);
 });

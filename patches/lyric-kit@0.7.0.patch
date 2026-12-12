@@ -1,0 +1,86 @@
+diff --git a/dist/index.cjs b/dist/index.cjs
+index d6651f0..1b9a98c 100644
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -1455,6 +1455,7 @@ const alignRomanization = (mainWords, romanWords) => {
+ 	let romanSearchStartIndex = 0;
+ 	for (let mainIndex = 0; mainIndex < mainWords.length; mainIndex++) {
+ 		const main = mainWords[mainIndex];
++		if (!main.word.trim()) continue;
+ 		const mainStartTime = main.startTime;
+ 		const mainEndTime = main.endTime;
+ 		const syllables = [];
+@@ -1463,12 +1464,16 @@ const alignRomanization = (mainWords, romanWords) => {
+ 		let maxOverlapDuration = 0;
+ 		while (romanIndex < romanWords.length) {
+ 			const sub = romanWords[romanIndex];
++			if (!sub.word.trim()) {
++				romanSearchStartIndex = ++romanIndex;
++				continue;
++			}
+ 			if (sub.endTime <= mainStartTime - BOUNDARY_TOLERANCE_MS) {
+ 				romanSearchStartIndex = romanIndex + 1;
+ 				romanIndex++;
+ 				continue;
+ 			}
+-			if (syllables.length > 0 && sub.startTime >= mainEndTime - BOUNDARY_TOLERANCE_MS) break;
++			if (sub.startTime >= mainEndTime - BOUNDARY_TOLERANCE_MS && sub.startTime > mainStartTime + BOUNDARY_TOLERANCE_MS) break;
+ 			if (sub.startTime >= mainEndTime) break;
+ 			const overlapStart = Math.max(mainStartTime, sub.startTime);
+ 			const overlapEnd = Math.min(mainEndTime, sub.endTime);
+diff --git a/dist/index.d.cts b/dist/index.d.cts
+index 82d8aba..430a05a 100644
+--- a/dist/index.d.cts
++++ b/dist/index.d.cts
+@@ -2,7 +2,7 @@
+ /** 歌词格式 */
+ type LyricFormat = "ttml" | "lys" | "yrc" | "qrc" | "krc" | "lrc" | "srt" | "ass";
+ /** 歌词行语言；und-Latn 表示语言未知的拉丁文字 */
+-type LyricLanguage = "ja" | "ko" | "zh-CN" | "und-Latn";
++type LyricLanguage = "ja" | "ko" | "zh-CN" | "yue" | "und-Hani" | "und-Latn";
+ /** 歌词时间片段 */
+ interface LyricSpan {
+   /** 起始时间（毫秒） */
+diff --git a/dist/index.d.mts b/dist/index.d.mts
+index 24e4e90..463902b 100644
+--- a/dist/index.d.mts
++++ b/dist/index.d.mts
+@@ -2,7 +2,7 @@
+ /** 歌词格式 */
+ type LyricFormat = "ttml" | "lys" | "yrc" | "qrc" | "krc" | "lrc" | "srt" | "ass";
+ /** 歌词行语言；und-Latn 表示语言未知的拉丁文字 */
+-type LyricLanguage = "ja" | "ko" | "zh-CN" | "und-Latn";
++type LyricLanguage = "ja" | "ko" | "zh-CN" | "yue" | "und-Hani" | "und-Latn";
+ /** 歌词时间片段 */
+ interface LyricSpan {
+   /** 起始时间（毫秒） */
+diff --git a/dist/index.mjs b/dist/index.mjs
+index 710d3b8..756e75e 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -1454,6 +1454,7 @@ const alignRomanization = (mainWords, romanWords) => {
+ 	let romanSearchStartIndex = 0;
+ 	for (let mainIndex = 0; mainIndex < mainWords.length; mainIndex++) {
+ 		const main = mainWords[mainIndex];
++		if (!main.word.trim()) continue;
+ 		const mainStartTime = main.startTime;
+ 		const mainEndTime = main.endTime;
+ 		const syllables = [];
+@@ -1462,12 +1463,16 @@ const alignRomanization = (mainWords, romanWords) => {
+ 		let maxOverlapDuration = 0;
+ 		while (romanIndex < romanWords.length) {
+ 			const sub = romanWords[romanIndex];
++			if (!sub.word.trim()) {
++				romanSearchStartIndex = ++romanIndex;
++				continue;
++			}
+ 			if (sub.endTime <= mainStartTime - BOUNDARY_TOLERANCE_MS) {
+ 				romanSearchStartIndex = romanIndex + 1;
+ 				romanIndex++;
+ 				continue;
+ 			}
+-			if (syllables.length > 0 && sub.startTime >= mainEndTime - BOUNDARY_TOLERANCE_MS) break;
++			if (sub.startTime >= mainEndTime - BOUNDARY_TOLERANCE_MS && sub.startTime > mainStartTime + BOUNDARY_TOLERANCE_MS) break;
+ 			if (sub.startTime >= mainEndTime) break;
+ 			const overlapStart = Math.max(mainStartTime, sub.startTime);
+ 			const overlapEnd = Math.min(mainEndTime, sub.endTime);

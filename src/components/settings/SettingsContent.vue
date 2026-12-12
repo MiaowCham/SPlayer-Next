@@ -5,7 +5,8 @@ import { useSettingsStore } from "@/stores/settings";
 import { openExternal } from "@/utils/url";
 import { REPO_URL, REPO_NAME, APP_VERSION, IS_APPX } from "@/utils/config";
 
-const { open, initialCategory, initialHighlight, rememberCategory } = useSettingsDialog();
+const { open, initialCategory, initialHighlight, initialParentKeys, rememberCategory } =
+  useSettingsDialog();
 
 // 同步后端配置
 useSettingsStore().syncSystem();
@@ -65,7 +66,7 @@ const onSearchSelect = (categoryId: string, itemKey: string, parentKeys: string[
 const applyInitialTarget = (): void => {
   if (!settingsSchema.some((category) => category.id === initialCategory.value)) return;
   if (initialHighlight.value) {
-    onSearchSelect(initialCategory.value, initialHighlight.value);
+    onSearchSelect(initialCategory.value, initialHighlight.value, initialParentKeys.value);
     return;
   }
   activeId.value = initialCategory.value;
