@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useDeviceLatencyDialog } from "@/composables/useDeviceLatencyDialog";
 import { useMediaStore } from "@/stores/media";
 import { useSettingsStore } from "@/stores/settings";
 import { useStatusStore } from "@/stores/status";
@@ -11,6 +12,7 @@ const media = useMediaStore();
 const settings = useSettingsStore();
 const status = useStatusStore();
 const settingsDialog = useSettingsDialog();
+const deviceLatencyDialog = useDeviceLatencyDialog();
 const { immersive, requestLyricLocate } = useFullPlayer();
 
 /** 歌词偏移步长（ms） */
@@ -30,6 +32,11 @@ const hasLyric = computed(() => media.parsedLyric.length > 0);
 /** 当前歌词是否包含翻译。 */
 const hasTranslation = computed(() =>
   media.parsedLyric.some((line) => line.translatedLyric.trim().length > 0),
+);
+
+/** 当前歌词是否包含词内假名注音 */
+const hasRuby = computed(() =>
+  media.parsedLyric.some((line) => line.words.some((word) => word.ruby?.length)),
 );
 
 /** 当前歌词是否包含逐行或逐字发音。 */
@@ -152,6 +159,17 @@ const resetLyricOffset = (): void => writeOffset(0);
         >
           {{ t("common.reset") }}
         </SButton>
+        <SButton
+          type="cover"
+          variant="secondary"
+          size="tiny"
+          @click="
+            offsetPopoverOpen = false;
+            deviceLatencyDialog.show();
+          "
+        >
+          {{ t("deviceLatency.title") }}
+        </SButton>
       </div>
     </SPopover>
     <SButton
@@ -193,6 +211,18 @@ const resetLyricOffset = (): void => writeOffset(0);
               settings.lyric.showRomanization
                 ? 'player.lyricActions.hidePronunciation'
                 : 'player.lyricActions.showPronunciation',
+            )
+          "
+        />
+        <SCheckbox
+          v-model:checked="settings.lyric.showRuby"
+          size="small"
+          :disabled="!hasRuby"
+          :label="
+            t(
+              settings.lyric.showRuby
+                ? 'player.lyricActions.hideRuby'
+                : 'player.lyricActions.showRuby',
             )
           "
         />

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getPresentationTime } from "@shared/utils/presentationTime";
 import { useStatusStore } from "@/stores/status";
 import { useMediaStore } from "@/stores/media";
 import { useSettingsStore } from "@/stores/settings";
@@ -26,7 +27,8 @@ const hasLyric = computed(() => media.parsedLyric.length > 0 || media.lyricLoadi
  * 读取叠加单曲偏移后的歌词时间
  * @returns 歌词时间（毫秒）
  */
-const lyricTimeMs = (): number => getCurrentTime() + status.lyricOffsetMs;
+const lyricTimeMs = (): number =>
+  getPresentationTime(getCurrentTime(), status.lyricOffsetMs, status.deviceLatencyMs, status.speed);
 
 const pendingTrackLocate = ref(false);
 let delayedTrackLocateTimer: ReturnType<typeof setTimeout> | null = null;
@@ -77,10 +79,16 @@ const minimizeLyricSpring = computed(
 const { start: startTick, stop: stopTick } = usePlaybackTime((currentMs) => {
   if (!status.trackLoading && !media.lyricLoading) {
     if (settings.player.followLyricOnProgressDrag && progressLyricPreviewTime.value !== null) {
-      lyricRef.value?.setCurrentTime(progressLyricPreviewTime.value + status.lyricOffsetMs, true);
+      lyricRef.value?.setCurrentTime(
+        getPresentationTime(progressLyricPreviewTime.value, status.lyricOffsetMs, status.deviceLatencyMs, status.speed),
+        true,
+      );
       return;
     }
-    lyricRef.value?.setCurrentTime(currentMs + status.lyricOffsetMs, player.isSeeking());
+    lyricRef.value?.setCurrentTime(
+      getPresentationTime(currentMs, status.lyricOffsetMs, status.deviceLatencyMs, status.speed),
+      player.isSeeking(),
+    );
   }
 });
 

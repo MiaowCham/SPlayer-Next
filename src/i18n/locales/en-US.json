@@ -156,7 +156,7 @@
     "error": {
       "unsupported": "System audio capture is not supported on this platform",
       "no-device": "No audio input device found",
-      "permission-denied": "Allow SPlayer to record {source} in system settings",
+      "permission-denied": "Microphone permission denied, please grant access in system settings",
       "capture-failed": "Audio capture failed",
       "silent-input": "No sound detected, please check audio output",
       "network": "Matching service unavailable, please try again later",
@@ -379,7 +379,7 @@
     }
   },
   "login": {
-    "qrTipWaiting": "Scan the QR code with the mobile app",
+    "qrTipWaiting": "Open the app and scan the QR code",
     "qrTipScanned": "Scanned, please confirm in the app",
     "qrTipExpired": "QR code expired, refreshing",
     "qrTipDone": "Signed in",
@@ -511,7 +511,9 @@
       "showTranslation": "Show Translation",
       "hideTranslation": "Hide Translation",
       "showPronunciation": "Show Pronunciation",
-      "hidePronunciation": "Hide Pronunciation"
+      "hidePronunciation": "Hide Pronunciation",
+      "showRuby": "Show Furigana",
+      "hideRuby": "Hide Furigana"
     },
     "locateCurrentLyric": "Locate Current Lyric",
     "lyricCredit": "Written by:",
@@ -521,7 +523,7 @@
       "title": "Copy Lyrics",
       "contentLabel": "Content to copy",
       "translation": "Translation",
-      "romaji": "Romaji",
+      "romaji": "Pronunciation",
       "emptyLine": "Blank line",
       "songName": "Title",
       "artist": "Artist",
@@ -532,7 +534,7 @@
       "copy": "Copy",
       "copyRaw": "Copy original",
       "exportImage": "Export image",
-      "saved": "Saved to the selected location",
+      "saved": "Saved to Downloads",
       "fileSuffix": "Lyrics",
       "exportFailed": "Failed to export image",
       "empty": "Nothing to copy",
@@ -587,7 +589,7 @@
     "overwriteDescription": "“{filename}” already exists in this track's lyric folder. Overwrite it? The active version will not switch automatically.",
     "refreshLyric": "Refresh Lyrics",
     "openDatabase": "Open Management Panel",
-    "databaseTitle": "Manually Imported Lyrics Management",
+    "databaseTitle": "Tracks and lyrics",
     "migrateDirectory": "Migrate Lyric Folder",
     "migrateDirectoryDescription": "Move existing manually imported lyrics to \"{directory}\". Files with the same name will be replaced.",
     "importNeteaseTtml": "Import Netease TTML",
@@ -597,7 +599,7 @@
     "manageTrack": "Manage Track",
     "syncToTracks": "Sync to Other Tracks",
     "syncTitle": "Sync Custom Lyrics",
-    "searchTrackPlaceholder": "Search local or Netease tracks by title, artist, or ID",
+    "searchTrackPlaceholder": "Search tracks, artists, albums or IDs",
     "searchTrackHint": "Search and choose local or online tracks to receive these lyrics",
     "applyToTracks": "Apply to {count} Tracks",
     "syncFailed": "Failed to sync lyrics. Import a manually managed lyric for the current track first.",
@@ -674,7 +676,41 @@
       "netease": "From Netease",
       "qqmusic": "From QQ",
       "kugou": "From Kugou"
-    }
+    },
+    "tracks": "Tracks",
+    "allTracks": "All tracks",
+    "withVersions": "With local versions",
+    "withoutVersions": "Without local versions",
+    "recentFirst": "Recently updated",
+    "titleOrder": "By title",
+    "versionCount": "{count} versions",
+    "unmatched": "Unlinked track",
+    "noTracks": "No matching tracks",
+    "sources": "Lyric sources",
+    "onlineAndCached": "Online and cached",
+    "inUse": "In use",
+    "notRetrieved": "Not retrieved",
+    "retrieve": "Fetch",
+    "chooseTrack": "Choose a track to manage its lyrics",
+    "chooseVersion": "Choose a lyric version to view details",
+    "useAutomatic": "Use automatic selection",
+    "sourceDetails": "Version details",
+    "filename": "File",
+    "updatedAt": "Updated",
+    "preview": "Lyrics preview",
+    "effectPreview": "Playback preview",
+    "confirmVersion": "Use this version",
+    "moreActions": "More actions",
+    "copySource": "Copy lyric source",
+    "copyFailed": "Copy failed",
+    "previewFailed": "This version could not be parsed",
+    "pausePreview": "Pause preview",
+    "playPreview": "Play preview",
+    "translationTag": "Translation",
+    "pronunciationTag": "Pronunciation",
+    "wordTiming": "Word timing",
+    "lineTiming": "Line timing",
+    "databaseDescription": "Manage tracks, lyric sources and imported versions"
   },
   "song": {
     "unknownArtist": "Unknown Artist"
@@ -725,7 +761,7 @@
       "selected": "{count} selected",
       "invert": "Invert",
       "addToQueue": "Add to Queue",
-      "download": "Batch Download",
+      "download": "Download",
       "exit": "Exit"
     },
     "delete": {
@@ -845,7 +881,7 @@
     "clearConfirmTitle": "Clear finished tasks",
     "clearConfirmContent": "This removes all completed and failed task records from the list. Downloaded files on disk are kept. Continue?",
     "tabAll": "All",
-    "tabActive": "Queue",
+    "tabActive": "Downloading",
     "tabError": "Errors",
     "tabDone": "Completed",
     "colStatus": "Status",
@@ -985,7 +1021,7 @@
       "downloadGeneral": "Download Options",
       "downloadTags": "What to Write",
       "cache": "Cache Management",
-      "database": "Database Management",
+      "database": "Lyric Cache Management",
       "backupReset": "Backup & Reset",
       "debug": "Debug",
       "preset": "OCD Settings",
@@ -995,7 +1031,8 @@
       "kgPlatform": "KG Platform",
       "lyricExtensions": "Lyric Extensions",
       "fullPlayer": "Player",
-      "playerBackground": "Player Background"
+      "playerBackground": "Player Background",
+      "mediaStatistics": "Statistics scope"
     },
     "about": {
       "checkUpdate": "Check for Updates",
@@ -1008,7 +1045,7 @@
       "commit": "Commit",
       "date": "Date",
       "dependencies": {
-        "lyrics": "AM-style lyrics display library",
+        "lyrics": "Apple Music-style lyrics display library",
         "neteaseApi": "NCM API backup and enhancements"
       }
     },
@@ -1185,9 +1222,9 @@
       "description": "Platform priority when matching online lyrics",
       "auto": "Smart",
       "local": "Manual Import",
-      "qqmusic": "Prefer QM",
-      "kugou": "Prefer KG",
-      "netease": "Prefer NCM",
+      "qqmusic": "QM",
+      "kugou": "KG",
+      "netease": "NCM",
       "self": "Follow Self"
     },
     "lyricSourceOrder": {
@@ -1206,7 +1243,7 @@
     },
     "smartPreferOnline": {
       "label": "Auto-Upgrade Lyric Format",
-      "description": "Fetch a higher-ranked format from other platforms, replacing only when the content matches the current lyrics"
+      "description": "Fetch a higher-ranked format from other platforms when the current one is low"
     },
     "preferPluginLyric": {
       "label": "Prefer Plugin Lyrics",
@@ -1228,37 +1265,37 @@
       "description": "Restores Kangxi radicals, CJK compatibility ideographs and other visually identical variant codepoints to standard Han characters to avoid missing font glyphs"
     },
     "cjkTransform": {
-      "label": "Chinese Conversion",
-      "description": "Convert lyric text between Simplified and Traditional Chinese or Japanese Kanji",
-      "none": "Off",
-      "s2t": "Simplified → Traditional",
-      "t2s": "Traditional → Simplified",
-      "s2tw": "Simplified → Traditional (Taiwan)",
-      "tw2s": "Traditional (Taiwan) → Simplified",
-      "s2twp": "Simplified → Traditional (Taiwan)",
-      "tw2sp": "Traditional (Taiwan) → Simplified",
-      "s2hk": "Simplified → Traditional (Hong Kong)",
-      "hk2s": "Traditional (Hong Kong) → Simplified",
-      "t2tw": "Traditional → Traditional (Taiwan)",
-      "tw2t": "Traditional (Taiwan) → Traditional",
-      "t2hk": "Traditional → Traditional (Hong Kong)",
-      "hk2t": "Traditional (Hong Kong) → Traditional",
-      "jp2t": "Japanese Shinjitai → Traditional",
-      "t2jp": "Traditional → Japanese Shinjitai"
+      "label": "Lyric Text Conversion",
+      "description": "Converts lyric text with OpenCC; legacy values are migrated to the Chinese script preference",
+      "none": "No Conversion",
+      "s2t": "Simplified to Traditional",
+      "t2s": "Traditional to Simplified",
+      "s2tw": "Simplified to Taiwan Traditional",
+      "tw2s": "Taiwan Traditional to Simplified",
+      "s2twp": "Simplified to Taiwan Traditional with Phrases",
+      "tw2sp": "Taiwan Traditional to Simplified with Phrases",
+      "s2hk": "Simplified to Hong Kong Traditional",
+      "hk2s": "Hong Kong Traditional to Simplified",
+      "t2tw": "Traditional to Taiwan Traditional",
+      "tw2t": "Taiwan Traditional to Traditional",
+      "t2hk": "Traditional to Hong Kong Traditional",
+      "hk2t": "Hong Kong Traditional to Traditional",
+      "jp2t": "Japanese Shinjitai to Traditional",
+      "t2jp": "Traditional to Japanese Shinjitai"
     },
     "enableOnlineTTMLLyric": {
       "label": "Enable Online TTML Lyrics",
-      "description": "Fetch lyrics from AMLL TTML DB. Supports word-level timing, translation, and romanization."
+      "description": "Fetch lyrics from AMLL TTML DB. Supports word-level timing, translation, and pronunciation."
     },
     "amllDbServer": {
       "label": "AMLL TTML DB Server",
       "description": "Make sure the URL is correct, otherwise lyric fetch will fail",
-      "placeholder": "Leave empty to use the official API",
+      "placeholder": "Enter AMLL TTML DB URL",
       "warning": "If you do not know what this does, please leave it as default",
-      "hint": "Leave empty to use the official AMLL API; a mirror URL must contain %s",
-      "placeholders": "%s is the song ID (required), %p is the platform path (optional)",
+      "hint": "URL must be valid and contain the required placeholders",
+      "placeholders": "%p is the platform path, %s is the song ID",
       "docsHint": "More info at",
-      "invalid": "Invalid URL — %s placeholder missing"
+      "invalid": "Invalid URL — required placeholders missing"
     },
     "enableAppleMusicTTMLLyric": {
       "label": "Enable Apple Music TTML Lyrics",
@@ -1420,7 +1457,7 @@
       "restartRequiredTitle": "Restart Required",
       "restartRequiredContent": "This setting requires an app restart. Save and relaunch now?",
       "testChannelTitle": "Switch to a Test Channel",
-      "testChannelContent": "Beta and Nightly channels receive test releases early. Nightly releases may be highly unstable. Switch anyway?",
+      "testChannelContent": "Beta and Alpha channels receive test releases early. Alpha releases may be highly unstable. Switch anyway?",
       "kugouLoginVersionTitle": "Switch KG Login Version",
       "kugouLoginVersionContent": "After switching, the current credentials will not match the new version. You must log out and scan the QR code again, or VIP privileges and high-quality playback will stop working. Switch anyway?",
       "exclusiveModeTitle": "Switch to Exclusive Mode",
@@ -1552,8 +1589,8 @@
       "description": "Prefer Chinese or English when a translation for the app language is unavailable"
     },
     "showRomanization": {
-      "label": "Show Line Romanization",
-      "description": "Display romanized lyrics for each line"
+      "label": "Show Line Pronunciation",
+      "description": "Display pronunciation for each lyric line"
     },
     "amllShowLineRomanization": {
       "label": "Show Line Pronunciation",
@@ -1572,8 +1609,8 @@
       "description": "Calculate each word-pronunciation mask from its own text, including when pronunciation is the main lyric; excludes layout whitespace"
     },
     "showRuby": {
-      "label": "Show Ruby",
-      "description": "Display ruby annotation text (furigana/pinyin) above words"
+      "label": "Show Furigana",
+      "description": "Show ruby readings above lyric words, independently of word pronunciation"
     },
     "showWordRomanization": {
       "label": "Show Word Romanization",
@@ -1883,7 +1920,7 @@
       "description": "Hide confirmed Mandarin pinyin matching the lyrics. Keep Cantonese and other pronunciations, including uncertain cases."
     },
     "playerBgType": {
-      "label": "Background Style",
+      "label": "Player Background",
       "description": "Background type of the full-screen player",
       "blur": "Blur",
       "solid": "Solid",
@@ -1901,7 +1938,7 @@
     },
     "playerBgFlowSpeed": {
       "label": "Flow Speed",
-      "description": "Animation flow speed of the fluid background"
+      "description": "Animation flow speed of dynamic backgrounds"
     },
     "playerBgRenderScale": {
       "label": "Render Scale",
@@ -1909,15 +1946,15 @@
     },
     "playerBgFps": {
       "label": "Frame Rate",
-      "description": "Render frame rate of the fluid background; higher is smoother but heavier"
+      "description": "Render frame rate of dynamic backgrounds; higher is smoother but heavier"
     },
     "playerBgFreezeOnPause": {
       "label": "Freeze When Paused",
-      "description": "Stop the fluid background animation while playback is paused"
+      "description": "Stop dynamic background motion while playback is paused"
     },
     "playerBgBeat": {
       "label": "Beat Pulse",
-      "description": "Make the fluid background pulse with the low-frequency beat of the music"
+      "description": "Make dynamic backgrounds pulse with low-frequency beats (not available in Classic)"
     },
     "coverLayout": {
       "label": "Cover Layout",
@@ -1927,7 +1964,7 @@
     },
     "coverLyricRatio": {
       "label": "Cover/Lyrics Ratio",
-      "description": "Width ratio between cover and lyric areas in the classic layout"
+      "description": "Width ratio between cover and lyric areas in Now Playing"
     },
     "themeMode": {
       "label": "Theme Mode",
@@ -2126,14 +2163,14 @@
       }
     },
     "qmAccount": {
-      "label": "QM Account"
+      "label": "QQ Music Account"
     },
     "kgAccount": {
-      "label": "KG Account"
+      "label": "Kugou Music Account"
     },
     "platformLogin": {
       "title": "Log in to {name} Account",
-      "desc": "Log in to use this platform’s music features",
+      "desc": "Log in to retrieve playback streams directly from the platform",
       "loginWeb": "Web Login",
       "loginQr": "QR Login",
       "loginQrQQ": "QQ QR Login",
@@ -2143,7 +2180,7 @@
       "logout": "Log Out",
       "logoutTitle": "Log Out from {name}",
       "logoutConfirm": "Are you sure you want to log out of current {name} account ({user})?",
-      "cookieTitle": "{name} Cookie Login",
+      "cookieTitle": "Set {name} Cookie",
       "cookiePlaceholder": "Please enter Cookie",
       "toast": {
         "loginSuccess": "{name} login successful: {user}",
@@ -2359,16 +2396,16 @@
       "label": "Reset Settings",
       "description": "Restore all settings to defaults. Playlists and local library are not affected.",
       "button": "Reset",
-      "confirmTitle": "Reset settings and relaunch?",
-      "confirmDesc": "System settings, interface preferences and theme will be restored to their defaults, and the app will relaunch.",
+      "confirmTitle": "Reset settings?",
+      "confirmDesc": "All settings will be restored to their defaults. This cannot be undone.",
       "done": "Settings have been reset"
     },
     "resetAll": {
       "label": "Clear All Data",
       "description": "Wipe all playlists, sign-in state and caches, then reset settings",
       "button": "Clear",
-      "confirmTitle": "Clear all data and relaunch?",
-      "confirmDesc": "All playlists, sign-in state and caches will be wiped, settings will be reset, and the app will relaunch. This cannot be undone.",
+      "confirmTitle": "Clear all data?",
+      "confirmDesc": "All playlists, sign-in state and caches will be wiped and settings reset. This cannot be undone.",
       "done": "All data has been cleared"
     },
     "pluginImport": {
@@ -2489,8 +2526,8 @@
       "description": "Inspect cache usage and clear it"
     },
     "dbCacheManager": {
-      "label": "Database Manager",
-      "description": "Inspect database usage and clear it"
+      "label": "Lyric Cache Management",
+      "description": "Inspect lyric cache usage and clear it"
     },
     "cacheDir": {
       "label": "Cache Directory",
@@ -2575,7 +2612,7 @@
     },
     "downloadEmbedMeta": {
       "label": "Embed Metadata",
-      "description": "Write title, artist, album, track/disc number, year, genre, etc. into file tags"
+      "description": "Write title, artist, and album into file tags"
     },
     "downloadEmbedLyric": {
       "label": "Embed Lyrics",
@@ -2593,7 +2630,7 @@
     },
     "downloadSaveTtml": {
       "label": "Also Save as TTML",
-      "description": "Export an extra TTML file containing original, translation and romanization in one file"
+      "description": "Export an extra TTML file containing original, translation and pronunciation in one file"
     },
     "cacheCategoryClear": {
       "label": "Clear",
@@ -2608,11 +2645,11 @@
       "confirmDesc": "All file caches above will be deleted and regenerated on next use. This cannot be undone."
     },
     "dbClearAll": {
-      "label": "Clear Database Caches",
+      "label": "Clear Lyric Cache",
       "description": "Wipe lyric and matching caches stored in the database. Your local library and account data are not affected.",
       "button": "Clear All",
-      "confirmTitle": "Clear all database caches?",
-      "confirmDesc": "All database caches above will be cleared. This cannot be undone."
+      "confirmTitle": "Clear all lyric caches?",
+      "confirmDesc": "All lyric and matching caches above will be cleared. This cannot be undone."
     },
     "managedLyrics": {
       "label": "Manually Imported Lyrics",
@@ -2737,6 +2774,18 @@
     "motionCoverSizeLimit": {
       "label": "Animated Cover Cache Limit",
       "description": "Least recently played covers are removed when the limit is exceeded"
+    },
+    "deviceLatency": {
+      "label": "Device latency",
+      "description": "Set output latency per device and apply it automatically on switching"
+    },
+    "localMediaEnabled": {
+      "label": "Enable local media",
+      "description": "Show Library, Artists, Albums and Folders in the sidebar"
+    },
+    "includeRemoteStats": {
+      "label": "Include platforms and streaming in statistics",
+      "description": "Include played platform and streaming tracks and synced streaming libraries. Turning this off shows local statistics and keeps playback history"
     }
   },
   "collection": {
@@ -2829,8 +2878,8 @@
     "unknown": "Unknown",
     "less": "Less",
     "more": "More",
-    "audioQuality": "Audio Formats",
-    "formatCount": "{count} formats",
+    "audioQuality": "Format and quality",
+    "formatCount": "{count} format and quality groups",
     "losslessRatio": "Lossless",
     "trackUnit": "tracks",
     "listeningHours": "Listening Hours",
@@ -2888,5 +2937,21 @@
       "discNumber": "Disc No.",
       "lyrics": "Embedded Lyrics"
     }
+  },
+  "deviceLatency": {
+    "title": "Device latency",
+    "manage": "Manage device latency",
+    "description": "Compensate for output latency such as Bluetooth, independently of each song’s lyric offset",
+    "default": "Default latency",
+    "defaultHint": "Used by devices without an override, in milliseconds; defaults to 0",
+    "devices": "Devices",
+    "current": "Current",
+    "inherit": "Default",
+    "custom": "Custom",
+    "disconnected": "Disconnected device",
+    "noDevices": "No output devices available",
+    "effective": "Current latency: {value} ms",
+    "refresh": "Refresh devices",
+    "refreshFailed": "Failed to refresh output devices"
   }
 }
