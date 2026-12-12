@@ -8,8 +8,8 @@ import { useTimeFormat } from "@/composables/useTimeFormat";
 import { useProgressLyric } from "@/composables/useProgressLyric";
 import * as player from "@/core/player";
 import { volumeGainToPosition, volumePositionToGain } from "@/utils/volume";
+import { isLosslessQuality } from "@/utils/quality";
 import { getValidArtists } from "@shared/utils/track";
-import { getQualityLabel, isLosslessQuality } from "@/utils/quality";
 import {
   canNavigateToResource,
   navigateToResource,
@@ -77,7 +77,7 @@ const onSeekDragEnd = (value: number): void => {
 <template>
   <div class="w-full flex flex-col gap-[1.6vh] text-[max(2vh,14px)]">
     <!-- 标题与歌手 -->
-    <div class="flex items-center gap-3 leading-[1.25em]">
+    <div class="flex items-center gap-1 leading-[1.25em]">
       <div class="flex-1 min-w-0">
         <SMarquee fit class="max-w-full font-medium tracking-[0.4px] text-cover/90">
           {{ displayTrack?.title }}
@@ -146,41 +146,29 @@ const onSeekDragEnd = (value: number): void => {
         <span class="text-cover/50 cursor-pointer select-none" @click="toggleTimeFormat">
           {{ timeDisplay[0] }}
         </span>
-        <span
-          v-if="quality || status.transitioning"
-          class="inline-grid place-items-center overflow-hidden px-1.5 py-0.5 rounded-[4px] text-[max(1.5vh,13px)] leading-none text-cover/80 transition-colors duration-200"
-          :class="status.transitioning ? 'cursor-default' : 'cursor-pointer bg-cover/15'"
-          @click="!status.transitioning && (status.audioInfoOpen = true)"
-        >
-          <span
-            class="[grid-area:1/1] flex items-center gap-1 transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none"
-            :class="status.transitioning ? 'opacity-0 -translate-y-1' : 'opacity-100 translate-y-0'"
-            :aria-hidden="status.transitioning"
-          >
-            <template v-if="quality">
-              <IconSpLossless v-if="isLosslessQuality(quality)" class="text-[1.2em]" />
-              {{ getQualityLabel(quality) }}
+        <div v-if="quality || status.transitioning" class="inline-grid place-items-center">
+          <QualityControl v-if="quality && !status.transitioning" cover>
+            <template #trigger="{ label }">
+              <span
+                class="inline-flex cursor-pointer items-center gap-1 rounded-[4px] bg-cover/15 px-1.5 py-0.5 text-[max(1.5vh,13px)] leading-none text-cover/80 transition-colors hover:bg-cover/20"
+              >
+                <IconSpLossless v-if="isLosslessQuality(quality)" class="text-[1.2em]" />
+                {{ label }}
+              </span>
             </template>
-          </span>
-          <Transition
-            enter-active-class="transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none"
-            leave-active-class="transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none"
-            enter-from-class="opacity-0 translate-y-1"
-            leave-to-class="opacity-0 translate-y-1"
+          </QualityControl>
+          <span
+            v-else-if="status.transitioning"
+            class="apple-transition-shine whitespace-nowrap rounded-[4px] bg-cover/15 px-1.5 py-0.5 text-[max(1.5vh,13px)] leading-none text-cover/80"
+            role="status"
           >
-            <span
-              v-if="status.transitioning"
-              class="apple-transition-shine [grid-area:1/1] whitespace-nowrap"
-              role="status"
-            >
-              {{
-                status.transitionMode === "automix"
-                  ? t("player.automixing")
-                  : t("player.transitioning")
-              }}
-            </span>
-          </Transition>
-        </span>
+            {{
+              status.transitionMode === "automix"
+                ? t("player.automixing")
+                : t("player.transitioning")
+            }}
+          </span>
+        </div>
         <span v-else />
         <span class="text-right text-cover/50 cursor-pointer select-none" @click="toggleTimeFormat">
           {{ timeDisplay[1] }}
@@ -194,7 +182,9 @@ const onSeekDragEnd = (value: number): void => {
         variant="ghost"
         circle
         size="auto"
-        class="w-[18%] aspect-square"
+        class="w-[18%] aspect-square hover:!bg-transparent"
+        :class="!fmMode && !heartMode && shuffleMode === 'off' ? 'opacity-45' : 'opacity-100'"
+        :aria-label="t(shuffleMode === 'on' ? 'player.shuffleMode.on' : 'player.shuffleMode.off')"
         @click="
           fmMode
             ? player.dislikeFmTrack()
@@ -203,12 +193,8 @@ const onSeekDragEnd = (value: number): void => {
               : player.toggleShuffleMode()
         "
       >
-        <IconLucideHeartOff v-if="fmMode" class="size-[clamp(18px,2.4vh,30px)]" />
-        <IconSpHeartMode v-else-if="heartMode" class="size-[clamp(18px,2.4vh,30px)]" />
-        <IconSpAmShuffleActive
-          v-else-if="shuffleMode === 'on'"
-          class="size-[clamp(26px,4vh,48px)]"
-        />
+        <IconLucideHeartOff v-if="fmMode" class="size-[clamp(26px,4vh,48px)]" />
+        <IconSpHeartMode v-else-if="heartMode" class="size-[clamp(26px,4vh,48px)]" />
         <IconSpAmShuffle v-else class="size-[clamp(26px,4vh,48px)]" />
       </SButton>
       <SButton
@@ -216,7 +202,7 @@ const onSeekDragEnd = (value: number): void => {
         variant="ghost"
         circle
         size="auto"
-        class="w-[18%] aspect-square"
+        class="w-[18%] aspect-square hover:!bg-transparent"
         :disabled="!hasTrack || fmMode"
         @click="player.prevTrack()"
       >
@@ -227,7 +213,7 @@ const onSeekDragEnd = (value: number): void => {
         variant="ghost"
         circle
         size="auto"
-        class="w-[18%] aspect-square"
+        class="w-[18%] aspect-square hover:!bg-transparent"
         :disabled="!hasTrack && !isLoading"
         @click="player.togglePlay()"
       >
@@ -242,7 +228,7 @@ const onSeekDragEnd = (value: number): void => {
         variant="ghost"
         circle
         size="auto"
-        class="w-[18%] aspect-square"
+        class="w-[18%] aspect-square hover:!bg-transparent"
         :disabled="!hasTrack"
         @click="player.nextTrack()"
       >
@@ -253,14 +239,18 @@ const onSeekDragEnd = (value: number): void => {
         variant="ghost"
         circle
         size="auto"
-        class="w-[18%] aspect-square"
+        class="w-[18%] aspect-square hover:!bg-transparent"
+        :class="fmMode || repeatMode === 'off' ? 'opacity-45' : 'opacity-100'"
         :disabled="fmMode"
+        :aria-label="t(`player.repeatMode.${repeatMode}`)"
         @click="player.cycleRepeatMode()"
       >
-        <IconLucideInfinity v-if="fmMode" class="size-[clamp(18px,2.4vh,30px)]" />
-        <IconSpAmRepeatOnePlain v-else-if="repeatMode === 'one'" class="size-[clamp(26px,4vh,48px)]" />
-        <IconSpAmRepeatActive v-else-if="repeatMode === 'list'" class="size-[clamp(26px,4vh,48px)]" />
-        <IconSpAmPlayOrder v-else class="size-[clamp(26px,4vh,48px)]" />
+        <IconLucideInfinity v-if="fmMode" class="size-[clamp(26px,4vh,48px)]" />
+        <IconSpAmRepeatOnePlain
+          v-else-if="repeatMode === 'one'"
+          class="size-[clamp(26px,4vh,48px)]"
+        />
+        <IconSpAmRepeat v-else class="size-[clamp(26px,4vh,48px)]" />
       </SButton>
     </div>
     <!-- 音量 -->

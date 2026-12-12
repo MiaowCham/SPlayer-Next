@@ -103,18 +103,14 @@ const toggleLyric = (): void => {
           variant="text"
           size="auto"
           circle
-          class="size-10 !p-0"
-          :class="
-            isTranslateActive
-              ? '!text-cover/85 hover:!text-cover'
-              : '!text-cover/70 hover:!text-cover'
-          "
+          class="size-9 !p-0 hover:!bg-transparent"
+          :class="isTranslateActive ? '!text-cover/85' : '!text-cover/70'"
           :disabled="!hasLyric"
           :aria-label="t('player.appleMenu.lyricDisplay')"
           :title="t('player.appleMenu.lyricDisplay')"
         >
-          <IconSpAmTranslateActive v-if="isTranslateActive" class="size-10" />
-          <IconSpAmTranslate v-else class="size-6" />
+          <IconSpAmTranslateOfficialCircleActive v-if="isTranslateActive" class="size-7.5" />
+          <IconSpAmTranslateOfficial v-else class="size-6" />
         </SButton>
       </template>
       <div class="flex min-w-40 flex-col gap-3">
@@ -187,7 +183,6 @@ const toggleLyric = (): void => {
       :class="lyricVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'"
     >
       <PlayerLyric :visible="lyricVisible" />
-      <LyricActions />
     </div>
     <!-- 播放队列 -->
     <div
@@ -218,7 +213,7 @@ const toggleLyric = (): void => {
   <!-- 右下角开关 -->
   <div
     data-player-layout="bottom-bar"
-    class="absolute bottom-4 right-5 z-10 flex items-center gap-3"
+    class="absolute bottom-4 right-5 z-10 flex items-center gap-1.5"
     @mouseenter="onBarEnter"
     @mouseleave="onBarLeave"
   >
@@ -227,17 +222,15 @@ const toggleLyric = (): void => {
       variant="text"
       size="auto"
       circle
-      class="size-10 !p-0"
-      :class="
-        lyricVisible ? '!text-cover/85 hover:!text-cover' : '!text-cover/70 hover:!text-cover'
-      "
+      class="size-9 !p-0 hover:!bg-transparent"
+      :class="lyricVisible ? '!text-cover/85' : '!text-cover/70'"
       :aria-label="t('player.appleMenu.lyrics')"
       :aria-pressed="lyricVisible"
       :disabled="!hasLyric"
       @click="toggleLyric"
     >
-      <IconSpAmLyricsCircleActive v-if="lyricVisible" class="size-10" />
-      <IconSpAmLyrics v-else class="size-7" />
+      <IconSpAmLyricsCircleActive v-if="lyricVisible" class="size-7.5" />
+      <IconSpAmLyrics v-else class="size-6" />
     </SButton>
     <!-- FM模式下无播放列表，应禁用此按钮 -->
     <SButton
@@ -246,18 +239,14 @@ const toggleLyric = (): void => {
       variant="text"
       size="auto"
       circle
-      class="size-10 !p-0"
-      :class="
-        status.fullQueueOpen
-          ? '!text-cover/85 hover:!text-cover'
-          : '!text-cover/70 hover:!text-cover'
-      "
+      class="size-9 !p-0 hover:!bg-transparent"
+      :class="status.fullQueueOpen ? '!text-cover/85' : '!text-cover/70'"
       :aria-label="t('player.appleMenu.queue')"
       :aria-pressed="status.fullQueueOpen"
       @click="status.fullQueueOpen = !status.fullQueueOpen"
     >
-      <IconSpAmPlaylistCircleActive v-if="status.fullQueueOpen" class="size-10" />
-      <IconSpAmPlaylist v-else class="size-7" />
+      <IconSpAmPlaylistCircleActive v-if="status.fullQueueOpen" class="size-7.5" />
+      <IconSpAmPlaylist v-else class="size-6" />
     </SButton>
   </div>
 </template>

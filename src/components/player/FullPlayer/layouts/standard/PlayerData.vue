@@ -151,14 +151,6 @@ const showLosslessIcon = computed(() => {
   return level === "hi-res" || level === "lossless";
 });
 
-/** 声道描述 */
-const channelText = computed(() => {
-  const ch = quality.value?.channels ?? 0;
-  if (ch === 2) return t("quality.stereo");
-  if (ch === 1) return t("quality.mono");
-  return t("quality.multiChannel");
-});
-
 /** 当前展示内容的自动生成来源 */
 const generatedLyricLabels = computed(() => {
   const labels: string[] = [];
@@ -274,28 +266,7 @@ const alignItems = computed(() => {
               {{ t("settings.songLevel.switchHint") }}
             </div>
             <div v-if="quality" class="mt-2 pt-2 border-t border-t-solid border-t-white/10 text-xs">
-              <div class="flex flex-col gap-1.5 text-cover/70">
-                <div class="flex justify-between gap-4">
-                  <span class="text-cover/40">{{ t("quality.codec") }}</span>
-                  <span>{{ quality.codec.toUpperCase() }}</span>
-                </div>
-                <div class="flex justify-between gap-4">
-                  <span class="text-cover/40">{{ t("quality.sampleRate") }}</span>
-                  <span>{{ (quality.sampleRate / 1000).toFixed(1) }} kHz</span>
-                </div>
-                <div v-if="quality.bitsPerSample > 0" class="flex justify-between gap-4">
-                  <span class="text-cover/40">{{ t("quality.bitDepth") }}</span>
-                  <span>{{ quality.bitsPerSample }} bit</span>
-                </div>
-                <div class="flex justify-between gap-4">
-                  <span class="text-cover/40">{{ t("quality.bitRate") }}</span>
-                  <span>{{ Math.round(quality.bitRate / 1000) }} kbps</span>
-                </div>
-                <div class="flex justify-between gap-4">
-                  <span class="text-cover/40">{{ t("quality.channels") }}</span>
-                  <span>{{ channelText }} · {{ quality.channels }}</span>
-                </div>
-              </div>
+              <QualityDetails :quality="quality" />
             </div>
           </div>
         </template>
@@ -319,28 +290,7 @@ const alignItems = computed(() => {
         </template>
         <div v-if="quality" class="min-w-48 text-xs">
           <div class="font-medium text-sm mb-2 text-cover">{{ t("quality.details") }}</div>
-          <div class="flex flex-col gap-1.5 text-cover/70">
-            <div class="flex justify-between">
-              <span class="text-cover/40">{{ t("quality.codec") }}</span>
-              <span>{{ quality.codec.toUpperCase() }}</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-cover/40">{{ t("quality.sampleRate") }}</span>
-              <span>{{ (quality.sampleRate / 1000).toFixed(1) }} kHz</span>
-            </div>
-            <div v-if="quality.bitsPerSample > 0" class="flex justify-between">
-              <span class="text-cover/40">{{ t("quality.bitDepth") }}</span>
-              <span>{{ quality.bitsPerSample }} bit</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-cover/40">{{ t("quality.bitRate") }}</span>
-              <span>{{ Math.round(quality.bitRate / 1000) }} kbps</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-cover/40">{{ t("quality.channels") }}</span>
-              <span>{{ channelText }} · {{ quality.channels }}</span>
-            </div>
-          </div>
+          <QualityDetails :quality="quality" />
         </div>
       </SPopover>
       <SPopover side="top" :side-offset="8" cover trigger="hover">

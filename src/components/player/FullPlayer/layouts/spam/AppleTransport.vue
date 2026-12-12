@@ -66,7 +66,7 @@ const onVolumeWheel = (e: WheelEvent): void => {
         @drag-end="emit('seek', $event)"
       />
       <div
-        class="mt-1 grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-xs font-medium tabular-nums text-cover/60"
+        class="mt-1.5 h-[1.5em] grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-[max(1.5vh,13px)] font-medium tabular-nums text-cover/60"
       >
         <button
           type="button"
@@ -90,9 +90,11 @@ const onVolumeWheel = (e: WheelEvent): void => {
         type="cover"
         variant="ghost"
         circle
+        :size="44"
+        class="hover:!bg-transparent"
         :class="
           !status.fmMode && !status.heartMode && status.shuffleMode === 'off'
-            ? 'opacity-45 hover:opacity-80'
+            ? 'opacity-45'
             : 'opacity-100'
         "
         :aria-label="
@@ -110,6 +112,8 @@ const onVolumeWheel = (e: WheelEvent): void => {
         type="cover"
         variant="ghost"
         circle
+        :size="44"
+        class="hover:!bg-transparent"
         :disabled="!hasTrack || status.fmMode"
         :aria-label="t('player.prev')"
         @click="player.prevTrack()"
@@ -118,9 +122,9 @@ const onVolumeWheel = (e: WheelEvent): void => {
       </SButton>
       <SButton
         type="cover"
-        variant="ghost"
+        variant="secondary"
         circle
-        :size="48"
+        :size="44"
         :loading="status.isLoading"
         :disabled="!hasTrack && !status.isLoading"
         :aria-label="t(status.isPlaying ? 'player.appleMenu.pause' : 'songList.context.play')"
@@ -137,6 +141,8 @@ const onVolumeWheel = (e: WheelEvent): void => {
         type="cover"
         variant="ghost"
         circle
+        :size="44"
+        class="hover:!bg-transparent"
         :disabled="!hasTrack"
         :aria-label="t('player.next')"
         @click="player.nextTrack()"
@@ -147,8 +153,9 @@ const onVolumeWheel = (e: WheelEvent): void => {
         type="cover"
         variant="ghost"
         circle
-        :disabled="status.fmMode"
-        :class="status.fmMode ? 'opacity-40' : 'opacity-100'"
+        :size="44"
+        class="hover:!bg-transparent"
+        :class="status.fmMode || status.repeatMode === 'off' ? 'opacity-45' : 'opacity-100'"
         :aria-label="t(`player.repeatMode.${status.repeatMode}`)"
         :title="status.fmMode ? undefined : t(`player.repeatMode.${status.repeatMode}`)"
         @click="player.cycleRepeatMode()"
@@ -156,17 +163,16 @@ const onVolumeWheel = (e: WheelEvent): void => {
         <template #icon>
           <IconLucideInfinity v-if="status.fmMode" />
           <IconLucideRepeat1 v-else-if="status.repeatMode === 'one'" />
-          <IconSpPlayOrder v-else-if="status.repeatMode === 'off'" />
           <IconLucideRepeat v-else />
         </template>
       </SButton>
     </div>
-    <div class="flex items-center gap-2 text-cover/60" @wheel.prevent="onVolumeWheel">
+    <div class="mt-[0.8vh] flex items-center gap-2 text-cover/60" @wheel.prevent="onVolumeWheel">
       <SButton
         type="cover"
         variant="ghost"
         circle
-        size="tiny"
+        size="small"
         :aria-label="t('player.appleMenu.volume')"
         @click="toggleMute"
       >
@@ -191,7 +197,7 @@ const onVolumeWheel = (e: WheelEvent): void => {
         type="cover"
         variant="ghost"
         circle
-        size="tiny"
+        size="small"
         :aria-label="t('player.appleMenu.volume')"
         @click="player.setVolume(1)"
       >

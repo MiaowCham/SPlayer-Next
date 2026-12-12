@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { useDeviceLatencyDialog } from "@/composables/useDeviceLatencyDialog";
 import { useMediaStore } from "@/stores/media";
 import { useSettingsStore } from "@/stores/settings";
 import { useStatusStore } from "@/stores/status";
 import { useSettingsDialog } from "@/settings/useSettingsDialog";
+import { resolveDelayStep } from "@/utils/delayStep";
 import { formatLyricOffset } from "@/utils/time";
 import { useFullPlayer } from "../context";
 
@@ -12,11 +12,7 @@ const media = useMediaStore();
 const settings = useSettingsStore();
 const status = useStatusStore();
 const settingsDialog = useSettingsDialog();
-const deviceLatencyDialog = useDeviceLatencyDialog();
 const { immersive, requestLyricLocate } = useFullPlayer();
-
-/** 歌词偏移步长（ms） */
-const LYRIC_OFFSET_STEP = 500;
 
 /** 偏移弹层是否打开；打开期间按钮组保持可见 */
 const offsetPopoverOpen = ref(false);
@@ -77,23 +73,10 @@ const writeOffset = (offsetMs: number): void => {
   window.api.nowPlaying.setLyricOffset(id, offsetMs);
 };
 
-/** 弹层里直接编辑（ms） */
-const offsetInputMs = computed<number | null>({
-  get: () => songOffset.value,
-  set: (val) => writeOffset(val ?? 0),
-});
-
-const getOffsetStep = (event: MouseEvent): number => {
-  if (event.ctrlKey) return 50;
-  if (event.shiftKey) return 250;
-  return LYRIC_OFFSET_STEP;
-};
-
 const advanceLyric = (event: MouseEvent): void =>
-  writeOffset(songOffset.value + getOffsetStep(event));
+  writeOffset(songOffset.value + resolveDelayStep(event));
 const delayLyric = (event: MouseEvent): void =>
-  writeOffset(songOffset.value - getOffsetStep(event));
-const resetLyricOffset = (): void => writeOffset(0);
+  writeOffset(songOffset.value - resolveDelayStep(event));
 </script>
 
 <template>
@@ -152,39 +135,13 @@ const resetLyricOffset = (): void => writeOffset(0);
           </span>
         </div>
       </template>
-      <div class="flex flex-col gap-2 w-44">
-        <h4 class="m-0 text-sm font-medium leading-tight text-cover">
-          {{ t("player.lyricOffset.title") }}
-        </h4>
-        <p class="m-0 text-xs text-cover/60">{{ t("player.lyricOffset.hint") }}</p>
-        <SNumberInput
-          v-model="offsetInputMs"
-          :step="1"
-          size="small"
-          unit="ms"
-          placeholder="0"
-          cover
-        />
-        <SButton
-          type="cover"
-          variant="secondary"
-          size="tiny"
-          :disabled="songOffset === 0"
-          @click="resetLyricOffset"
-        >
-          {{ t("common.reset") }}
-        </SButton>
-        <SButton
-          type="cover"
-          variant="secondary"
-          size="tiny"
-          @click="
-            offsetPopoverOpen = false;
-            deviceLatencyDialog.show();
-          "
-        >
-          {{ t("deviceLatency.title") }}
-        </SButton>
+      <div class="flex flex-col gap-2 w-52">
+        <LyricDelayPanel @request-close="offsetPopoverOpen = false" />
+        <SDivider class="!my-0.5 !bg-cover/15" />
+        <span class="text-xs font-medium text-cover/70">
+          {{ t("settings.outputDevice.label") }}
+        </span>
+        <OutputDeviceList />
       </div>
     </SPopover>
     <SButton

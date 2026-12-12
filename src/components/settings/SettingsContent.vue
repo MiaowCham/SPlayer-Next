@@ -33,6 +33,7 @@ const { t } = useI18n();
 const activeId = ref(resolveCategoryId(initialCategory.value));
 const highlightKey = ref<string>();
 const scrollRef = ref<HTMLElement>();
+const scrolled = ref(false);
 const isSearchActive = ref(false);
 const sectionPath = shallowRef<SettingSection[]>([]);
 const activeCategory = computed(() =>
@@ -83,6 +84,14 @@ const openSection = (path: SettingSection[]): void => {
   highlightKey.value = undefined;
   clearTimeout(highlightTimer);
   scrollRef.value?.scrollTo({ top: 0 });
+  scrolled.value = false;
+};
+
+/**
+ * 跟踪内容区滚动状态，驱动顶部渐变遮罩
+ */
+const onScroll = (): void => {
+  scrolled.value = (scrollRef.value?.scrollTop ?? 0) > 2;
 };
 
 /**
@@ -175,20 +184,18 @@ watch(
     </div>
 
     <!-- 右侧 -->
-    <div
-      ref="scrollRef"
-      class="flex-1 overflow-y-auto [scrollbar-gutter:stable] bg-surface py-6 px-8"
-    >
-      <div
-        v-if="activeCategory"
-        :key="`${activeCategory.id}:${activeSection?.id ?? ''}`"
-        class="animate-fade-in"
-      >
-        <nav
-          v-if="sectionPath.length"
-          class="mb-4 flex flex-wrap items-center gap-1.5 px-1 text-lg font-semibold"
-        >
+    <div class="flex-1 min-w-0 flex flex-col bg-surface">
+      <div v-if="activeCategory" class="shrink-0 px-8 pt-6 pb-3">
+        <nav class="flex flex-wrap items-center gap-1.5 px-1 text-lg font-semibold">
+          <span
+            v-if="!sectionPath.length"
+            class="flex items-center gap-2 text-on-surface"
+            aria-current="page"
+          >
+            {{ t(`settings.group.${activeCategory.id}`) }}
+          </span>
           <button
+            v-else
             type="button"
             class="cursor-pointer border-0 bg-transparent p-0 font-semibold text-on-surface-variant/65 transition-colors hover:text-on-surface"
             @click="openSection([])"
@@ -218,82 +225,95 @@ watch(
             </span>
           </template>
         </nav>
-        <SettingsSection
-          v-if="activeSection?.items.length"
-          :key="activeSection.id"
-          :section="activeSection"
-          :highlight-key="highlightKey"
-          hide-header
-        />
-        <component
-          :is="activeCategory.component"
-          v-if="!activeSection && activeCategory.component"
-          :highlight-key="highlightKey"
-        />
-        <h3
-          v-if="!activeSection && !activeCategory.component"
-          class="flex items-center gap-2 text-lg font-semibold text-on-surface mb-4 px-1"
-        >
-          <span class="w-0.75 h-4 rounded-full bg-primary" />
-          {{ t(`settings.group.${activeCategory.id}`) }}
-        </h3>
-        <component
-          :is="activeCategory.headerComponent"
-          v-if="!activeSection && !activeCategory.component && activeCategory.headerComponent"
-          class="mb-5"
+      </div>
+      <div class="relative flex-1 min-h-0">
+        <div
+          v-show="scrolled"
+          class="pointer-events-none absolute inset-x-0 -top-px z-20 h-7 bg-gradient-to-b from-surface to-surface/0"
+          aria-hidden="true"
         />
         <div
-          v-if="!activeSection && !activeCategory.component && categoryItems.length"
-          class="mb-5 flex flex-col gap-2.5"
-        >
-          <SettingsItem
-            v-for="item in categoryItems"
-            :key="item.key"
-            :item="item"
-            :highlight-key="highlightKey"
-          />
-        </div>
-        <div
-          v-if="groupedChildSections.length && (activeSection || !activeCategory.component)"
-          :class="activeSection?.items.length ? 'mt-4' : ''"
+          ref="scrollRef"
+          class="h-full overflow-y-auto [scrollbar-gutter:stable] px-8 pb-6"
+          @scroll.passive="onScroll"
         >
           <div
-            v-for="(bucket, bucketIndex) in groupedChildSections"
-            :key="bucket.group ?? bucketIndex"
+            v-if="activeCategory"
+            :key="`${activeCategory.id}:${activeSection?.id ?? ''}`"
+            class="animate-fade-in"
+            :class="!sectionPath.length && 'pt-2'"
           >
-            <h4
-              v-if="bucket.group"
-              class="px-1 mb-2 mt-5 first:mt-0 text-xs font-medium text-on-surface-variant/70"
+            <SettingsSection
+              v-if="activeSection?.items.length"
+              :key="activeSection.id"
+              :section="activeSection"
+              :highlight-key="highlightKey"
+              hide-header
+            />
+            <component
+              :is="activeCategory.component"
+              v-if="!activeSection && activeCategory.component"
+              :highlight-key="highlightKey"
+            />
+            <component
+              :is="activeCategory.headerComponent"
+              v-if="!activeSection && !activeCategory.component && activeCategory.headerComponent"
+              class="mb-5"
+            />
+            <div
+              v-if="!activeSection && !activeCategory.component && categoryItems.length"
+              class="mb-5 flex flex-col gap-2.5"
             >
-              {{ t(bucket.group) }}
-            </h4>
-            <div class="flex flex-col gap-2.5">
-              <button
-                v-for="section in bucket.sections"
-                :key="section.id"
-                type="button"
-                class="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-solid border-outline-variant/15 bg-surface-panel px-4 py-3.5 text-left text-base font-medium text-on-surface transition-all duration-200 hover:bg-on-surface/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
-                @click="openSection([...sectionPath, section])"
+              <SettingsItem
+                v-for="item in categoryItems"
+                :key="item.key"
+                :item="item"
+                :highlight-key="highlightKey"
+              />
+            </div>
+            <div
+              v-if="groupedChildSections.length && (activeSection || !activeCategory.component)"
+              :class="activeSection?.items.length ? 'mt-4' : ''"
+            >
+              <div
+                v-for="(bucket, bucketIndex) in groupedChildSections"
+                :key="bucket.group ?? bucketIndex"
               >
-                <component
-                  :is="section.icon"
-                  v-if="section.icon"
-                  class="size-5 shrink-0 text-on-surface-variant"
-                />
-                <span class="flex-1 min-w-0">
-                  <span class="block truncate">{{ t(`settings.section.${section.id}`) }}</span>
-                  <span
-                    v-if="section.descriptionKey"
-                    class="mt-0.5 block truncate text-xs font-normal text-on-surface-variant/70"
+                <h4
+                  v-if="bucket.group"
+                  class="px-1 mb-2 mt-5 first:mt-0 text-xs font-medium text-on-surface-variant/70"
+                >
+                  {{ t(bucket.group) }}
+                </h4>
+                <div class="flex flex-col gap-2.5">
+                  <button
+                    v-for="section in bucket.sections"
+                    :key="section.id"
+                    type="button"
+                    class="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-solid border-outline-variant/15 bg-surface-panel px-4 py-3.5 text-left text-base font-medium text-on-surface transition-all duration-200 hover:bg-on-surface/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+                    @click="openSection([...sectionPath, section])"
                   >
-                    {{ t(section.descriptionKey) }}
-                  </span>
-                </span>
-                <STag v-if="section.tag" :type="section.tag.type ?? 'primary'">
-                  {{ section.tag.text }}
-                </STag>
-                <IconLucideChevronRight class="size-4 shrink-0 text-on-surface-variant/65" />
-              </button>
+                    <component
+                      :is="section.icon"
+                      v-if="section.icon"
+                      class="size-5 shrink-0 text-on-surface-variant"
+                    />
+                    <span class="flex-1 min-w-0">
+                      <span class="block truncate">{{ t(`settings.section.${section.id}`) }}</span>
+                      <span
+                        v-if="section.descriptionKey"
+                        class="mt-0.5 block truncate text-xs font-normal text-on-surface-variant/70"
+                      >
+                        {{ t(section.descriptionKey) }}
+                      </span>
+                    </span>
+                    <STag v-if="section.tag" :type="section.tag.type ?? 'primary'">
+                      {{ section.tag.text }}
+                    </STag>
+                    <IconLucideChevronRight class="size-4 shrink-0 text-on-surface-variant/65" />
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>

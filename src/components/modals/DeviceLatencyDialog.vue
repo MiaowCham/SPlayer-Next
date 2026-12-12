@@ -6,6 +6,7 @@ import { getActiveDeviceId, refreshDevices } from "@/core/player";
 import { getDeviceLatency, setDeviceLatencyOverride } from "@/services/deviceLatency";
 import { toast } from "@/composables/useToast";
 import { normalizeDeviceLatency } from "@shared/utils/presentationTime";
+import { DELAY_ALT_STEP, DELAY_SHIFT_STEP, DELAY_STEP } from "@/utils/delayStep";
 const { t } = useI18n();
 const manager = useDeviceLatencyDialog();
 const settings = useSettingsStore();
@@ -78,9 +79,9 @@ watch(manager.open, (value) => {
           v-model="defaultLatency"
           class="w-36"
           :min="0"
-          :step="100"
-          :shift-step="10"
-          :ctrl-step="1"
+          :step="DELAY_STEP"
+          :alt-step="DELAY_ALT_STEP"
+          :shift-step="DELAY_SHIFT_STEP"
           unit="ms"
         />
       </SCard>
@@ -127,9 +128,9 @@ watch(manager.open, (value) => {
               class="w-36 shrink-0"
               :model-value="getDeviceLatency(device.id)"
               :min="0"
-              :step="100"
-              :shift-step="10"
-              :ctrl-step="1"
+              :step="DELAY_STEP"
+              :alt-step="DELAY_ALT_STEP"
+              :shift-step="DELAY_SHIFT_STEP"
               unit="ms"
               @update:model-value="setDeviceLatencyOverride(device.id, $event ?? 0)"
             />

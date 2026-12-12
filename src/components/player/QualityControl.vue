@@ -62,20 +62,25 @@ const onQualityChange = (value: string | number | boolean): void => {
           {{ t("settings.songLevel.switchTitle") }}
         </div>
         {{ t("settings.songLevel.switchHint") }}
+        <div v-if="quality" class="mt-2 pt-2 border-t border-t-solid border-t-white/10">
+          <QualityDetails :quality="quality" :cover="cover" />
+        </div>
       </div>
     </template>
     <template #trigger>
-      <span
-        :class="[
-          chipBase,
-          'cursor-pointer transition-colors',
-          cover
-            ? 'border-cover/30 text-cover/80 hover:border-cover/60'
-            : 'border-on-surface-variant/30 text-on-surface-variant hover:border-on-surface-variant/60',
-        ]"
-      >
-        {{ qualityLabel }}
-      </span>
+      <slot name="trigger" :label="qualityLabel">
+        <span
+          :class="[
+            chipBase,
+            'cursor-pointer transition-colors',
+            cover
+              ? 'border-cover/30 text-cover/80 hover:border-cover/60'
+              : 'border-on-surface-variant/30 text-on-surface-variant hover:border-on-surface-variant/60',
+          ]"
+        >
+          {{ qualityLabel }}
+        </span>
+      </slot>
     </template>
   </SPopselect>
   <STooltip
@@ -85,15 +90,17 @@ const onQualityChange = (value: string | number | boolean): void => {
     side="top"
     :cover="cover"
   >
-    <span
-      :class="[
-        chipBase,
-        cover
-          ? 'border-cover/25 text-cover/55'
-          : 'border-on-surface-variant/25 text-on-surface-variant/80',
-      ]"
-    >
-      {{ qualityLabel }}
-    </span>
+    <slot name="trigger" :label="qualityLabel">
+      <span
+        :class="[
+          chipBase,
+          cover
+            ? 'border-cover/25 text-cover/55'
+            : 'border-on-surface-variant/25 text-on-surface-variant/80',
+        ]"
+      >
+        {{ qualityLabel }}
+      </span>
+    </slot>
   </STooltip>
 </template>

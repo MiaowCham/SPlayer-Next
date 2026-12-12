@@ -602,6 +602,15 @@ defineExpose({
   font-size: var(--lp-sub-font-size, max(0.5em, 10px));
 }
 
+/* 发音副行与正文之间留出呼吸空间，避免过于拥挤 */
+:deep([data-amll-role="romanization"]:not(:empty)) {
+  margin-top: 0.18em;
+}
+
+:deep(.amll-lyric-player [class*="romanWord"]) {
+  margin-top: 0.2em;
+}
+
 :deep(:lang(zh)),
 :deep(:lang(yue)) {
   font-family: var(--lyric-font-zh, inherit);

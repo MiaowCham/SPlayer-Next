@@ -11,6 +11,7 @@ import { getLyricSpacing } from "@/services/lyric/spacing";
 import { useMediaStore } from "@/stores/media";
 import { useSettingsStore } from "@/stores/settings";
 import { useStatusStore } from "@/stores/status";
+import { DELAY_ALT_STEP, DELAY_SHIFT_STEP, DELAY_STEP } from "@/utils/delayStep";
 import { formatTime } from "@/utils/time";
 import { toast } from "@/composables/useToast";
 import {
@@ -286,7 +287,7 @@ const seekLine = (time: number): void => {
 };
 
 /**
- * 将指定歌词行滚动到预览容器偏上的位置
+ * 将指定歌词行滚动到预览容器可视范围的 30% 高度处
  * @param index - 目标歌词行索引
  * @param behavior - 滚动方式
  */
@@ -295,11 +296,15 @@ const scrollToLine = (index: number | undefined, behavior: ScrollBehavior = "smo
   const container = lineList.value;
   const el = container?.querySelector(`[data-line="${index}"]`) as HTMLElement | null;
   if (!container || !el) return;
+  const containerRect = container.getBoundingClientRect();
+  const lineRect = el.getBoundingClientRect();
+  const offsetInView = container.clientHeight * 0.3 - lineRect.height / 2;
+  const target = container.scrollTop + (lineRect.top - containerRect.top) - offsetInView;
+  const top = Math.max(0, Math.min(target, container.scrollHeight - container.clientHeight));
   if (typeof container.scrollTo === "function") {
-    const top = Math.max(0, el.offsetTop - container.clientHeight * 0.22);
     container.scrollTo({ top, behavior });
   } else {
-    el.scrollIntoView?.({ block: "start", behavior });
+    container.scrollTop = top;
   }
 };
 
@@ -557,9 +562,9 @@ onBeforeUnmount(closePreview);
             :model-value="offset"
             :min="-60000"
             :max="60000"
-            :step="100"
-            :shift-step="10"
-            :ctrl-step="1"
+            :step="DELAY_STEP"
+            :alt-step="DELAY_ALT_STEP"
+            :shift-step="DELAY_SHIFT_STEP"
             unit="ms"
             update-on="blur"
             :disabled="offsetLoading"

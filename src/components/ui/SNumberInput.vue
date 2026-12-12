@@ -8,6 +8,8 @@ export interface SNumberInputProps {
   min?: number;
   max?: number;
   step?: number;
+  /** 按住 Alt 点击步进按钮的步长 */
+  altStep?: number;
   /** 按住 Shift 点击步进按钮的步长 */
   shiftStep?: number;
   /** 按住 Ctrl 点击步进按钮的步长 */
@@ -117,7 +119,8 @@ const commitAfterStep = (): void => {
 };
 
 const hasModifierStep = computed(
-  () => props.shiftStep !== undefined || props.ctrlStep !== undefined,
+  () =>
+    props.altStep !== undefined || props.shiftStep !== undefined || props.ctrlStep !== undefined,
 );
 const isDecrementDisabled = computed(
   () => props.disabled || (props.min !== undefined && (displayValue.value ?? 0) <= props.min),
@@ -132,8 +135,9 @@ const isIncrementDisabled = computed(
  * @returns 实际步长
  */
 const resolveStep = (event: MouseEvent): number => {
-  if (event.ctrlKey && props.ctrlStep !== undefined) return props.ctrlStep;
+  if (event.altKey && props.altStep !== undefined) return props.altStep;
   if (event.shiftKey && props.shiftStep !== undefined) return props.shiftStep;
+  if (event.ctrlKey && props.ctrlStep !== undefined) return props.ctrlStep;
   return props.step ?? 1;
 };
 

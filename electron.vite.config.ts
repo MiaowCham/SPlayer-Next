@@ -6,7 +6,7 @@ import vue from "@vitejs/plugin-vue";
 import AutoImport from "unplugin-auto-import/vite";
 import Icons from "unplugin-icons/vite";
 import IconsResolver from "unplugin-icons/resolver";
-import { FileSystemIconLoader } from "unplugin-icons/loaders";
+import { FileSystemHMRIconLoader } from "unplugin-icons/loaders";
 import RekaResolver from "reka-ui/resolver";
 import Components from "unplugin-vue-components/vite";
 import pkg from "./package.json" with { type: "json" };
@@ -125,7 +125,7 @@ export default defineConfig({
         compiler: "vue3",
         scale: 1,
         customCollections: {
-          sp: FileSystemIconLoader("./src/assets/icons"),
+          ...FileSystemHMRIconLoader("./src/assets/icons", "sp"),
         },
       }),
       Components({

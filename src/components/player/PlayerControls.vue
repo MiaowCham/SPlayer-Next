@@ -27,11 +27,7 @@ const hasTrack = computed(() => !!media.track);
       circle
       ripple
       :size="compact ? 32 : 38"
-      :class="
-        !fmMode && !heartMode && shuffleMode === 'off'
-          ? 'opacity-45 hover:opacity-80'
-          : 'opacity-100'
-      "
+      :class="!fmMode && !heartMode && shuffleMode === 'off' ? 'opacity-45' : 'opacity-100'"
       @click="
         fmMode
           ? player.dislikeFmTrack()

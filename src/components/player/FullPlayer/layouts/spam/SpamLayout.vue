@@ -108,9 +108,7 @@ const onSeekDragEnd = (value: number): void => {
   <!-- SPAM 右上角歌词显示快捷按钮 -->
   <div
     class="absolute top-15 right-5 z-15 app-no-drag transition-opacity duration-400"
-    :class="
-      immersive && !translatePopoverOpen ? 'opacity-0 pointer-events-none' : 'opacity-100'
-    "
+    :class="immersive && !translatePopoverOpen ? 'opacity-0 pointer-events-none' : 'opacity-100'"
     @mouseenter="onBarEnter"
     @mouseleave="onBarLeave"
   >
@@ -232,7 +230,6 @@ const onSeekDragEnd = (value: number): void => {
       :class="lyricVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'"
     >
       <PlayerLyric :visible="lyricVisible" />
-      <LyricActions />
     </div>
     <!-- 播放队列 -->
     <div
@@ -279,7 +276,7 @@ const onSeekDragEnd = (value: number): void => {
       :disabled="!hasLyric"
       @click="toggleLyric"
     >
-      <template #icon><IconLucideFileText /></template>
+      <template #icon><IconLucideTextQuote /></template>
     </SButton>
     <!-- FM模式下无播放列表，应禁用此按钮 -->
     <SButton
