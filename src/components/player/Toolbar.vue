@@ -19,10 +19,8 @@ const props = withDefaults(
     cover?: boolean;
     /** 是否隐藏音质入口 */
     hideQuality?: boolean;
-    /** 是否隐藏输出设备入口 */
-    hideOutput?: boolean;
   }>(),
-  { cover: false, hideQuality: false, hideOutput: false },
+  { cover: false, hideQuality: false },
 );
 
 const { t } = useI18n();
@@ -95,7 +93,6 @@ const onMoreMenuSelect = async (key: string): Promise<void> => {
     <div v-if="settings.appearance.showQualitySwitch && !hideQuality" class="contents lt-md:hidden">
       <QualityControl :cover="cover" />
     </div>
-    <PlayerOutputMenu v-if="!hideOutput" :cover="cover" />
     <div class="contents lt-xs:hidden">
       <SPopover trigger="hover" side="top" :cover="cover" content-class="px-3 pb-2 pt-3">
         <template #trigger>

@@ -238,7 +238,7 @@ const showComments = (): void => {
       </div>
     </div>
     <div class="flex-1 min-w-0 flex items-center justify-end">
-      <Toolbar cover hide-quality hide-output />
+      <Toolbar cover hide-quality />
     </div>
   </div>
   <PlaylistPickerDialog v-model:open="pickerOpen" :mode="pickerMode" :tracks="pickerTracks" />
