@@ -896,7 +896,22 @@
     "clearList": "清空列表",
     "locateCurrent": "当前播放",
     "clearConfirmTitle": "清空播放列表",
-    "clearConfirmContent": "确认清空全部播放列表吗？此操作不可撤销！"
+    "clearConfirmContent": "确认清空全部播放列表吗？此操作不可撤销！",
+    "continuePlaying": "继续播放",
+    "from": "来自 {name}",
+    "historyTitle": "历史记录",
+    "historyClear": "清除",
+    "queueTitle": "队列",
+    "mixMode": {
+      "none": "混合模式",
+      "crossfade": "交叉过渡",
+      "automix": "自动混音",
+      "hint": {
+        "none": "点击关闭混合模式",
+        "crossfade": "点击启用交叉过渡",
+        "automix": "点击启用自动混音"
+      }
+    }
   },
   "liked": {
     "title": "我喜欢的音乐",

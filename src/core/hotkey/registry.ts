@@ -86,7 +86,7 @@ export const buildRegistry = (): void => {
   handlers.set("view.togglePlaylist", () => {
     const status = useStatusStore();
     if (status.isPlayerExpanded) {
-      status.fullQueueOpen = !status.fullQueueOpen;
+      status.toggleFullQueue();
     } else {
       status.outerQueueOpen = !status.outerQueueOpen;
     }

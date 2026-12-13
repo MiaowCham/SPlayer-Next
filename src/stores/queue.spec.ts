@@ -81,6 +81,16 @@ describe("queue", () => {
     expect(originalQueue.value?.map((item) => item.track.id)).toEqual(["a", "c", "b", "d", "e"]);
   });
 
+  it("手动插入的曲目带插播标记，替换队列不带标记", () => {
+    setQueue([track("a")], context);
+    insertToQueue(track("b"), 1, context);
+    insertManyToQueue([track("c")], 2);
+
+    expect(queueEntries.value.find((item) => item.track.id === "a")?.inserted).toBeUndefined();
+    expect(queueEntries.value.find((item) => item.track.id === "b")?.inserted).toBe(true);
+    expect(queueEntries.value.find((item) => item.track.id === "c")?.inserted).toBe(true);
+  });
+
   it("删除歌曲时按 ID 同步洗牌备份", () => {
     queueEntries.value = [entry("c"), entry("a"), entry("b")];
     originalQueue.value = [entry("a"), entry("b"), entry("c")];

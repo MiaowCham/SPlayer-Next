@@ -244,7 +244,7 @@ const onSeekDragEnd = (value: number): void => {
         leave-to-class="opacity-0"
       >
         <div v-if="status.fullQueueOpen" class="w-full h-full">
-          <QueuePanel @close="status.fullQueueOpen = false" />
+          <QueuePanel />
         </div>
       </Transition>
     </div>
@@ -287,7 +287,7 @@ const onSeekDragEnd = (value: number): void => {
       :size="36"
       :aria-label="t('player.appleMenu.queue')"
       :aria-pressed="status.fullQueueOpen"
-      @click="status.fullQueueOpen = !status.fullQueueOpen"
+      @click="status.toggleFullQueue()"
     >
       <template #icon><IconLucideListMusic /></template>
     </SButton>

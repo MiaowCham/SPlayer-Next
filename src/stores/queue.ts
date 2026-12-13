@@ -21,8 +21,22 @@ const restoreQueueItem = (value: PersistedQueueItem): PlaybackQueueItem => {
   return { track: value as Track };
 };
 
-const createQueueItem = (track: Track, context?: PlaybackContext): PlaybackQueueItem =>
-  context ? { track, context } : { track };
+/**
+ * 创建队列项
+ * @param track - 曲目
+ * @param context - 播放来源上下文
+ * @param inserted - 是否为手动插入的插播曲目
+ */
+const createQueueItem = (
+  track: Track,
+  context?: PlaybackContext,
+  inserted?: boolean,
+): PlaybackQueueItem => {
+  const item: PlaybackQueueItem = { track };
+  if (context) item.context = context;
+  if (inserted) item.inserted = true;
+  return item;
+};
 
 /** 当前播放队列项 */
 export const queueEntries = shallowRef<PlaybackQueueItem[]>([]);
@@ -73,9 +87,15 @@ export const setQueue = (items: readonly Track[], context?: PlaybackContext): vo
  * @param item - 要插入的歌曲
  * @param index - 插入位置（该位置原有元素后移）
  * @param context - 播放来源上下文
+ * @param inserted - 是否为手动插入的插播曲目，默认是
  */
-export const insertToQueue = (item: Track, index: number, context?: PlaybackContext): void => {
-  const entry = createQueueItem(item, context);
+export const insertToQueue = (
+  item: Track,
+  index: number,
+  context?: PlaybackContext,
+  inserted = true,
+): void => {
+  const entry = createQueueItem(item, context, inserted);
   const safeIndex = Math.max(0, Math.min(index, queueEntries.value.length));
   const next = [...queueEntries.value];
   next.splice(safeIndex, 0, entry);
@@ -91,14 +111,16 @@ export const insertToQueue = (item: Track, index: number, context?: PlaybackCont
  * @param items - 要插入的歌曲
  * @param index - 插入位置（该位置原有元素后移）
  * @param context - 播放来源上下文
+ * @param inserted - 是否为手动插入的插播曲目，默认是
  */
 export const insertManyToQueue = (
   items: Track[],
   index: number,
   context?: PlaybackContext,
+  inserted = true,
 ): void => {
   if (items.length === 0) return;
-  const entries = items.map((track) => createQueueItem(track, context));
+  const entries = items.map((track) => createQueueItem(track, context, inserted));
   const list = queueEntries.value;
   const safeIndex = Math.max(0, Math.min(index, list.length));
   queueEntries.value = [...list.slice(0, safeIndex), ...entries, ...list.slice(safeIndex)];
@@ -137,11 +159,17 @@ export const updateQueueTracks = (updates: readonly Track[]): void => {
  * @param index - 队列索引
  * @param track - 曲目
  * @param context - 播放来源上下文
+ * @param inserted - 是否为手动插入的插播曲目
  */
-export const updateQueueItem = (index: number, track: Track, context?: PlaybackContext): void => {
+export const updateQueueItem = (
+  index: number,
+  track: Track,
+  context?: PlaybackContext,
+  inserted?: boolean,
+): void => {
   if (index < 0 || index >= queueEntries.value.length) return;
   const previous = queueEntries.value[index];
-  const replacement = createQueueItem(track, context);
+  const replacement = createQueueItem(track, context, inserted);
   const next = [...queueEntries.value];
   next[index] = replacement;
   queueEntries.value = next;

@@ -95,7 +95,7 @@ const toggleLyric = (): void => {
         leave-to-class="opacity-0"
       >
         <div v-if="status.fullQueueOpen" class="w-full h-full">
-          <QueuePanel @close="status.fullQueueOpen = false" />
+          <QueuePanel />
         </div>
       </Transition>
     </div>

@@ -197,7 +197,7 @@ const toggleLyric = (): void => {
         leave-to-class="opacity-0"
       >
         <div v-if="status.fullQueueOpen" class="w-full h-full">
-          <QueuePanel @close="status.fullQueueOpen = false" />
+          <QueuePanel />
         </div>
       </Transition>
     </div>
@@ -243,7 +243,7 @@ const toggleLyric = (): void => {
       :class="status.fullQueueOpen ? '!text-cover/85' : '!text-cover/70'"
       :aria-label="t('player.appleMenu.queue')"
       :aria-pressed="status.fullQueueOpen"
-      @click="status.fullQueueOpen = !status.fullQueueOpen"
+      @click="status.toggleFullQueue()"
     >
       <IconSpAmPlaylistCircleActive v-if="status.fullQueueOpen" class="size-7.5" />
       <IconSpAmPlaylist v-else class="size-6" />

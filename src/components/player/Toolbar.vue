@@ -164,7 +164,7 @@ const onMoreMenuSelect = async (key: string): Promise<void> => {
       circle
       size="large"
       :class="status.fullQueueOpen ? undefined : mutedClass"
-      @click="status.fullQueueOpen = !status.fullQueueOpen"
+      @click="status.toggleFullQueue()"
     >
       <template #icon><IconLucideListMusic /></template>
     </SButton>

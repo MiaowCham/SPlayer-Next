@@ -896,7 +896,22 @@
     "clearList": "Clear All",
     "locateCurrent": "Now Playing",
     "clearConfirmTitle": "Clear Playlist",
-    "clearConfirmContent": "Are you sure you want to clear the entire playlist? This cannot be undone."
+    "clearConfirmContent": "Are you sure you want to clear the entire playlist? This cannot be undone.",
+    "continuePlaying": "Continue Playing",
+    "from": "From {name}",
+    "historyTitle": "History",
+    "historyClear": "Clear",
+    "queueTitle": "Queue",
+    "mixMode": {
+      "none": "Mix",
+      "crossfade": "Crossfade",
+      "automix": "AutoMix",
+      "hint": {
+        "none": "Turn off mix mode",
+        "crossfade": "Enable crossfade",
+        "automix": "Enable AutoMix"
+      }
+    }
   },
   "liked": {
     "title": "Liked Songs",

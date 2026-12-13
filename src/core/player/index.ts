@@ -1421,7 +1421,7 @@ export const insertToQueue = (
   const raw = afterIndex ?? status.playIndex + 1;
   const existingIdx = queue.findTrackIndex(item.id);
   if (existingIdx !== -1) {
-    queue.updateQueueItem(existingIdx, item, context);
+    queue.updateQueueItem(existingIdx, item, context, true);
     // 移动：目标需 clamp 到 length-1
     const safeAt = Math.max(0, Math.min(raw, len - 1));
     if (existingIdx === safeAt) return existingIdx;

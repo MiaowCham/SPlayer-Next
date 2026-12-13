@@ -118,6 +118,19 @@ export const useStatusStore = defineStore(
       sortPreferences.value = next;
     };
 
+    /**
+     * 切换全屏播放器播放列表；关闭列表时同时收起歌词，回到纯封面状态
+     * @returns 无
+     */
+    const toggleFullQueue = (): void => {
+      if (fullQueueOpen.value) {
+        fullQueueOpen.value = false;
+        showLyric.value = false;
+        return;
+      }
+      fullQueueOpen.value = true;
+    };
+
     /** 是否正在播放 */
     const isPlaying = computed(() => state.value === "playing");
     /** 是否暂停 */
@@ -186,6 +199,7 @@ export const useStatusStore = defineStore(
       sortPreferences,
       getSortPreference,
       setSortPreference,
+      toggleFullQueue,
       currentTrack,
       currentIndex,
       currentPlaybackContext,

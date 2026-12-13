@@ -164,6 +164,8 @@ export interface Track {
 export interface PlaybackQueueItem {
   track: Track;
   context?: PlaybackContext;
+  /** 通过「下一首播放」等操作手动插入，界面上归入插播队列 */
+  inserted?: boolean;
 }
 
 /** 歌曲详细信息 */

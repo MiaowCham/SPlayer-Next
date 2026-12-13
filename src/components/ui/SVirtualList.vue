@@ -286,6 +286,11 @@ const scrollToIndex = (index: number, behavior: ScrollBehavior = "auto"): void =
     top = itemTops.value[targetIndex] || 0;
   }
   scrollToPosition(top, behavior);
+  if (behavior === "auto" && scrollRef.value) {
+    const actual = scrollRef.value.scrollTop;
+    scrollTop.value = actual;
+    calculateVisibleRange(actual);
+  }
 };
 
 /** 获取当前滚动位置 */
