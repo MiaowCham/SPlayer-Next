@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { Component } from "vue";
 import type { SettingItem } from "@/types/settings-schema";
 import { useSettingModel } from "@/settings/useSettingModel";
 import { dialog } from "@/composables/useDialog";
@@ -6,6 +7,12 @@ import { dialog } from "@/composables/useDialog";
 const props = defineProps<{
   item: SettingItem;
   highlightKey?: string;
+  /** 行首图标，供一级菜单内联展示的分区使用 */
+  icon?: Component;
+  /** 一级菜单中为无图标的隐藏子项预留图标空位，保证文字起点一致 */
+  iconGap?: boolean;
+  /** 作为关联分组的子项嵌入父级卡片，不再单独成卡 */
+  embedded?: boolean;
 }>();
 
 const { t } = useI18n();
@@ -74,7 +81,16 @@ const isChildrenActive = computed(() => {
   return model.value === true;
 });
 
+/** 当前应展示的隐藏子项，用于决定父项是否与子项连成一张卡片 */
+const hasChildren = computed(
+  () =>
+    Boolean(props.item.children?.length) &&
+    (!props.item.hideChildren || isChildrenActive.value) &&
+    Boolean(props.item.children?.some((child) => !child.visible || child.visible())),
+);
+
 const isDisabled = computed(() => props.item.disabled?.() ?? false);
+const isDimmed = computed(() => props.item.dimmed?.() ?? false);
 const isVisible = computed(() => props.item.visible?.() ?? true);
 
 const descriptionText = computed(() =>
@@ -93,9 +109,17 @@ const descriptionText = computed(() =>
     />
     <div
       v-else
-      class="flex items-center justify-between gap-4 rounded-xl bg-surface-panel border border-solid border-outline-variant/15 px-4 py-3.5 transition-all duration-300"
-      :class="highlightKey === item.key ? 'animate-highlight-pulse' : ''"
+      class="flex items-center justify-between gap-4 bg-surface-panel border border-solid border-outline-variant/15 px-4 transition-all duration-300"
+      :class="[
+        highlightKey === item.key ? 'animate-highlight-pulse' : '',
+        embedded ? 'rounded-none border-0 bg-transparent py-3' : 'py-3.5',
+        !embedded && hasChildren ? 'rounded-t-xl' : '',
+        !embedded && !hasChildren ? 'rounded-xl' : '',
+        isDimmed ? 'pointer-events-none opacity-50' : '',
+      ]"
     >
+      <component :is="icon" v-if="icon" class="size-5 shrink-0 text-on-surface-variant" />
+      <span v-else-if="iconGap" class="size-5 shrink-0" aria-hidden="true" />
       <div class="min-w-0 flex-1">
         <div class="flex items-center gap-2 text-base">
           <span>{{ t(`settings.${item.key}.label`) }}</span>
@@ -193,15 +217,17 @@ const descriptionText = computed(() =>
       </div>
     </div>
     <div
-      v-if="item.children?.length && (!item.hideChildren || isChildrenActive)"
-      class="mt-2.5 flex flex-col gap-2.5 transition-opacity duration-200"
-      :class="isChildrenActive ? '' : 'opacity-50 pointer-events-none'"
+      v-if="hasChildren"
+      class="divide-y divide-outline-variant/15 overflow-hidden rounded-b-xl border border-t-0 border-solid border-outline-variant/15 bg-surface-panel transition-opacity duration-200"
+      :class="isChildrenActive ? '' : 'pointer-events-none opacity-50'"
     >
       <SettingsItem
         v-for="child in item.children"
         :key="child.key"
         :item="child"
         :highlight-key="highlightKey"
+        :icon-gap="iconGap || Boolean(icon)"
+        embedded
       />
     </div>
   </div>

@@ -33,6 +33,8 @@ export interface SettingConfirm {
 export interface SettingItem {
   /** 唯一 key，同时作为 i18n 前缀：settings.{key}.label / .description */
   key: string;
+  /** 行首图标，一级菜单直接展示的选项需要配置 */
+  icon?: Component;
   /** 控件类型 */
   type: SettingWidgetType;
   /** store 绑定路径，如 { store: "settings", path: "lyric.fontSize" } */
@@ -61,6 +63,8 @@ export interface SettingItem {
   hideDescription?: boolean;
   /** 条件禁用 */
   disabled?: () => boolean;
+  /** 关联项在父项未启用时的置灰条件 */
+  dimmed?: () => boolean;
   /** 条件隐藏 */
   visible?: () => boolean;
   /** 变更前确认；用户取消则不应用本次变更（受控控件回弹原值） */

@@ -13,6 +13,7 @@ import IconLucideRadio from "~icons/lucide/radio";
 import IconLucideWebhook from "~icons/lucide/webhook";
 import IconLucideKeyboard from "~icons/lucide/keyboard";
 import IconLucideSlidersHorizontal from "~icons/lucide/sliders-horizontal";
+import IconLucideMonitor from "~icons/lucide/monitor";
 
 const servicesMoreCategory: SettingCategory = {
   id: "servicesMore",
@@ -21,6 +22,7 @@ const servicesMoreCategory: SettingCategory = {
     {
       key: "systemMediaControls",
       type: "switch",
+      icon: IconLucideMonitor,
       binding: { store: "settings", path: "system.media.systemMediaControls" },
       defaultValue: true,
     },

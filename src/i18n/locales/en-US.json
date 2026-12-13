@@ -1109,6 +1109,7 @@
       "lyricDisplay": "Display Effects",
       "lyricAMLLOptimize": "Lyric Optimization",
       "lyricSpring": "Spring Animation",
+      "lyricSpringDebug": "Spring Animation Tuning",
       "lyricLayout": "Layout & Opacity",
       "desktopLyric": "Desktop Lyric",
       "dynamicIsland": "Dynamic Island Lyric",

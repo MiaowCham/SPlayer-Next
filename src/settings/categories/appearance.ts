@@ -12,6 +12,7 @@ import IconLucideSparkles from "~icons/lucide/sparkles";
 import IconLucidePanelBottom from "~icons/lucide/panel-bottom";
 import IconLucideMaximize2 from "~icons/lucide/maximize-2";
 import IconLucideDisc3 from "~icons/lucide/disc-3";
+import IconLucideType from "~icons/lucide/type";
 
 const appearanceCategory: SettingCategory = {
   id: "appearance",
@@ -21,6 +22,7 @@ const appearanceCategory: SettingCategory = {
     {
       key: "fontConfig",
       type: "custom",
+      icon: IconLucideType,
       component: FontConfig,
     },
   ],

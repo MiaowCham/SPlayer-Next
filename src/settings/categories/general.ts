@@ -2,6 +2,8 @@ import type { SettingCategory } from "@/types/settings-schema";
 import { LOCALES } from "@shared/types/settings";
 import StorageManager from "@/components/settings/custom/StorageManager.vue";
 import IconLucideCog from "~icons/lucide/cog";
+import IconLucideLanguages from "~icons/lucide/languages";
+import IconLucideGauge from "~icons/lucide/gauge";
 import IconLucideSlidersHorizontal from "~icons/lucide/sliders-horizontal";
 import IconLucideDatabaseBackup from "~icons/lucide/database-backup";
 
@@ -12,6 +14,7 @@ const generalCategory: SettingCategory = {
     {
       key: "language",
       type: "select",
+      icon: IconLucideLanguages,
       binding: { store: "settings", path: "locale" },
       options: LOCALES.map(({ value, label }) => ({ value, label })),
       defaultValue: "zh-CN",
@@ -19,6 +22,7 @@ const generalCategory: SettingCategory = {
     {
       key: "showPerformanceMonitor",
       type: "switch",
+      icon: IconLucideGauge,
       binding: { store: "settings", path: "appearance.showPerformanceMonitor" },
       defaultValue: false,
     },

@@ -2,6 +2,7 @@
 import type { SettingSection } from "@/types/settings-schema";
 import { getSettingEntries } from "@/settings/navigation";
 import { settingsSchema } from "@/settings/schema";
+import { isInlineSection, visibleSectionItems } from "@/settings/sectionLayout";
 import { useSettingsDialog } from "@/settings/useSettingsDialog";
 import { useSettingsStore } from "@/stores/settings";
 import { openExternal } from "@/utils/url";
@@ -108,7 +109,8 @@ const onSearchSelect = async (categoryId: string, itemKey: string): Promise<void
     const entry = Array.from(getSettingEntries(category)).find(({ item }) => item.key === itemKey);
     if (!entry) continue;
     activeId.value = category.id;
-    openSection(entry.sections);
+    const target = entry.sections.at(-1);
+    openSection(target && isInlineSection(target) ? entry.sections.slice(0, -1) : entry.sections);
     highlightKey.value = itemKey;
     await nextTick();
     if (highlightKey.value !== itemKey) return;
@@ -268,6 +270,7 @@ watch(
                 v-for="item in categoryItems"
                 :key="item.key"
                 :item="item"
+                :icon="item.icon"
                 :highlight-key="highlightKey"
               />
             </div>
@@ -277,41 +280,54 @@ watch(
             >
               <div
                 v-for="(bucket, bucketIndex) in groupedChildSections"
-                :key="bucket.group ?? bucketIndex"
+                :key="`${bucket.group ?? 'nogroup'}:${bucketIndex}`"
+                class="mt-6 first:mt-0"
               >
                 <h4
                   v-if="bucket.group"
-                  class="px-1 mb-2 mt-5 first:mt-0 text-xs font-medium text-on-surface-variant/70"
+                  class="px-1 mb-2.5 text-xs font-medium text-on-surface-variant/70"
                 >
                   {{ t(bucket.group) }}
                 </h4>
                 <div class="flex flex-col gap-2.5">
-                  <button
-                    v-for="section in bucket.sections"
-                    :key="section.id"
-                    type="button"
-                    class="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-solid border-outline-variant/15 bg-surface-panel px-4 py-3.5 text-left text-base font-medium text-on-surface transition-all duration-200 hover:bg-on-surface/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
-                    @click="openSection([...sectionPath, section])"
-                  >
-                    <component
-                      :is="section.icon"
-                      v-if="section.icon"
-                      class="size-5 shrink-0 text-on-surface-variant"
-                    />
-                    <span class="flex-1 min-w-0">
-                      <span class="block truncate">{{ t(`settings.section.${section.id}`) }}</span>
-                      <span
-                        v-if="section.descriptionKey"
-                        class="mt-0.5 block truncate text-xs font-normal text-on-surface-variant/70"
-                      >
-                        {{ t(section.descriptionKey) }}
+                  <template v-for="section in bucket.sections" :key="section.id">
+                    <template v-if="isInlineSection(section)">
+                      <SettingsItem
+                        v-for="item in visibleSectionItems(section)"
+                        :key="item.key"
+                        :item="item"
+                        :icon="section.icon"
+                        :highlight-key="highlightKey"
+                      />
+                    </template>
+                    <button
+                      v-else
+                      type="button"
+                      class="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-solid border-outline-variant/15 bg-surface-panel px-4 py-3.5 text-left text-base font-medium text-on-surface transition-all duration-200 hover:bg-on-surface/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+                      @click="openSection([...sectionPath, section])"
+                    >
+                      <component
+                        :is="section.icon"
+                        v-if="section.icon"
+                        class="size-5 shrink-0 text-on-surface-variant"
+                      />
+                      <span class="flex-1 min-w-0">
+                        <span class="block truncate">
+                          {{ t(`settings.section.${section.id}`) }}
+                        </span>
+                        <span
+                          v-if="section.descriptionKey"
+                          class="mt-0.5 block truncate text-xs font-normal text-on-surface-variant/70"
+                        >
+                          {{ t(section.descriptionKey) }}
+                        </span>
                       </span>
-                    </span>
-                    <STag v-if="section.tag" :type="section.tag.type ?? 'primary'">
-                      {{ section.tag.text }}
-                    </STag>
-                    <IconLucideChevronRight class="size-4 shrink-0 text-on-surface-variant/65" />
-                  </button>
+                      <STag v-if="section.tag" :type="section.tag.type ?? 'primary'">
+                        {{ section.tag.text }}
+                      </STag>
+                      <IconLucideChevronRight class="size-4 shrink-0 text-on-surface-variant/65" />
+                    </button>
+                  </template>
                 </div>
               </div>
             </div>

@@ -3,6 +3,7 @@ import StreamingServerList from "@/components/settings/custom/StreamingServerLis
 import IconLucideLibrary from "~icons/lucide/library";
 import IconLucideFolder from "~icons/lucide/folder";
 import IconLucideServer from "~icons/lucide/server";
+import IconLucideChartPie from "~icons/lucide/chart-pie";
 
 const mediaSourceCategory: SettingCategory = {
   id: "mediaSource",
@@ -11,6 +12,7 @@ const mediaSourceCategory: SettingCategory = {
     {
       key: "includeRemoteStats",
       type: "switch",
+      icon: IconLucideChartPie,
       binding: { store: "settings", path: "system.mediaSource.includeRemoteStats" },
       defaultValue: true,
     },

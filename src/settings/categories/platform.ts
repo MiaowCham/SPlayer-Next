@@ -3,6 +3,9 @@ import { defaultSystemConfig } from "@shared/defaults/settings";
 import type { Platform } from "@shared/types/platform";
 import PlatformAccount from "@/components/settings/custom/PlatformAccount.vue";
 import IconLucideUserRoundCog from "~icons/lucide/user-round-cog";
+import IconLucideCloud from "~icons/lucide/cloud";
+import IconLucideMusic from "~icons/lucide/music";
+import IconLucideHeadphones from "~icons/lucide/headphones";
 
 /**
  * 复用账号设置行和登录方式的搜索词
@@ -27,6 +30,7 @@ const platformCategory: SettingCategory = {
   sections: [
     {
       id: "ncmPlatform",
+      icon: IconLucideCloud,
       items: [
         accountItem("ncmAccount", "netease", ["login.autoFetch"]),
         {
@@ -58,6 +62,7 @@ const platformCategory: SettingCategory = {
     },
     {
       id: "qmPlatform",
+      icon: IconLucideMusic,
       items: [
         accountItem("qmAccount", "qqmusic", [
           "settings.platformLogin.loginQrQQ",
@@ -67,6 +72,7 @@ const platformCategory: SettingCategory = {
     },
     {
       id: "kgPlatform",
+      icon: IconLucideHeadphones,
       items: [
         accountItem("kgAccount", "kugou"),
         {

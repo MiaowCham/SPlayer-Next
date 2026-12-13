@@ -1109,6 +1109,7 @@
       "lyricDisplay": "显示效果",
       "lyricAMLLOptimize": "歌词优化",
       "lyricSpring": "弹簧动画",
+      "lyricSpringDebug": "弹簧动画调试选项",
       "lyricLayout": "布局与透明度",
       "desktopLyric": "桌面歌词",
       "dynamicIsland": "灵动岛歌词",
