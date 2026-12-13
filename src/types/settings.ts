@@ -33,6 +33,13 @@ export type TimeFormat = "current-total" | "remaining-total" | "current-remainin
 export type PlayBehavior = "current" | "all";
 
 /**
+ * 上一首按钮行为
+ * - always：始终切到上一首
+ * - restart：播放中途先回到开头，位于开头附近时再切到上一首
+ */
+export type PreviousTrackBehavior = "always" | "restart";
+
+/**
  * 歌词来源偏好
  * - auto：智能选择（按打分结果）
  * - Platform（netease / qqmusic / kugou…）：优先该平台
@@ -369,6 +376,8 @@ export interface PlayerSettings {
   automixCrossfadeFallback: boolean;
   /** 歌曲列表双击 / 行首播放行为 */
   doubleClickPlayBehavior: PlayBehavior;
+  /** 上一首按钮行为 */
+  previousTrackBehavior: PreviousTrackBehavior;
   /** 搜索页播放行为（旧版迁移字段） */
   searchPlayBehavior?: PlayBehavior;
   /** 歌曲列表行首播放行为（旧版迁移字段） */

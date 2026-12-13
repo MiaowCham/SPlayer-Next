@@ -2964,6 +2964,12 @@
       "current": "Insert & Play",
       "all": "Replace Playlist"
     },
+    "previousTrackBehavior": {
+      "label": "Previous Button",
+      "description": "Behavior of the button left of pause; also applies to system media controls",
+      "always": "Always go to previous track",
+      "restart": "Restart first, then previous"
+    },
     "preserveAppleSyllableSpacing": {
       "label": "Preserve Apple Music syllable spacing",
       "description": "Keep the original spacing in Apple Music lyrics when forcing syllable separation globally"

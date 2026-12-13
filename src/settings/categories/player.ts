@@ -77,55 +77,15 @@ const playerCategory: SettingCategory = {
           ],
           defaultValue: "current",
         },
-      ],
-    },
-    {
-      id: "audioSource",
-      icon: IconLucideMusic,
-      group: "settings.sectionGroup.audioAndDevice",
-      items: [
         {
-          key: "songLevel",
+          key: "previousTrackBehavior",
           type: "select",
-          binding: { store: "settings", path: "player.songLevel" },
+          binding: { store: "settings", path: "player.previousTrackBehavior" },
           options: [
-            { value: "lq", labelKey: "settings.songLevel.lq" },
-            { value: "sq", labelKey: "settings.songLevel.sq" },
-            { value: "hq", labelKey: "settings.songLevel.hq" },
-            { value: "lossless", labelKey: "settings.songLevel.lossless" },
-            { value: "hi-res", labelKey: "settings.songLevel.hi-res" },
+            { value: "always", labelKey: "settings.previousTrackBehavior.always" },
+            { value: "restart", labelKey: "settings.previousTrackBehavior.restart" },
           ],
-          defaultValue: "hq",
-        },
-        {
-          key: "allowTrialPlay",
-          type: "switch",
-          binding: { store: "settings", path: "player.allowTrialPlay" },
-          defaultValue: false,
-        },
-        {
-          key: "preloadNextTrack",
-          type: "switch",
-          binding: { store: "settings", path: "player.preloadNextTrack" },
-          defaultValue: false,
-          confirm: {
-            when: (next) =>
-              Boolean(next) &&
-              (!useSettingsStore().system.cache.songCache.enabled ||
-                !useSettingsStore().system.cache.songCache.cacheStreaming),
-            titleKey: "settings.confirm.preloadCacheTitle",
-            contentKey: "settings.confirm.preloadCacheContent",
-            type: "warning",
-          },
-          action: async (enabled) => {
-            if (!enabled) {
-              useSettingsStore().player.transitionMode = "none";
-              return;
-            }
-            const settings = useSettingsStore();
-            await settings.setSystem("cache.songCache.enabled", true);
-            await settings.setSystem("cache.songCache.cacheStreaming", true);
-          },
+          defaultValue: "always",
         },
       ],
     },
@@ -138,6 +98,7 @@ const playerCategory: SettingCategory = {
         {
           key: "transitionMode",
           type: "select",
+          tag: { text: "Beta" },
           binding: { store: "settings", path: "player.transitionMode" },
           options: [
             { value: "none", labelKey: "settings.transitionMode.none" },
@@ -205,6 +166,7 @@ const playerCategory: SettingCategory = {
         {
           key: "enableSpectrum",
           type: "switch",
+          tag: { text: "Beta" },
           binding: { store: "settings", path: "player.enableSpectrum" },
           defaultValue: false,
           children: [
@@ -225,6 +187,57 @@ const playerCategory: SettingCategory = {
               defaultValue: false,
             },
           ],
+        },
+      ],
+    },
+
+    {
+      id: "audioSource",
+      icon: IconLucideMusic,
+      group: "settings.sectionGroup.audioAndDevice",
+      items: [
+        {
+          key: "songLevel",
+          type: "select",
+          binding: { store: "settings", path: "player.songLevel" },
+          options: [
+            { value: "lq", labelKey: "settings.songLevel.lq" },
+            { value: "sq", labelKey: "settings.songLevel.sq" },
+            { value: "hq", labelKey: "settings.songLevel.hq" },
+            { value: "lossless", labelKey: "settings.songLevel.lossless" },
+            { value: "hi-res", labelKey: "settings.songLevel.hi-res" },
+          ],
+          defaultValue: "hq",
+        },
+        {
+          key: "allowTrialPlay",
+          type: "switch",
+          binding: { store: "settings", path: "player.allowTrialPlay" },
+          defaultValue: false,
+        },
+        {
+          key: "preloadNextTrack",
+          type: "switch",
+          binding: { store: "settings", path: "player.preloadNextTrack" },
+          defaultValue: false,
+          confirm: {
+            when: (next) =>
+              Boolean(next) &&
+              (!useSettingsStore().system.cache.songCache.enabled ||
+                !useSettingsStore().system.cache.songCache.cacheStreaming),
+            titleKey: "settings.confirm.preloadCacheTitle",
+            contentKey: "settings.confirm.preloadCacheContent",
+            type: "warning",
+          },
+          action: async (enabled) => {
+            if (!enabled) {
+              useSettingsStore().player.transitionMode = "none";
+              return;
+            }
+            const settings = useSettingsStore();
+            await settings.setSystem("cache.songCache.enabled", true);
+            await settings.setSystem("cache.songCache.cacheStreaming", true);
+          },
         },
       ],
     },

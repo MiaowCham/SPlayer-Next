@@ -1261,17 +1261,31 @@ export const playAtIndex = async (index: number): Promise<void> => {
   await loadTrack(status.currentTrack, status.currentPlaybackContext);
 };
 
-/** 播放上一首，首位时回绕到末尾 */
+/** 上一首「先回到开头」的判定阈值，播放超过该时长时优先回到开头 */
+const PREVIOUS_RESTART_THRESHOLD_MS = 3000;
+
+/**
+ * 播放上一首，首位时回绕到末尾
+ * restart 模式下播放中途会先回到开头，再次触发才切换曲目
+ */
 export const prevTrack = async (): Promise<void> => {
   const status = useStatusStore();
   if (status.fmMode) return;
+  if (
+    useSettingsStore().player.previousTrackBehavior === "restart" &&
+    !status.trackLoading &&
+    status.position > PREVIOUS_RESTART_THRESHOLD_MS
+  ) {
+    await seek(0);
+    return;
+  }
   if (queue.queueLength.value === 0) return;
   status.playIndex = status.playIndex > 0 ? status.playIndex - 1 : queue.queueLength.value - 1;
   await loadTrack(status.currentTrack, status.currentPlaybackContext);
 };
 
 /** 队列播放结束，通知主进程停止并更新状态 */
-const onQueueEnded = async (): Promise<void> => {
+export const onQueueEnded = async (): Promise<void> => {
   const token = invalidatePlaybackOperation();
   invalidateNextTrackPreload();
   const status = useStatusStore();

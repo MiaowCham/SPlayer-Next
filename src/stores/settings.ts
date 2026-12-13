@@ -181,6 +181,7 @@ export const useSettingsStore = defineStore(
       transitionPreference: "standard",
       automixCrossfadeFallback: true,
       doubleClickPlayBehavior: "current",
+      previousTrackBehavior: "always",
     });
 
     /** 强迫症设置 */
@@ -544,6 +545,12 @@ export const useSettingsStore = defineStore(
         if (!player.doubleClickPlayBehavior) {
           player.doubleClickPlayBehavior =
             player.songListPlayBehavior ?? player.searchPlayBehavior ?? "current";
+        }
+        if (
+          player.previousTrackBehavior !== "always" &&
+          player.previousTrackBehavior !== "restart"
+        ) {
+          player.previousTrackBehavior = "always";
         }
         delete player.searchPlayBehavior;
         delete player.songListPlayBehavior;

@@ -2964,6 +2964,12 @@
       "current": "插播",
       "all": "替换播放列表"
     },
+    "previousTrackBehavior": {
+      "label": "上一首按钮",
+      "description": "暂停键左侧上一首按钮的行为，系统媒体控制同样生效",
+      "always": "始终切到上一首",
+      "restart": "中途先回到开头"
+    },
     "preserveAppleSyllableSpacing": {
       "label": "Apple 词源保留原版分词",
       "description": "全局强制分隔时，Apple Music 歌词默认沿用原版分词"
