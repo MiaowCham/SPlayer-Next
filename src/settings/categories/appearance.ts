@@ -374,8 +374,6 @@ const appearanceCategory: SettingCategory = {
             { value: "animation", labelKey: "settings.playerBgType.animation" },
             { value: "apple-music", labelKey: "settings.playerBgType.appleMusic" },
             { value: "apple-music-classic", labelKey: "settings.playerBgType.appleMusicClassic" },
-            { value: "apple-music", labelKey: "settings.playerBgType.appleMusic" },
-            { value: "apple-music-classic", labelKey: "settings.playerBgType.appleMusicClassic" },
           ],
           defaultValue: "blur",
           confirm: {
@@ -395,9 +393,9 @@ const appearanceCategory: SettingCategory = {
               key: "playerBgRenderer",
               type: "select",
               visible: () =>
-            ["animation", "apple-music", "apple-music-classic"].includes(
-              useSettingsStore().player.playerBgType,
-            ),
+                ["animation", "apple-music", "apple-music-classic"].includes(
+                  useSettingsStore().player.playerBgType,
+                ),
               binding: { store: "settings", path: "player.playerBgRenderer" },
               options: [
                 { value: "mesh", labelKey: "settings.playerBgRenderer.mesh" },

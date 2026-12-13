@@ -2075,8 +2075,8 @@
       "blur": "模糊",
       "solid": "纯色",
       "animation": "流体",
-      "appleMusic": "Apple Music",
-      "appleMusicClassic": "Apple Music 经典"
+      "appleMusic": "现代",
+      "appleMusicClassic": "经典"
     },
     "playerBgRenderer": {
       "label": "渲染引擎",

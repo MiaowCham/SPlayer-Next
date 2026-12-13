@@ -2075,8 +2075,8 @@
       "blur": "Blur",
       "solid": "Solid",
       "animation": "Fluid",
-      "appleMusic": "Apple Music",
-      "appleMusicClassic": "Apple Music Classic"
+      "appleMusic": "Modern",
+      "appleMusicClassic": "Classic"
     },
     "playerBgRenderer": {
       "label": "Render Engine",
