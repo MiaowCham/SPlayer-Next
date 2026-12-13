@@ -28,6 +28,7 @@ const hasTrack = computed(() => !!media.track);
       ripple
       :size="compact ? 32 : 38"
       :class="!fmMode && !heartMode && shuffleMode === 'off' ? 'opacity-45' : 'opacity-100'"
+      :aria-label="$t(shuffleMode === 'on' ? 'player.shuffleMode.on' : 'player.shuffleMode.off')"
       @click="
         fmMode
           ? player.dislikeFmTrack()
@@ -91,14 +92,15 @@ const hasTrack = computed(() => !!media.track);
       circle
       ripple
       :size="compact ? 32 : 38"
+      :class="fmMode || repeatMode === 'off' ? 'opacity-45' : 'opacity-100'"
       :disabled="fmMode"
+      :aria-label="fmMode ? undefined : $t(`player.repeatMode.${repeatMode}`)"
       :title="fmMode ? undefined : $t(`player.repeatMode.${repeatMode}`)"
       @click="player.cycleRepeatMode()"
     >
       <template #icon>
         <IconLucideInfinity v-if="fmMode" />
         <IconLucideRepeat1 v-else-if="repeatMode === 'one'" />
-        <IconSpPlayOrder v-else-if="repeatMode === 'off'" />
         <IconLucideRepeat v-else />
       </template>
     </SButton>

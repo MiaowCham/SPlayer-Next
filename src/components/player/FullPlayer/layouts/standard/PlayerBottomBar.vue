@@ -140,6 +140,10 @@ const showComments = (): void => {
           type="cover"
           variant="ghost"
           circle
+          :class="!fmMode && !heartMode && shuffleMode === 'off' ? 'opacity-45' : 'opacity-100'"
+          :aria-label="
+            $t(shuffleMode === 'on' ? 'player.shuffleMode.on' : 'player.shuffleMode.off')
+          "
           @click="
             fmMode
               ? player.dislikeFmTrack()
@@ -151,8 +155,7 @@ const showComments = (): void => {
           <template #icon>
             <IconLucideHeartOff v-if="fmMode" />
             <IconSpHeartMode v-else-if="heartMode" />
-            <IconLucideShuffle v-else-if="shuffleMode === 'on'" />
-            <IconSpPlayOrder v-else />
+            <IconLucideShuffle v-else />
           </template>
         </SButton>
         <SButton
@@ -193,8 +196,10 @@ const showComments = (): void => {
           type="cover"
           variant="ghost"
           circle
+          :class="fmMode || repeatMode === 'off' ? 'opacity-45' : 'opacity-100'"
           :disabled="fmMode"
-          :class="fmMode ? 'opacity-40' : 'opacity-100'"
+          :aria-label="fmMode ? undefined : $t(`player.repeatMode.${repeatMode}`)"
+          :title="fmMode ? undefined : $t(`player.repeatMode.${repeatMode}`)"
           @click="player.cycleRepeatMode()"
         >
           <template #icon>
