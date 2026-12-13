@@ -184,7 +184,7 @@ const showComments = (): void => {
           type="cover"
           variant="ghost"
           circle
-          :disabled="!hasTrack"
+          :disabled="!hasTrack || !status.hasNextTrack"
           @click="player.nextTrack()"
         >
           <template #icon><IconLucideSkipForward /></template>

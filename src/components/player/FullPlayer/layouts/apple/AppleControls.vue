@@ -229,7 +229,7 @@ const onSeekDragEnd = (value: number): void => {
         circle
         size="auto"
         class="w-[18%] aspect-square hover:!bg-transparent"
-        :disabled="!hasTrack"
+        :disabled="!hasTrack || !status.hasNextTrack"
         @click="player.nextTrack()"
       >
         <IconSpAmForward class="size-[clamp(40px,6.4vh,80px)]" />

@@ -79,7 +79,7 @@ const hasTrack = computed(() => !!media.track);
       circle
       ripple
       :size="compact ? 34 : 38"
-      :disabled="!hasTrack"
+      :disabled="!hasTrack || !status.hasNextTrack"
       @click="player.nextTrack()"
     >
       <template #icon><IconLucideSkipForward /></template>

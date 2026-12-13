@@ -23,6 +23,7 @@ import {
   isSmartTransitionActive,
   isSeeking,
   nextTrack,
+  onQueueEnded,
   pause,
   play,
   playNow,
@@ -65,6 +66,9 @@ const finishCurrentTrack = async (generation?: number): Promise<void> => {
     if (stopByTimer) return;
     if (repeatOne) {
       await restartCurrentTrack();
+    } else if (!status.hasNextTrack) {
+      // 顺序播放到队尾时停在最后一首，不再切歌
+      await onQueueEnded();
     } else {
       await nextTrack();
     }

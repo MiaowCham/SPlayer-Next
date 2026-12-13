@@ -149,6 +149,16 @@ export const useStatusStore = defineStore(
     const currentIndex = computed(() => (currentTrack.value ? playIndex.value : -1));
     /** 当前队列项对应的播放来源上下文 */
     const currentPlaybackContext = computed(() => queue.getQueueItem(playIndex.value)?.context);
+    /**
+     * 下一首是否可切换：顺序播放且已到队尾时为 false
+     * 用于置灰下一首，同时避免自动曲尾结算回绕到首曲
+     */
+    const hasNextTrack = computed(() => {
+      if (fmMode.value) return true;
+      if (!queue.getTrack(playIndex.value)) return false;
+      if (repeatMode.value !== "off") return true;
+      return playIndex.value < queue.queueLength.value - 1;
+    });
 
     /** 打开指定歌曲评论 */
     const showComments = (track: Track): void => {
@@ -203,6 +213,7 @@ export const useStatusStore = defineStore(
       currentTrack,
       currentIndex,
       currentPlaybackContext,
+      hasNextTrack,
       showComments,
     };
   },

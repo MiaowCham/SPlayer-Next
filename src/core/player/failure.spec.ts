@@ -41,6 +41,13 @@ const mocks = vi.hoisted(() => {
     get currentTrack() {
       return queue.value[this.playIndex] ?? null;
     },
+    /** 与真实 store 一致：顺序播放到队尾时没有下一首 */
+    get hasNextTrack() {
+      if (this.fmMode) return true;
+      if (!queue.value[this.playIndex]) return false;
+      if (this.repeatMode !== "off") return true;
+      return this.playIndex < queue.value.length - 1;
+    },
   };
   return {
     tracks,

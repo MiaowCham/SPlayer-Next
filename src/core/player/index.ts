@@ -135,6 +135,13 @@ const skipOnFailure = async (myToken: number, autoPlay = true): Promise<void> =>
     }
     return;
   }
+  // 顺序播放到队尾时已无曲可跳，交队列结束处理避免卡在失败曲目
+  if (!useStatusStore().hasNextTrack) {
+    consecutiveFailures = 0;
+    await onQueueEnded();
+    handleError(ErrorCode.PLAYBACK_FAILED);
+    return;
+  }
   setTimeout(() => {
     if (myToken === trackToken) nextTrack(playRequested ?? autoPlay);
   }, SKIP_ON_ERROR_DELAY_MS);
@@ -1088,6 +1095,8 @@ export const nextTrack = async (autoPlay = true): Promise<void> => {
   if (queue.queueLength.value === 0) return;
   // 到末尾了
   if (status.playIndex >= queue.queueLength.value - 1) {
+    // 顺序播放不回到首曲，自然曲尾的停止由 finishCurrentTrack 处理
+    if (status.repeatMode === "off") return;
     if (status.shuffleMode === "on" && queue.queueLength.value > 1) {
       // 重新洗牌产生新顺序，当前歌在 index 0，从 1 开始避免重复
       queue.shuffleQueue(status.playIndex);

@@ -143,7 +143,7 @@ const onVolumeWheel = (e: WheelEvent): void => {
         circle
         :size="44"
         class="hover:!bg-transparent"
-        :disabled="!hasTrack"
+        :disabled="!hasTrack || !status.hasNextTrack"
         :aria-label="t('player.next')"
         @click="player.nextTrack()"
       >
