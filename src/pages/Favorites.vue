@@ -2,6 +2,7 @@
 defineOptions({ name: "Favorites" });
 
 import type { CoverItem } from "@/types/artist";
+import { navigateToAlbum, navigateToArtist } from "@/utils/navigate";
 import { useUserStore } from "@/stores/user";
 import {
   albumsToCoverItems,
@@ -84,9 +85,14 @@ const countMeta = computed(() => {
 
 const handleClick = (item: CoverItem): void => {
   if (activeTab.value === "artist") {
-    router.push(`/artist/netease/${encodeURIComponent(item.id)}`);
+    navigateToArtist(item.title, { source: "netease", artistId: item.id });
+  } else if (activeTab.value === "album") {
+    navigateToAlbum(item.title, { source: "netease", albumId: item.id });
   } else {
-    router.push(`/collection/netease/${activeTab.value}/${encodeURIComponent(item.id)}`);
+    router.push({
+      name: "collection",
+      params: { source: "netease", type: "playlist", id: item.id },
+    });
   }
 };
 </script>

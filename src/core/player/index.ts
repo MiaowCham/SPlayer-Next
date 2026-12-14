@@ -1337,7 +1337,8 @@ export const setRepeatMode = (mode: RepeatMode): void => {
   if (changed && mode === "one") cancelPendingTransition();
   // 无变化时也回推：系统媒体控件可能请求了应用不支持的模式，需要把真实模式纠正回去
   syncPlayMode();
-  if (changed) toast.info(i18n.global.t(`player.repeatMode.${mode}`), { icon: false });
+  if (changed && !status.isPlayerExpanded)
+    toast.info(i18n.global.t(`player.repeatMode.${mode}`), { icon: false });
 };
 
 /** 循环切换循环模式：list → one → list */
@@ -1380,7 +1381,8 @@ export const setShuffleMode = (mode: ShuffleMode): void => {
     }
   }
   syncPlayMode();
-  toast.info(i18n.global.t(`player.shuffleMode.${mode}`), { icon: false });
+  if (!status.isPlayerExpanded)
+    toast.info(i18n.global.t(`player.shuffleMode.${mode}`), { icon: false });
 };
 
 /**

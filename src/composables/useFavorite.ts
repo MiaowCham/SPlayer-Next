@@ -2,7 +2,6 @@ import type { Track } from "@shared/types/player";
 import { useLibraryStore } from "@/stores/library";
 import { useUserStore } from "@/stores/user";
 import { useSettingsStore } from "@/stores/settings";
-import { toast } from "@/composables/useToast";
 import i18n from "@/i18n";
 import { useStreamingStore } from "@/stores/streaming";
 
@@ -82,7 +81,6 @@ export const useFavorite = () => {
         if (favorite === null) return;
         recordFavoriteChange(track, favorite);
         syncLastfmLove(track, favorite);
-        toast.success(t(favorite ? "liked.toast.added" : "liked.toast.removed"));
       } catch {
         toast.error(t("liked.toast.failed"));
       }
@@ -92,7 +90,6 @@ export const useFavorite = () => {
       const next = library.toggleLike(track.id);
       recordFavoriteChange(track, next);
       syncLastfmLove(track, next);
-      toast.success(t(next ? "liked.toast.added" : "liked.toast.removed"));
       return;
     }
     if (track.source === "netease") {

@@ -72,13 +72,13 @@ export const navigateToResource = (target: ResourceNavigationTarget): boolean =>
   if (target.type === "artist") {
     router.push({
       name: "artist",
-      params: { source, id: encodeURIComponent(id) },
+      params: { source, id },
       query,
     });
   } else {
     router.push({
       name: "collection",
-      params: { source, type: target.type, id: encodeURIComponent(id) },
+      params: { source, type: target.type, id },
       query,
     });
   }
