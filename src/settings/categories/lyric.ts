@@ -1,7 +1,7 @@
 import type { SettingCategory } from "@/types/settings-schema";
 import { useSettingsStore } from "@/stores/settings";
 import AmllDbServerConfig from "@/components/settings/custom/AmllDbServerConfig.vue";
-import AppleMusicTTMLConfig from "@/components/settings/custom/AppleMusicTTMLConfig.vue";
+import { lazySetting } from "@/settings/lazySetting";
 import LocalLyricRepoConfig from "@/components/settings/custom/LocalLyricRepoConfig.vue";
 import LyricSourceOrderConfig from "@/components/settings/custom/LyricSourceOrderConfig.vue";
 import LyricFormatOrderConfig from "@/components/settings/custom/LyricFormatOrderConfig.vue";
@@ -9,7 +9,6 @@ import ExcludeLyricsConfig from "@/components/settings/custom/ExcludeLyricsConfi
 import DbCacheManager from "@/components/settings/custom/DbCacheManager.vue";
 import IconLucideMic2 from "~icons/lucide/mic-2";
 import IconLucideDatabase from "~icons/lucide/database";
-import IconLucideSearch from "~icons/lucide/search";
 import IconLucideFileText from "~icons/lucide/file-text";
 import IconLucideSparkles from "~icons/lucide/sparkles";
 import IconLucideFilterX from "~icons/lucide/filter-x";
@@ -34,143 +33,174 @@ const lyricEngine = () => useSettingsStore().lyric.engine;
 const lyricCategory: SettingCategory = {
   id: "lyric",
   icon: IconLucideMic2,
+  items: [
+    {
+      key: "managedLyrics",
+      keywords: ["lyricManager.databaseTitle"],
+      type: "custom",
+      component: DbCacheManager,
+      fullWidth: true,
+      icon: IconLucideDatabase,
+    },
+    {
+      key: "engine",
+      type: "select",
+      binding: { store: "settings", path: "lyric.engine" },
+      options: [
+        { value: "physics", labelKey: "settings.lyricEngine.physics" },
+        { value: "amll", labelKey: "settings.lyricEngine.amll" },
+      ],
+      defaultValue: "physics",
+      confirm: {
+        when: (next) => next === "amll",
+        titleKey: "settings.confirm.highResourceTitle",
+        contentKey: "settings.confirm.highResourceContent",
+        type: "warning",
+      },
+    },
+    {
+      key: "showTranslation",
+      type: "switch",
+      binding: { store: "settings", path: "lyric.showTranslation" },
+      defaultValue: true,
+    },
+    {
+      key: "showRomanization",
+      type: "switch",
+      binding: { store: "settings", path: "lyric.showRomanization" },
+      defaultValue: true,
+    },
+  ],
   sections: [
     {
-      id: "lyricSources",
-      icon: IconLucideSearch,
+      id: "lyricContent",
       group: "settings.sectionGroup.lyricSourceGroup",
-      items: [],
-      sections: [
+      icon: IconLucideFileText,
+      items: [
         {
-          id: "lyricContent",
-          icon: IconLucideFileText,
-          items: [
-            {
-              key: "lyricSourcePreference",
-              type: "select",
-              binding: { store: "settings", path: "lyric.lyricSourcePreference" },
-              options: lyricSourcePreferenceOptions,
-              defaultValue: "auto",
-            },
-            {
-              key: "preferPluginLyric",
-              type: "switch",
-              binding: { store: "settings", path: "lyric.preferPluginLyric" },
-              defaultValue: false,
-            },
-            {
-              key: "lyricSourceOrder",
-              type: "custom",
-              component: LyricSourceOrderConfig,
-            },
-            {
-              key: "smartPreferOnline",
-              type: "switch",
-              binding: { store: "settings", path: "lyric.smartPreferOnline" },
-              defaultValue: false,
-            },
-            {
-              key: "lyricFormatOrder",
-              type: "custom",
-              component: LyricFormatOrderConfig,
-            },
-            {
-              key: "autoGenerateWordByWord",
+          key: "lyricSourcePreference",
+          type: "select",
+          binding: { store: "settings", path: "lyric.lyricSourcePreference" },
+          options: lyricSourcePreferenceOptions,
+          defaultValue: "auto",
+        },
+        {
+          key: "preferPluginLyric",
+          type: "switch",
+          binding: { store: "settings", path: "lyric.preferPluginLyric" },
+          defaultValue: false,
+        },
+        {
+          key: "lyricSourceOrder",
+          type: "custom",
+          component: LyricSourceOrderConfig,
+        },
+        {
+          key: "smartPreferOnline",
+          type: "switch",
+          binding: { store: "settings", path: "lyric.smartPreferOnline" },
+          defaultValue: false,
+        },
+        {
+          key: "lyricFormatOrder",
+          type: "custom",
+          component: LyricFormatOrderConfig,
+        },
+        {
+          key: "autoGenerateWordByWord",
           type: "switch",
           binding: { store: "settings", path: "lyric.autoGenerateWordByWord" },
           defaultValue: false,
         },
         {
           key: "detectBackgroundLyrics",
-              type: "switch",
-              binding: { store: "settings", path: "lyric.detectBackgroundLyrics" },
-              defaultValue: true,
-            },
+          type: "switch",
+          binding: { store: "settings", path: "lyric.detectBackgroundLyrics" },
+          defaultValue: true,
+        },
+        {
+          key: "chineseScriptPreference",
+          type: "select",
+          binding: { store: "settings", path: "lyric.chineseScriptPreference" },
+          options: [
+            { value: "default", labelKey: "settings.chineseScriptPreference.default" },
+            { value: "simplified", labelKey: "settings.chineseScriptPreference.simplified" },
+            { value: "traditional", labelKey: "settings.chineseScriptPreference.traditional" },
+          ],
+          defaultValue: "default",
+        },
+        {
+          key: "normalizeNonStandardHan",
+          type: "switch",
+          binding: { store: "settings", path: "lyric.normalizeNonStandardHan" },
+          defaultValue: true,
+          tag: { text: "Beta" },
+        },
+      ],
+    },
+    {
+      id: "lyricTTML",
+      group: "settings.sectionGroup.lyricSourceGroup",
+      icon: IconLucideSparkles,
+      items: [
+        {
+          key: "enableOnlineTTMLLyric",
+          type: "switch",
+          binding: { store: "settings", path: "system.lyric.enableOnlineTTMLLyric" },
+          defaultValue: false,
+          tag: { text: "Beta" },
+          children: [
             {
-              key: "chineseScriptPreference",
-              type: "select",
-              binding: { store: "settings", path: "lyric.chineseScriptPreference" },
-              options: [
-                { value: "default", labelKey: "settings.chineseScriptPreference.default" },
-                { value: "simplified", labelKey: "settings.chineseScriptPreference.simplified" },
-                { value: "traditional", labelKey: "settings.chineseScriptPreference.traditional" },
-              ],
-              defaultValue: "default",
-            },
-            {
-              key: "normalizeNonStandardHan",
-              type: "switch",
-              binding: { store: "settings", path: "lyric.normalizeNonStandardHan" },
-              defaultValue: true,
-              tag: { text: "Beta" },
+              key: "amllDbServer",
+              type: "custom",
+              component: AmllDbServerConfig,
+              binding: { store: "settings", path: "system.lyric.amllDbServer" },
             },
           ],
         },
         {
-          id: "lyricTTML",
-          icon: IconLucideSparkles,
-          items: [
+          key: "enableAppleMusicTTMLLyric",
+          type: "switch",
+          binding: { store: "settings", path: "system.lyric.enableAppleMusicTTMLLyric" },
+          defaultValue: false,
+          tag: { text: "Beta" },
+          confirm: {
+            when: (next) =>
+              next === true && !useSettingsStore().system.lyric.appleMusicTTMLNoticeAcknowledged,
+            titleKey: "settings.appleMusicTTMLNotice.title",
+            contentKey: "settings.appleMusicTTMLNotice.content",
+            type: "warning",
+            confirmTextKey: "settings.appleMusicTTMLNotice.confirm",
+          },
+          action: async (value) => {
+            if (value === true) {
+              await useSettingsStore().setSystem("lyric.appleMusicTTMLNoticeAcknowledged", true);
+            }
+          },
+          children: [
             {
-              key: "enableOnlineTTMLLyric",
-              type: "switch",
-              binding: { store: "settings", path: "system.lyric.enableOnlineTTMLLyric" },
-              defaultValue: false,
-              tag: { text: "Beta" },
-              children: [
-                {
-                  key: "amllDbServer",
-                  type: "custom",
-                  component: AmllDbServerConfig,
-                  binding: { store: "settings", path: "system.lyric.amllDbServer" },
-                },
-              ],
+              key: "appleMusicTTMLConfig",
+              type: "custom",
+              component: lazySetting(
+                () => import("@/components/settings/custom/AppleMusicTTMLConfig.vue"),
+              ),
+              visible: () => useSettingsStore().system.lyric.enableAppleMusicTTMLLyric,
             },
+          ],
+        },
+        {
+          key: "enableLocalLyricOverride",
+          type: "switch",
+          binding: { store: "settings", path: "system.localLyric.enableLocalLyricOverride" },
+          defaultValue: false,
+          tag: { text: "Beta" },
+          children: [
             {
-              key: "enableAppleMusicTTMLLyric",
-              type: "switch",
-              binding: { store: "settings", path: "system.lyric.enableAppleMusicTTMLLyric" },
-              defaultValue: false,
-              tag: { text: "Beta" },
-              confirm: {
-                when: (next) =>
-                  next === true &&
-                  !useSettingsStore().system.lyric.appleMusicTTMLNoticeAcknowledged,
-                titleKey: "settings.appleMusicTTMLNotice.title",
-                contentKey: "settings.appleMusicTTMLNotice.content",
-                type: "warning",
-                confirmTextKey: "settings.appleMusicTTMLNotice.confirm",
-              },
-              action: async (value) => {
-                if (value === true) {
-                  await useSettingsStore().setSystem(
-                    "lyric.appleMusicTTMLNoticeAcknowledged",
-                    true,
-                  );
-                }
-              },
-              children: [
-                {
-                  key: "appleMusicTTMLConfig",
-                  type: "custom",
-                  component: AppleMusicTTMLConfig,
-                  visible: () => useSettingsStore().system.lyric.enableAppleMusicTTMLLyric,
-                },
-              ],
-            },
-            {
-              key: "enableLocalLyricOverride",
-              type: "switch",
-              binding: { store: "settings", path: "system.localLyric.enableLocalTTMLOverride" },
-              defaultValue: false,
-              tag: { text: "Beta" },
-              children: [
-                {
-                  key: "localLyricRepoDirs",
-                  type: "custom",
-                  component: LocalLyricRepoConfig,
-                  binding: { store: "settings", path: "system.localLyric.repoDir" },
-                },
-              ],
+              key: "localLyricRepoDirs",
+              type: "custom",
+              component: LocalLyricRepoConfig,
+              visible: () => useSettingsStore().system.localLyric.enableLocalLyricOverride,
+              binding: { store: "settings", path: "system.localLyric.repoDirs" },
             },
           ],
         },
@@ -186,6 +216,7 @@ const lyricCategory: SettingCategory = {
           type: "switch",
           binding: { store: "settings", path: "lyric.enableExcludeLyrics" },
           defaultValue: true,
+          hideChildren: true,
           children: [
             {
               key: "excludeLyricsRules",
@@ -197,33 +228,10 @@ const lyricCategory: SettingCategory = {
       ],
     },
     {
-      id: "lyricManagement",
-      icon: IconLucideDatabase,
-      group: "settings.sectionGroup.lyricSourceGroup",
-      tag: { text: "Beta" },
-      items: [{ key: "cacheManager", type: "custom", component: DbCacheManager, fullWidth: true }],
-    },
-    {
       id: "lyricGeneral",
       icon: IconLucideType,
       group: "settings.sectionGroup.lyricAppearanceGroup",
       items: [
-        {
-          key: "engine",
-          type: "select",
-          binding: { store: "settings", path: "lyric.engine" },
-          options: [
-            { value: "physics", labelKey: "settings.lyricEngine.physics" },
-            { value: "amll", labelKey: "settings.lyricEngine.amll" },
-          ],
-          defaultValue: "physics",
-          confirm: {
-            when: (next) => next === "amll",
-            titleKey: "settings.confirm.highResourceTitle",
-            contentKey: "settings.confirm.highResourceContent",
-            type: "warning",
-          },
-        },
         {
           key: "adaptiveFontSize",
           type: "switch",
@@ -289,7 +297,7 @@ const lyricCategory: SettingCategory = {
           key: "swapTranslationPronunciation",
           type: "switch",
           binding: { store: "settings", path: "lyric.swapTranslationPronunciation" },
-          defaultValue: false,
+          defaultValue: true,
           disabled: () =>
             !useSettingsStore().lyric.showTranslation || !useSettingsStore().lyric.showRomanization,
           tag: { text: "Beta" },
@@ -303,9 +311,7 @@ const lyricCategory: SettingCategory = {
             { value: "pronunciation", labelKey: "settings.largerLyricText.pronunciation" },
           ],
           defaultValue: "lyrics",
-          disabled: () =>
-            !useSettingsStore().lyric.showRomanization &&
-            !useSettingsStore().lyric.showWordRomanization,
+          disabled: () => !useSettingsStore().lyric.showRomanization,
           tag: { text: "Beta" },
         },
         {
@@ -324,15 +330,10 @@ const lyricCategory: SettingCategory = {
             path: "lyric.independentWordRomanizationProgress",
           },
           defaultValue: false,
-          disabled: () => !useSettingsStore().lyric.showWordRomanization,
+          disabled: () => !useSettingsStore().lyric.showRomanization,
           tag: { text: "Beta" },
         },
-        {
-          key: "showTranslation",
-          type: "switch",
-          binding: { store: "settings", path: "lyric.showTranslation" },
-          defaultValue: true,
-        },
+
         {
           key: "fallbackTranslation",
           type: "switch",
@@ -345,26 +346,13 @@ const lyricCategory: SettingCategory = {
           binding: { store: "settings", path: "lyric.showRuby" },
           defaultValue: true,
         },
-        {
-          key: "showRomanization",
-          type: "switch",
-          binding: { store: "settings", path: "lyric.showRomanization" },
-          defaultValue: true,
-        },
-        {
-          key: "showWordRomanization",
-          type: "switch",
-          binding: { store: "settings", path: "lyric.showWordRomanization" },
-          defaultValue: true,
-        },
+
         {
           key: "forceSyllableSpacing",
           type: "switch",
           binding: { store: "settings", path: "lyric.forceSyllableSpacing" },
           defaultValue: false,
-          disabled: () =>
-            !useSettingsStore().lyric.showRomanization &&
-            !useSettingsStore().lyric.showWordRomanization,
+          disabled: () => !useSettingsStore().lyric.showRomanization,
           children: [
             {
               key: "preserveAppleSyllableSpacing",

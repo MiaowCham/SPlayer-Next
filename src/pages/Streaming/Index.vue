@@ -93,7 +93,7 @@ const handleServerSelect = async (value: string | number | boolean): Promise<voi
 };
 
 const goToSettings = (): void => {
-  settingsDialog.show("mediaSource");
+  settingsDialog.show("platformConfig");
 };
 
 /** 重连当前激活服务器 */

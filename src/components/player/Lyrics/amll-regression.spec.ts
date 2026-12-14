@@ -449,6 +449,19 @@ describe("AMLL 多行同亮抬高", () => {
     expect(instance.getBufferedMainLineMetrics()).toBeNull();
   });
 
+  it("播放滚动在写入目标前同步对齐且只布局一次", () => {
+    const instance = new SPlayerLyricPlayer();
+    player = instance;
+    const before = vi.fn();
+    const layout = vi.spyOn(LyricPlayer.prototype, "calcLayout").mockImplementation(() => {});
+    instance.beforeLayout = before;
+    instance.calcLayout(LayoutReason.PlaybackTick);
+    expect(before).toHaveBeenCalledTimes(1);
+    expect(layout).toHaveBeenCalledTimes(1);
+    expect(before.mock.invocationCallOrder[0]).toBeLessThan(layout.mock.invocationCallOrder[0]);
+    expect(layout).toHaveBeenCalledWith(LayoutReason.PlaybackTick);
+  });
+
   it("暂停时切换立即布局，并随重叠开始和结束恢复对齐点", async () => {
     const align = vi.spyOn(LyricPlayer.prototype, "setAlignPosition");
     const layout = vi.spyOn(LyricPlayer.prototype, "calcLayout");

@@ -195,7 +195,7 @@ const handleQrSuccess = async (qrProfile?: PlatformProfile): Promise<void> => {
         <div class="text-sm text-on-surface-variant/70 mt-0.5 truncate">
           {{
             profile
-              ? `${adapter?.userIdLabel ?? "ID"}: ${profile.userId}`
+              ? t("settings.platformLogin.accountId", { name: platformName, id: profile.userId })
               : t("settings.platformLogin.desc")
           }}
         </div>

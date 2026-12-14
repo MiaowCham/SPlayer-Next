@@ -7,6 +7,7 @@ on:
       - feat/lyrics-manager-dev
     paths:
       - "src/**"
+      - "windows/**"
       - "electron/**"
       - "native/**"
       - "shared/**"
@@ -28,8 +29,30 @@ concurrency:
 env:
   NODE_VERSION: 24.x
 
+permissions:
+  contents: read
+
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      package: ${{ steps.version.outputs.package }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: version
+        run: |
+          base=$(node -p "require('./package.json').version.split('-')[0]")
+          stamp=$(TZ=Asia/Hong_Kong date +%m%d)
+          short=${GITHUB_SHA:0:7}
+          echo "tag=v$base-CI.$stamp.$short" >> "$GITHUB_OUTPUT"
+          # SemVer 的纯数字预发布标识不能含前导零
+          if [[ $stamp == 0* ]]; then stamp=d$stamp; fi
+          if [[ $short =~ ^0[0-9]+$ ]]; then short=g$short; fi
+          echo "package=$base-CI.$stamp.$short" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: version
     name: Build on ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -91,17 +114,18 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # 注入 -dev 版本号，使其低于同基准的 Nightly，可通过 Nightly 通道更新
-      - name: Generate Dev Version
+      - name: Set CI version
         shell: bash
-        run: node scripts/gen-version.cjs dev
+        env:
+          CI_VERSION: ${{ needs.version.outputs.package }}
+        run: npm pkg set version="$CI_VERSION"
 
       # 构建各平台代表性产物
       - name: Build ${{ matrix.name }}
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          UPDATE_CHANNEL: nightly
+          UPDATE_CHANNEL: ci
           CSC_IDENTITY_AUTO_DISCOVERY: false
         run: |
           case "${{ matrix.target }}" in
@@ -134,5 +158,43 @@ jobs:
             dist/*.rpm
             dist/*.tar.gz
             dist/*.pacman
+            dist/*.blockmap
+            dist/*.yml
           compression-level: 0
           if-no-files-found: error
+
+  release:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: SPlayer-Next-*
+          path: packages
+          merge-multiple: true
+      - name: Publish CI prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          previous=$(git describe --tags --match 'v*-CI.*' --abbrev=0 HEAD^ 2>/dev/null || true)
+          range=HEAD
+          if [[ -n $previous ]]; then range="$previous..HEAD"; fi
+          {
+            printf '**版本**: `%s`\n\n### 本次更新\n\n' "${TAG#v}"
+            git log -20 --format="- %s ([%h]($repo/commit/%H))" "$range"
+            if [[ -n $previous ]]; then
+              printf '\n[完整变更](%s/compare/%s...%s)\n' "$repo" "$previous" "$GITHUB_SHA"
+            fi
+          } > notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" packages/* --clobber
+          else
+            gh release create "$TAG" packages/* --target "$GITHUB_SHA" --prerelease --title "$TAG" --notes-file notes.md
+          fi

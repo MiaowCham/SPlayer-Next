@@ -23,6 +23,8 @@ import IconFilePenLine from "~icons/lucide/file-pen-line";
 import IconLocateFixed from "~icons/lucide/locate-fixed";
 import IconMessageCircle from "~icons/lucide/message-circle";
 import IconSettings2 from "~icons/lucide/settings-2";
+import IconHeartFilled from "~icons/material-symbols/favorite-rounded";
+import IconHeartOutline from "~icons/material-symbols/favorite-outline-rounded";
 import IconStarFilled from "~icons/material-symbols/star-rounded";
 import IconStarOutline from "~icons/material-symbols/star-outline-rounded";
 import IconTimer from "~icons/lucide/timer";
@@ -179,7 +181,15 @@ const items = computed<DropdownMenuItem[]>(() => {
     {
       key: "favorite",
       label: t(liked ? "player.appleMenu.unfavorite" : "player.appleMenu.favorite"),
-      icon: markRaw(liked ? IconStarFilled : IconStarOutline),
+      icon: markRaw(
+        props.ghostTrigger
+          ? liked
+            ? IconStarFilled
+            : IconStarOutline
+          : liked
+            ? IconHeartFilled
+            : IconHeartOutline,
+      ),
       featured: true,
       show: favorites.isSupported(props.track),
     },
@@ -281,6 +291,7 @@ const select = (key: string): void => {
       <SButton
         type="cover"
         :variant="ghostTrigger ? 'ghost' : 'secondary'"
+        :icon-size="ghostTrigger ? 16 : 21"
         :size="32"
         circle
         :disabled="!track"

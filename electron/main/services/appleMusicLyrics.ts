@@ -54,7 +54,7 @@ const fetchResult = (
   songId?: string,
 ): AppleMusicTTMLFetchResult => ({ status, lyric, message, songId });
 
-/** 使用歌曲与请求参数生成持久化缓存键，避免 Apple 搜索每次重新发起。 */
+/** 按歌曲与实际本地化参数隔离 AM 缓存，避免复用未请求发音的旧结果 */
 const buildCacheKey = (track: Track, language: string, script: string): string =>
   JSON.stringify([
     track.source,
@@ -63,8 +63,7 @@ const buildCacheKey = (track: Track, language: string, script: string): string =
     track.id,
     track.title,
     track.artists.map((artist) => artist.name),
-    language,
-    script,
+    buildAppleMusicLyricQuery(language, script),
   ]);
 
 /** 解析 JWT 的过期时间。 */
@@ -379,7 +378,8 @@ const fetchAppleMusicTTMLResultUncached = async (
         return noMatch("bridge");
       }
     }
-    const memoryCacheKey = `${accountStorefront}:${songId}:${language}:${script}`;
+    const query = buildAppleMusicLyricQuery(language, script);
+    const memoryCacheKey = `${accountStorefront}:${songId}:${query}`;
     const cached = lyricCache.get(memoryCacheKey);
     if (cached) {
       if (isSyllableTTML(cached)) {
@@ -388,7 +388,6 @@ const fetchAppleMusicTTMLResultUncached = async (
       }
       lyricCache.delete(memoryCacheKey);
     }
-    const query = buildAppleMusicLyricQuery(language, script);
     const response = await requestAppleMusic(
       `/catalog/${accountStorefront}/songs/${songId}/syllable-lyrics?${query}`,
       mediaUserToken,

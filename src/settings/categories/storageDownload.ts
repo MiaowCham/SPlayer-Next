@@ -2,13 +2,11 @@ import type { SettingCategory } from "@/types/settings-schema";
 import { useSettingsStore } from "@/stores/settings";
 import DownloadDirConfig from "@/components/settings/custom/DownloadDirConfig.vue";
 import FileCacheManager from "@/components/settings/custom/FileCacheManager.vue";
-import DbCacheManager from "@/components/settings/custom/DbCacheManager.vue";
 import IconLucideHardDrive from "~icons/lucide/hard-drive";
 import IconLucideFolderDown from "~icons/lucide/folder-down";
 import IconLucideDownload from "~icons/lucide/download";
 import IconLucideTag from "~icons/lucide/tag";
 import IconLucideDisc3 from "~icons/lucide/disc-3";
-import IconLucideDatabase from "~icons/lucide/database";
 
 const storageDownloadCategory: SettingCategory = {
   id: "storageDownload",
@@ -221,21 +219,11 @@ const storageDownloadCategory: SettingCategory = {
           type: "custom",
           component: FileCacheManager,
           fullWidth: true,
-          keywords: ["settings.cacheDir.label", "settings.fileClearAll.label"],
-        },
-      ],
-    },
-    {
-      id: "database",
-      icon: IconLucideDatabase,
-      group: "settings.sectionGroup.localCache",
-      items: [
-        {
-          key: "dbCacheManager",
-          type: "custom",
-          component: DbCacheManager,
-          fullWidth: true,
-          keywords: ["settings.dbClearAll.label"],
+          keywords: [
+            "settings.cacheDir.label",
+            "settings.fileClearAll.label",
+            "settings.dbClearAll.label",
+          ],
         },
       ],
     },

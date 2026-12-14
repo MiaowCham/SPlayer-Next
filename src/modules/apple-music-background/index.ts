@@ -53,10 +53,12 @@ export class AppleMusicBackground {
     light: false,
   };
 
+  /** 创建背景画布，首次成功绘制后通知宿主切换预览层 */
   constructor(
     container: HTMLElement,
     private readonly variant: BackgroundVariant,
     private readonly onError: (error: Error) => void,
+    private onFirstFrame?: () => void,
   ) {
     this.canvas.style.cssText = "display:block;width:100%;height:100%;pointer-events:none";
     container.appendChild(this.canvas);
@@ -255,6 +257,10 @@ export class AppleMusicBackground {
           light: this.state.light,
           renderScale: scale,
         });
+        if (this.onFirstFrame) {
+          this.onFirstFrame();
+          this.onFirstFrame = undefined;
+        }
         if (coverMix === 1) {
           this.gpu?.finishCoverTransition();
           this.coverPending = false;

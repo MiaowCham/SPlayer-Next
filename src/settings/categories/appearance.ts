@@ -4,7 +4,7 @@ import { useThemeStore } from "@/stores/theme";
 import FontConfig from "@/components/settings/custom/FontConfig.vue";
 import AppearancePreview from "@/components/settings/custom/AppearancePreview.vue";
 import BackgroundImagePicker from "@/components/settings/custom/BackgroundImagePicker.vue";
-import SidebarCustomizeConfig from "@/components/settings/custom/SidebarCustomizeConfig.vue";
+import { lazySetting } from "@/settings/lazySetting";
 import IconLucidePalette from "~icons/lucide/palette";
 import IconLucideImage from "~icons/lucide/image";
 import IconLucideLayoutPanelLeft from "~icons/lucide/layout-panel-left";
@@ -149,7 +149,7 @@ const appearanceCategory: SettingCategory = {
             { value: "sidebar-full", labelKey: "settings.layoutMode.sidebarFull" },
             { value: "floating", labelKey: "settings.layoutMode.floating" },
           ],
-          defaultValue: "default",
+          defaultValue: "floating",
         },
         {
           key: "songListStyle",
@@ -177,18 +177,20 @@ const appearanceCategory: SettingCategory = {
           key: "sidebarPlaylistCover",
           type: "switch",
           binding: { store: "settings", path: "appearance.sidebarPlaylistCover" },
-          defaultValue: false,
+          defaultValue: true,
         },
         {
           key: "sidebarCustomize",
           type: "custom",
-          component: SidebarCustomizeConfig,
+          component: lazySetting(
+            () => import("@/components/settings/custom/SidebarCustomizeConfig.vue"),
+          ),
         },
         {
           key: "showQualitySwitch",
           type: "switch",
           binding: { store: "settings", path: "appearance.showQualitySwitch" },
-          defaultValue: false,
+          defaultValue: true,
         },
       ],
     },

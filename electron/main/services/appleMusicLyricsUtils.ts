@@ -68,11 +68,21 @@ export const pickAppleMusicSong = (
   return bestScore >= minimumScore[level] ? best : null;
 };
 
-/** 生成 Apple Music 歌词请求的本地化参数。 */
+/**
+ * 保留 AM 翻译语言和脚本优先级，同时请求拉丁字母发音
+ * @param language - 翻译语言标签
+ * @param script - 用户指定的逗号分隔脚本列表
+ * @returns 编码后的歌词请求参数
+ */
 export const buildAppleMusicLyricQuery = (language: string, script: string): string => {
   const params = new URLSearchParams({ extend: "ttmlLocalizations" });
   if (language) params.set("l[lyrics]", language);
-  const resolvedScript = script || language.split("-").slice(0, 2).join("-");
-  if (resolvedScript) params.set("l[script]", resolvedScript);
+  const scripts = new Map<string, string>();
+  for (const tag of [...script.split(","), "en-Latn"]) {
+    const value = tag.trim();
+    const key = value.toLowerCase();
+    if (value && !scripts.has(key)) scripts.set(key, value);
+  }
+  params.set("l[script]", [...scripts.values()].join(","));
   return params.toString();
 };

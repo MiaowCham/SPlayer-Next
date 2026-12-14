@@ -156,6 +156,7 @@ const onInteractOutside = (event: Event): void => {
           <DialogTitle class="flex items-center gap-2 text-lg font-semibold">
             <span>{{ title }}</span>
             <STag v-if="titleTag" type="primary">{{ titleTag }}</STag>
+            <slot name="title-actions" />
           </DialogTitle>
           <DialogDescription
             v-if="description"
@@ -190,19 +191,19 @@ const onInteractOutside = (event: Event): void => {
           <slot name="footer" :close="() => setOpen(false)" />
         </div>
         <!-- 关闭按钮 -->
-        <DialogClose v-if="closable" as-child>
-          <SButton
-            :type="cover ? 'cover' : 'default'"
-            variant="ghost"
-            size="small"
-            circle
-            class="absolute top-3 right-3"
-          >
-            <template #icon>
-              <IconLucideX />
-            </template>
-          </SButton>
-        </DialogClose>
+        <div
+          v-if="closable || $slots['close-actions']"
+          class="absolute top-3 right-3 z-30 flex items-center gap-1"
+        >
+          <slot name="close-actions" />
+          <DialogClose v-if="closable" as-child>
+            <SButton :type="cover ? 'cover' : 'default'" variant="ghost" size="small" circle>
+              <template #icon>
+                <IconLucideX />
+              </template>
+            </SButton>
+          </DialogClose>
+        </div>
       </DialogContent>
     </DialogPortal>
   </DialogRoot>

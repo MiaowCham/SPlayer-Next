@@ -13,15 +13,10 @@ const fileAssociations = [...SUPPORTED_AUDIO_EXTENSIONS].map((extension) => {
 });
 
 const packageVersion = JSON.parse(readFileSync("package.json", "utf8")).version as string;
-const prereleaseChannel = /-(beta|nightly|dev)(?:\.|$)/.exec(packageVersion)?.[1];
-// dev 构建只作为 Actions 产物，走 Nightly 通道更新
-const inferredUpdateChannel =
-  prereleaseChannel === "dev" ? "nightly" : (prereleaseChannel ?? "latest");
+const prereleaseChannel = /-(CI|dev)(?:\.|$)/.exec(packageVersion)?.[1];
+const inferredUpdateChannel = prereleaseChannel ? "ci" : "latest";
 const updateChannel = process.env.UPDATE_CHANNEL ?? inferredUpdateChannel;
 
-if (updateChannel !== "latest" && updateChannel !== "beta" && updateChannel !== "nightly") {
-  throw new Error(`不支持的更新通道: ${updateChannel}`);
-}
 if (packageVersion.includes("-") && !prereleaseChannel) {
   throw new Error(`不支持的预发布版本格式: ${packageVersion}`);
 }
@@ -210,7 +205,7 @@ const config: Configuration = {
   },
   publish: {
     provider: "github",
-    owner: "SPlayer-Dev",
+    owner: "MiaowCham",
     repo: "SPlayer-Next",
     channel: updateChannel,
   },

@@ -16,6 +16,7 @@ const props = defineProps<{
   renderScale: number;
   enableBeat: boolean;
 }>();
+const emit = defineEmits<{ ready: [] }>();
 const wrapper = ref<HTMLDivElement>();
 const pageVisible = useDocumentVisibility();
 const renderFailed = ref(false);
@@ -79,10 +80,15 @@ function syncState(): void {
 
 onMounted(() => {
   if (!wrapper.value) return;
-  renderer = new AppleMusicBackground(wrapper.value, props.variant, (error) => {
-    renderFailed.value = true;
-    console.warn("[AppleMusicBackground]", error);
-  });
+  renderer = new AppleMusicBackground(
+    wrapper.value,
+    props.variant,
+    (error) => {
+      renderFailed.value = true;
+      console.warn("[AppleMusicBackground]", error);
+    },
+    () => emit("ready"),
+  );
   syncState();
   void renderer.setAlbum(props.album);
 });

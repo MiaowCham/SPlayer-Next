@@ -47,8 +47,10 @@ import {
   importManagedLyric,
   listManagedLyricVersions,
   listManagedLyrics,
+  migrateLegacyLrcn,
   moveManagedLyricsDir,
   refreshManagedLyricVersions,
+  scanLegacyLrcn,
   setManagedLyric,
 } from "./managedLyrics";
 
@@ -57,7 +59,7 @@ const track = {
   id: "song-1",
   title: "测试歌曲",
   artists: [{ name: "测试歌手" }],
-  duration: 1000,
+  duration: 3000,
 };
 
 describe("managedLyrics 多版本存储", () => {
@@ -177,16 +179,52 @@ describe("managedLyrics 多版本存储", () => {
     expect(attachManagedLnt(track, lnt, "romaji")).toBe(true);
     const managed = getManagedLyric(track);
     expect(managed?.format).toBe("lrcn");
-    expect(managed?.content).toBe(main);
-    expect(managed?.romaji).toBe(lnt);
+    expect(managed?.content).toContain("[version:3.0]");
+    expect(fs.readFileSync(managed!.filePath!, "utf8")).toBe(managed?.content);
+    expect(managed?.romaji).toContain("[version:3.0]");
+    expect(managed?.romaji).toContain("ni");
     expect(managed?.romajiFormat).toBe("lnt");
     expect(listManagedLyricVersions(track)).toHaveLength(1);
 
     const unrelated = "[transliteration: format@LNT]\n[L2]<00:01.000,00:02.000>unrelated";
     expect(attachManagedLnt(track, unrelated, "romaji")).toBe(false);
-    expect(getManagedLyric(track)?.romaji).toBe(lnt);
+    expect(getManagedLyric(track)?.romaji).toBe(managed?.romaji);
     expect(attachManagedLnt(track, "[transliteration: format@LNT]", "romaji")).toBe(false);
-    expect(getManagedLyric(track)?.romaji).toBe(lnt);
+    expect(getManagedLyric(track)?.romaji).toBe(managed?.romaji);
+  });
+
+  it("只读扫描旧版 LRCN，批量升级保留原件和当前版本，重复执行无变更", async () => {
+    const legacy =
+      "[Lyrics Next]\n[version:2.4]\n[lyrics: format@Lyrics Next]\n[00:01,00:02,,L1]你好";
+    setManagedLyric(track, { content: legacy, format: "lrcn" }, "old.lrcn");
+    const file = getManagedLyric(track)!.filePath!;
+    fs.writeFileSync(file, legacy);
+    setManagedLyric(track, { content: "[00:01]当前", format: "lrc" }, "active.lrc");
+    expect(await scanLegacyLrcn()).toBe(1);
+    expect(fs.readFileSync(file, "utf8")).toBe(legacy);
+    expect(await migrateLegacyLrcn()).toEqual({ migrated: 1, failed: 0 });
+    expect(getManagedLyric(track)?.filename).toBe("active.lrc");
+    const upgraded = fs.readFileSync(file, "utf8");
+    expect(upgraded).toContain("[version:3.0]");
+    expect(listManagedLyricVersions(track).find((v) => v.filename === "old.lrcn")?.content).toBe(
+      upgraded,
+    );
+    const backup = fs.readdirSync(path.dirname(file)).find((name) => name.endsWith(".bak"));
+    expect(fs.readFileSync(path.join(path.dirname(file), backup!), "utf8")).toBe(legacy);
+    expect(await migrateLegacyLrcn()).toEqual({ migrated: 0, failed: 0 });
+  });
+
+  it("单条转换只更新所选旧版文件", async () => {
+    const legacy = "[Lyrics Next]\n[version:2.4]\n[1,2]歌";
+    for (const filename of ["one.lrcn", "two.lrcn"]) {
+      setManagedLyric(track, { content: legacy, format: "lrcn" }, filename);
+      fs.writeFileSync(getManagedLyric(track)!.filePath!, legacy);
+    }
+    const selected = getManagedLyric(track)!;
+    expect(await scanLegacyLrcn()).toBe(2);
+    expect(await migrateLegacyLrcn(selected.versionId)).toEqual({ migrated: 1, failed: 0 });
+    expect(await scanLegacyLrcn()).toBe(1);
+    expect(fs.readFileSync(selected.filePath!, "utf8")).toContain("[version:3.0]");
   });
 
   it("拒绝把 LNT 附加到没有行 ID 的歌词", () => {

@@ -47,7 +47,11 @@ const results = computed<SearchResult[]>(() => {
         description,
         categoryLabel: [
           t(`settings.group.${category.id}`),
-          ...sections.map(({ id }) => t(`settings.section.${id}`)),
+          ...sections.flatMap(({ id, group }) => {
+            const key = `settings.section.${id}`;
+            if (te(key)) return [t(key)];
+            return group ? [t(group)] : [];
+          }),
         ].join(" / "),
       });
     }

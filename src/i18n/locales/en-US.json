@@ -603,6 +603,15 @@
     }
   },
   "lyricManager": {
+    "legacyTitle": "Convert legacy LRCN lyrics",
+    "legacyNone": "No legacy LRCN lyrics found",
+    "legacyFailures": "LRCN conversion failures",
+    "legacyPrompt": "Found {count} LRCN v2.x files. Convert them to v3 now?",
+    "legacyConvert": "Convert now",
+    "legacyLater": "Later",
+    "legacyResult": "Converted {migrated} files. Failed to convert {failed}.",
+    "convertVersion": "Convert to v3.0",
+    "legacyFailed": "Failed to convert legacy LRCN lyrics",
     "trackTitle": "Lyric Management",
     "unknownArtist": "Unknown artist",
     "trackHint": "Currently Used Lyrics",
@@ -611,7 +620,7 @@
     "sourceDisplayHint": "Manage lyrics",
     "smartSelectionHint": "Smart Selection is active and chooses lyrics using the configured source and format priorities.",
     "smartSelection": "Smart Selection",
-    "smartSelectionDescription": "Automatically follows source and format priority; the version in use is marked separately",
+    "smartSelectionDescription": "Confirmed versions take priority in source order. Pin a version to always use it.",
     "smartSelected": "Smart Selection",
     "file": "Lyric file",
     "unknownFile": "Unnamed lyric",
@@ -731,7 +740,14 @@
     "updatedAt": "Updated",
     "preview": "Lyrics preview",
     "effectPreview": "Playback preview",
-    "confirmVersion": "Use this version",
+    "confirmVersion": "Confirm version",
+    "confirmedVersions": "Confirmed",
+    "pinVersion": "Pin version",
+    "unpinVersion": "Unpin version",
+    "unconfirmVersion": "Remove confirmation",
+    "instrumental": "Instrumental",
+    "markInstrumental": "Mark as instrumental",
+    "unmarkInstrumental": "Remove instrumental mark",
     "moreActions": "More actions",
     "copySource": "Copy lyric source",
     "copyFailed": "Copy failed",
@@ -740,6 +756,13 @@
     "playPreview": "Play preview",
     "translationTag": "Translation",
     "pronunciationTag": "Pronunciation",
+    "autoTranslationTag": "Auto translation",
+    "autoPronunciationTag": "Auto pronunciation",
+    "autoWordPronunciationTag": "Auto word-by-word pronunciation",
+    "wordPronunciationTag": "Word-by-word pronunciation",
+    "createdTranslation": "Automatically created translation",
+    "createdPronunciation": "Automatically created pronunciation",
+    "createdTranslationAndPronunciation": "Automatically created translation and pronunciation",
     "wordTiming": "Word timing",
     "lineTiming": "Line timing",
     "databaseDescription": "Manage tracks, lyric sources and imported versions",
@@ -1081,7 +1104,7 @@
       "plugins": "Plugin Manager",
       "other": "Other",
       "about": "About",
-      "platformConfig": "Platform Config",
+      "platformConfig": "Platforms & Streaming",
       "servicesMore": "Services & More",
       "storageDownload": "Download & Storage"
     },
@@ -1140,7 +1163,6 @@
       "downloadGeneral": "Download Options",
       "downloadTags": "What to Write",
       "cache": "Cache Management",
-      "database": "Lyric Cache Management",
       "backupReset": "Backup & Reset",
       "debug": "Debug",
       "preset": "OCD Settings",
@@ -1159,6 +1181,7 @@
       "checking": "Checking",
       "newVersion": "Update Available",
       "openLogs": "Open Logs",
+      "forkRepo": "Fork repository",
       "officialSite": "Official Site",
       "showMore": "More Contributors",
       "collapse": "Collapse",
@@ -1166,6 +1189,7 @@
       "date": "Date",
       "dependencies": {
         "lyrics": "Apple Music-style lyrics display library",
+        "codex": "Primary developer of this fork",
         "neteaseApi": "NCM API backup and enhancements"
       }
     },
@@ -1248,6 +1272,7 @@
       "label": "Transition mode",
       "description": "Adjust how songs sound when they change",
       "none": "No transition",
+      "gapless": "Gapless playback",
       "crossfade": "Crossfade",
       "automix": "AutoMix"
     },
@@ -1464,7 +1489,7 @@
       "storefrontPlaceholder": "Account storefront, e.g. cn; leave empty to detect automatically",
       "regionsPlaceholder": "Extra storefronts, comma-separated, e.g. cn,jp,tw,kr",
       "languagePlaceholder": "Lyric language, e.g. zh-Hans-CN; leave empty for original text",
-      "scriptPlaceholder": "Lyric script, e.g. zh-Hans; leave empty to derive automatically",
+      "scriptPlaceholder": "Defaults to en-Latn",
       "saved": "Apple Music TTML configuration saved",
       "saveFailed": "Failed to save Apple Music TTML configuration",
       "testing": "Verifying the token and running a search…",
@@ -1499,7 +1524,7 @@
       },
       "script": {
         "title": "Pronunciation script",
-        "description": "Script tag for pronunciation or glyphs; blank derives it automatically."
+        "description": "Leave blank for en-Latn. Other scripts are requested alongside Latin pronunciation."
       },
       "matchLevel": {
         "title": "Match tolerance",
@@ -1606,8 +1631,8 @@
       "transitionHighResourceContent": "Playback transitions are resource-intensive and are intended for users with higher-performance devices.\nThis feature is still in testing, and for some tracks the transition may currently sound worse than a plain track change.\nEnabling it also turns on track preloading, song caching and streaming caching, which increases memory, CPU, network and disk usage. Enable it anyway?",
       "restartRequiredTitle": "Restart Required",
       "restartRequiredContent": "This setting requires an app restart. Save and relaunch now?",
-      "testChannelTitle": "Switch to a Test Channel",
-      "testChannelContent": "Beta and Alpha channels receive test releases early. Alpha releases may be highly unstable. Switch anyway?",
+      "upstreamChannelTitle": "Switch to upstream stable?",
+      "upstreamChannelContent": "Switching back is not recommended. Installing an upstream update replaces this fork, removes fork-specific features and may make some settings incompatible. Continue?",
       "kugouLoginVersionTitle": "Switch KG Login Version",
       "kugouLoginVersionContent": "After switching, the current credentials will not match the new version. You must log out and scan the QR code again, or VIP privileges and high-quality playback will stop working. Switch anyway?",
       "exclusiveModeTitle": "Switch to Exclusive Mode",
@@ -1616,10 +1641,6 @@
       "preloadCacheContent": "Preloading requires caching the next track's audio. Continuing will enable both song caching and streaming caching, which may increase network traffic and disk usage",
       "disableSongCacheTitle": "Disable Song Cache?",
       "disableSongCacheContent": "Preloading and crossfade depend on the song cache and will be disabled as well"
-    },
-    "useAMSpring": {
-      "label": "Spring Animation Debug Switch",
-      "description": "Enable spring bounce and active line scaling effects for applemusic-like-lyrics"
     },
     "amllVerticalSpringMass": {
       "label": "Vertical Spring Mass",
@@ -1739,16 +1760,8 @@
       "description": "Prefer Chinese or English when a translation for the app language is unavailable"
     },
     "showRomanization": {
-      "label": "Show Line Pronunciation",
-      "description": "Display pronunciation for each lyric line"
-    },
-    "amllShowLineRomanization": {
-      "label": "Show Line Pronunciation",
-      "description": "Display pronunciation for each lyric line"
-    },
-    "amllShowWordRomanization": {
-      "label": "Show Word Pronunciation",
-      "description": "Display pronunciation for each word in word-by-word lyrics"
+      "label": "Show Pronunciation",
+      "description": "Show line and word pronunciation"
     },
     "forceSyllableSpacing": {
       "label": "Force Syllable Spacing",
@@ -1761,10 +1774,6 @@
     "showRuby": {
       "label": "Show Furigana",
       "description": "Show ruby readings above lyric words, independently of word pronunciation"
-    },
-    "showWordRomanization": {
-      "label": "Show Word Romanization",
-      "description": "Display romanized lyrics for each word in word-by-word lyrics"
     },
     "enableScale": {
       "label": "Lyric Scale",
@@ -2323,6 +2332,7 @@
     },
     "platformLogin": {
       "title": "Log in to {name} Account",
+      "accountId": "{name} account ID: {id}",
       "desc": "Log in to retrieve playback streams directly from the platform",
       "loginWeb": "Web Login",
       "loginQr": "QR Login",
@@ -2357,11 +2367,10 @@
     },
     "updateChannel": {
       "label": "Update Channel",
-      "description": "Choose which releases to receive. Switching channels never automatically downgrades the app.",
+      "description": "Choose stable or CI builds of this fork, or upstream stable releases",
       "stable": "Stable",
-      "beta": "Beta Preview",
-      "alpha": "Alpha Experimental",
-      "nightly": "Nightly Build"
+      "ci": "CI Build",
+      "upstream": "Upstream Stable"
     },
     "showPerformanceMonitor": {
       "label": "Performance Monitor",
@@ -2678,10 +2687,6 @@
       "label": "Cache Manager",
       "description": "Inspect cache usage and clear it"
     },
-    "dbCacheManager": {
-      "label": "Lyric Cache Management",
-      "description": "Inspect lyric cache usage and clear it"
-    },
     "cacheDir": {
       "label": "Cache Directory",
       "open": "Open in file manager",
@@ -2792,7 +2797,7 @@
     },
     "fileClearAll": {
       "label": "Clear File Caches",
-      "description": "Clear all caches. This cannot be undone.",
+      "description": "Clear cached tracks, covers and other files. This cannot be undone.",
       "button": "Clear All",
       "confirmTitle": "Clear all file caches?",
       "confirmDesc": "All file caches above will be deleted and regenerated on next use. This cannot be undone."
@@ -2942,6 +2947,9 @@
       "description": "Include played platform and streaming tracks and synced streaming libraries. Turning this off shows local statistics and keeps playback history"
     },
     "sectionGroup": {
+      "ncm": "NCM",
+      "kg": "KG",
+      "streaming": "Streaming",
       "themeStyle": "Theme & Appearance",
       "interfaceLayout": "Interface & Now Playing",
       "playbackExperience": "Playback Experience",
@@ -2963,7 +2971,11 @@
       "label": "Double-Click Play Behavior",
       "description": "Behavior when double-clicking a track in playlists, search, or library",
       "current": "Insert & Play",
-      "all": "Replace Playlist"
+      "all": "Replace Playlist",
+      "ask": "Always ask",
+      "question": "After this track, continue playing the {count} tracks in your queue or clear them?",
+      "keep": "Continue",
+      "clear": "Clear"
     },
     "previousTrackBehavior": {
       "label": "Previous Button",
@@ -2976,7 +2988,7 @@
       "description": "Keep the original spacing in Apple Music lyrics when forcing syllable separation globally"
     },
     "lyricVersionSpacing": {
-      "label": "Version spacing",
+      "label": "Pronunciation spacing options",
       "auto": "Use global setting",
       "original": "Original spacing",
       "spaces": "Force spaces"

@@ -92,7 +92,7 @@ const save = async (): Promise<void> => {
     if (spacing)
       settings.lyric.lyricVersionSpacing[lyricVersionOffsetKey(track, saved.id)] = spacing;
     emit("saved", track, saved);
-    emit("update:open", false);
+    if (props.mode !== "auto") emit("update:open", false);
   } catch {
     toast.error(t("lyricManager.optimizeSaveFailed"));
   } finally {
@@ -149,7 +149,9 @@ const parseIdentifier = async (): Promise<void> => {
 };
 
 onMounted(() => {
-  if (props.mode !== "id") void search(0, props.mode === "auto");
+  if (props.mode === "auto") {
+    void search(0, true).finally(() => emit("update:open", false));
+  } else if (props.mode === "search") void search();
 });
 onBeforeUnmount(() => {
   searchToken++;
@@ -159,6 +161,7 @@ onBeforeUnmount(() => {
 
 <template>
   <SDialog
+    v-if="mode !== 'auto'"
     :open="open"
     :title="t(mode === 'id' ? 'lyricManager.importVersionId' : 'lyricManager.chooseOnlineVersion')"
     variant="settings"
@@ -336,6 +339,7 @@ onBeforeUnmount(() => {
     </template>
   </SDialog>
   <SDialog
+    v-if="mode !== 'auto'"
     v-model:open="sourceFileOpen"
     :title="t('lyricManager.optimize')"
     width="min(760px,90vw)"

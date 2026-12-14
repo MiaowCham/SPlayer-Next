@@ -142,10 +142,19 @@ const anchorIndex = computed(() =>
 );
 
 /** 当前滚动位置，驱动吸顶标题计算 */
-const scrollTop = ref(0);
+const scrollTop = ref(entryTops.value[anchorIndex.value] ?? 0);
+const historyReady = ref(false);
+
+/** 等待历史记录就绪，使吸顶标题和虚拟列表首次渲染使用同一锚点 */
+onMounted(async () => {
+  await history.load();
+  scrollTop.value = entryTops.value[anchorIndex.value] ?? 0;
+  historyReady.value = true;
+});
 
 /** 吸顶分区索引：最后一个已经滚到顶部之上的分区标题 */
 const pinnedTitleIndex = computed(() => {
+  if (!historyReady.value) return anchorIndex.value;
   let pinned = titleIndexes.value[0] ?? -1;
   for (const index of titleIndexes.value) {
     if ((entryTops.value[index] ?? 0) <= scrollTop.value + 1) pinned = index;
@@ -181,29 +190,19 @@ const subtitleOf = (entry: PanelEntry): string =>
 const actionLabelOf = (entry: PanelEntry): string =>
   entry.kind === "continueTitle" ? "" : t("playlist.historyClear");
 
-/** 记录列表滚动位置 */
 /** 最近一次滚动的方向：向上滚动时切页动画反向播放 */
 const scrollDirection = ref<"down" | "up">("down");
 
+/** 同步吸顶标题和滚动方向 */
 const handleListScroll = (): void => {
   const next = listRef.value?.getScrollTop() ?? 0;
   scrollDirection.value = next >= scrollTop.value ? "down" : "up";
   scrollTop.value = next;
 };
 
-/** 待播区标题的顶部偏移 */
-const anchorTop = computed(() => entryTops.value[anchorIndex.value] ?? 0);
-
 /** 滚动到待播区标题 */
 const scrollToUpcoming = (): void => {
   if (anchorIndex.value >= 0) listRef.value?.scrollToIndex(anchorIndex.value);
-};
-
-/** 打开时锚点定位：内容高度动画未结束时首次滚动会被钳制，下滑不足时补一次 */
-const correctAnchorScroll = (): void => {
-  if (anchorIndex.value <= 0) return;
-  const current = listRef.value?.getScrollTop() ?? 0;
-  if (current < anchorTop.value - 1) scrollToUpcoming();
 };
 
 /**
@@ -265,15 +264,6 @@ const onClear = (): void => {
   clearAll();
   emit("close");
 };
-
-/** 打开弹层时先露出待播区，历史记录留在上方等待向上滚动 */
-onMounted(async () => {
-  await history.load();
-  await nextTick();
-  scrollToUpcoming();
-  requestAnimationFrame(correctAnchorScroll);
-  window.setTimeout(correctAnchorScroll, 340);
-});
 </script>
 
 <template>
@@ -283,7 +273,7 @@ onMounted(async () => {
       class="pointer-events-none absolute inset-x-0 top-0 z-20 h-14 overflow-hidden bg-surface-bright"
     >
       <Transition :name="scrollDirection === 'down' ? 'sticky-title' : 'sticky-title-up'">
-        <div :key="pinnedTitleIndex" class="absolute inset-x-0 top-0">
+        <div :key="pinnedEntry?.key" class="absolute inset-x-0 top-0">
           <QueueSectionHeader
             v-if="pinnedEntry"
             size="compact"
@@ -328,6 +318,7 @@ onMounted(async () => {
       :class="{ 'cursor-grabbing select-none': isDragging }"
     >
       <SVirtualList
+        v-if="historyReady"
         ref="listRef"
         :items="entries"
         :item-height="56"
@@ -350,7 +341,11 @@ onMounted(async () => {
             @action="handleTitleAction(item)"
           />
 
-          <div v-else-if="item.kind === 'row'" class="relative px-2 py-0.5">
+          <div
+            v-else-if="item.kind === 'row'"
+            class="relative px-2 py-0.5"
+            :class="{ 'bg-black/20': item.section === 'history' }"
+          >
             <div
               v-if="isDragging && dropIndicator.index === index"
               :class="[

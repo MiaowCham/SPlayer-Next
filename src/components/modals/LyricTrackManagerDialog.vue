@@ -23,12 +23,13 @@ import type {
   LyricSearchSource,
   TrackLyricPreference,
 } from "@shared/types/lyrics";
-import { isPlatform } from "@shared/types/platform";
 import { lyricSourceKey, lyricMatchQuality, lyricSourceOffset } from "@shared/utils/lyricSource";
 import type { DropdownMenuItem } from "@/components/ui/SDropdownMenu.vue";
 import { normalizeTtml } from "@shared/utils/ttml";
+import { lyricFeatureTags } from "@/utils/lyric/creation";
+import { parseLyric } from "@/utils/lyric/parse";
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const lyricManager = useLyricTrackManagerDialog();
 const lyricOptimize = useLyricOptimizeDialog();
 const media = useMediaStore();
@@ -37,6 +38,18 @@ const managed = ref<Awaited<ReturnType<typeof window.api.lyrics.getManaged>>>(nu
 const loading = ref(false);
 const matchLoading = ref(false);
 const candidates = shallowRef<LyricMatchCandidate[]>([]);
+const featureTags = computed(() => {
+  const tags = new Map<string, string[]>();
+  for (const candidate of candidates.value) {
+    try {
+      const lines = parseLyric(candidate, candidate.format, locale.value);
+      tags.set(candidate.id, lyricFeatureTags(candidate, lines));
+    } catch {
+      tags.set(candidate.id, lyricFeatureTags(candidate, []));
+    }
+  }
+  return tags;
+});
 const focusedCandidateId = ref<string | null>(null);
 const onlineLoading = ref(false);
 const isDatabase = computed(() => lyricManager.context.value === "database");
@@ -121,6 +134,8 @@ const refresh = async (scanDirectory = true): Promise<void> => {
     const local = localCandidates.map((candidate) => {
       const old = previous.get(candidate.id);
       return old &&
+        (!candidate.sourceTrack ||
+          JSON.stringify(old.sourceTrack) === JSON.stringify(candidate.sourceTrack)) &&
         old.format === candidate.format &&
         old.content === candidate.content &&
         old.translation === candidate.translation &&
@@ -138,6 +153,7 @@ const refresh = async (scanDirectory = true): Promise<void> => {
         ? candidates.value.filter(
             (candidate) =>
               !candidate.local &&
+              !local.some((item) => item.id === candidate.id) &&
               (candidate.origin === "appleMusic" ||
                 !local.some(
                   (item) => item.origin === candidate.origin && item.content === candidate.content,
@@ -197,41 +213,25 @@ const retrieveSource = async (origin: ManagedLyricOrigin): Promise<void> => {
   }
 };
 
-/** 将候选来源转换为两个选择界面共享的逐曲首选项。 */
-const candidatePreference = (candidate: LyricMatchCandidate): TrackLyricPreference | null => {
-  const search = preference.value.search;
-  if (candidate.local) return { source: "local", versionId: candidate.id, search };
-  if (candidate.origin === "localTtml") return { source: "localTtml", search };
-  if (candidate.origin === "amll") {
-    return candidate.platform === "netease" || candidate.platform === "qqmusic"
-      ? { source: "amll", platform: candidate.platform, search }
-      : null;
-  }
-  if (candidate.origin === "appleMusic") return { source: "appleMusic", search };
-  return isPlatform(candidate.origin)
-    ? { source: "platform", platform: candidate.origin, search }
-    : null;
-};
+/** 确认仅影响智能选择优先级，固定版本单独分组 */
+const isConfirmed = (candidate: LyricMatchCandidate): boolean =>
+  preference.value.confirmed?.includes(candidate.id) ?? false;
 
 /** 判断候选是否为用户显式锁定的来源。 */
 const isCandidateExplicitlySelected = (candidate: LyricMatchCandidate): boolean => {
   const selected = preference.value;
-  if (candidate.local) {
-    return (
-      selected.source === "local" &&
-      candidate.active &&
-      (!selected.versionId || selected.versionId === candidate.id)
-    );
-  }
-  if (candidate.origin === "localTtml") return selected.source === "localTtml";
-  if (candidate.origin === "amll") {
-    return selected.source === "amll" && selected.platform === candidate.platform;
-  }
-  if (candidate.origin === "appleMusic") return selected.source === "appleMusic";
-  return selected.source === "platform" && selected.platform === candidate.origin;
+  if (selected.instrumental) return false;
+  if (selected.pinned) return selected.pinned === candidate.id;
+  // 旧版只有带 UUID 的本地选择能精确定位版本，全局来源偏好不视为固定
+  return selected.source === "local" && candidate.local && selected.versionId === candidate.id;
 };
 
-const smartSelection = computed(() => preference.value.source === "auto");
+const smartSelection = computed(
+  () =>
+    preference.value.source === "auto" &&
+    !preference.value.pinned &&
+    !preference.value.instrumental,
+);
 /** Apple Music 只展示已取得并含正文的 TTML，避免失败状态成为可选来源。 */
 const visibleCandidates = computed(() => {
   const filtered = candidates.value.filter(
@@ -257,16 +257,24 @@ const focusedCandidate = computed(
     visibleCandidates.value[0] ??
     null,
 );
-const candidateGroups = computed(() => [
-  {
-    name: t("lyricManager.localVersion"),
-    items: visibleCandidates.value.filter((candidate) => candidate.local),
-  },
-  {
-    name: t("lyricManager.onlineAndCached"),
-    items: visibleCandidates.value.filter((candidate) => !candidate.local),
-  },
-]);
+const candidateGroups = computed(() => {
+  const pinned: LyricMatchCandidate[] = [];
+  const confirmed: LyricMatchCandidate[] = [];
+  const local: LyricMatchCandidate[] = [];
+  const online: LyricMatchCandidate[] = [];
+  for (const candidate of visibleCandidates.value) {
+    if (isCandidateExplicitlySelected(candidate)) pinned.push(candidate);
+    else if (isConfirmed(candidate)) confirmed.push(candidate);
+    else if (candidate.local) local.push(candidate);
+    else online.push(candidate);
+  }
+  return [
+    { name: t("lyricManager.pinVersion"), items: pinned },
+    { name: t("lyricManager.confirmedVersions"), items: confirmed },
+    { name: t("lyricManager.localVersion"), items: local },
+    { name: t("lyricManager.onlineAndCached"), items: online },
+  ];
+});
 const missingSources = computed(() =>
   (settings.lyric.lyricSourceOrder ?? DEFAULT_LYRIC_SOURCE_ORDER).filter(
     (origin) => !visibleCandidates.value.some((candidate) => candidate.origin === origin),
@@ -289,6 +297,7 @@ const playManagedTrack = (): void => {
 
 /** 将运行时实际歌词映射回匹配候选，仅用于展示智能选择结果。 */
 const usedCandidate = computed((): LyricMatchCandidate | null => {
+  if (preference.value.instrumental) return null;
   const active = media.activeLyric;
   const content = media.lyricContent?.content;
   if (isCurrentTrack.value) {
@@ -296,12 +305,15 @@ const usedCandidate = computed((): LyricMatchCandidate | null => {
       const exact = visibleCandidates.value.find((candidate) => {
         if (candidate.content !== content || candidate.format !== active.format) return false;
         if (active.source === "managed") {
-          return candidate.local && candidate.id === managed.value?.versionId;
+          return candidate.local && candidate.id === (active.versionId ?? managed.value?.versionId);
         }
         if (active.source === "online") {
-          return active.provider === "appleMusic"
-            ? candidate.origin === "appleMusic"
-            : candidate.platform === active.platform;
+          if (candidate.local) return false;
+          if (active.provider === "appleMusic") return candidate.origin === "appleMusic";
+          if (active.provider === "amll") {
+            return candidate.origin === "amll" && candidate.platform === active.platform;
+          }
+          return candidate.origin === active.platform;
         }
         return candidate.origin === "localTtml";
       });
@@ -310,7 +322,11 @@ const usedCandidate = computed((): LyricMatchCandidate | null => {
     return null;
   }
   if (smartSelection.value) {
-    return visibleCandidates.value.find((candidate) => candidate.local && candidate.active) ?? null;
+    return (
+      visibleCandidates.value.find(isConfirmed) ??
+      visibleCandidates.value.find((candidate) => candidate.local && candidate.active) ??
+      null
+    );
   }
   return visibleCandidates.value.find(isCandidateExplicitlySelected) ?? null;
 });
@@ -355,6 +371,7 @@ const openOptimize = (candidate: LyricMatchCandidate): void => {
 };
 
 const currentLyricDescription = computed(() => {
+  if (preference.value.instrumental) return t("lyricManager.instrumental");
   const candidate = usedCandidate.value;
   if (candidate) {
     return `${candidateSourceLabel(candidate)} · ${candidate.filename} · ${candidate.format.toUpperCase()}`;
@@ -374,41 +391,51 @@ const currentLyricDescription = computed(() => {
   return `${source} · ${active.format.toUpperCase()}`;
 });
 
-/** 选择候选并立即刷新当前歌曲歌词。 */
-const selectCandidate = async (candidate: LyricMatchCandidate): Promise<void> => {
+/**
+ * 保存版本确认、固定或纯音乐状态，仅重新解析当前正在播放的曲目
+ * @param action - 目标操作
+ * @param candidate - 版本操作对应的候选
+ */
+const changeSelection = async (
+  action: "confirm" | "unconfirm" | "pin" | "unpin" | "instrumental",
+  candidate?: LyricMatchCandidate,
+): Promise<void> => {
   const track = currentTrack();
-  const nextPreference = candidatePreference(candidate);
-  if (!track || !nextPreference || isCandidateExplicitlySelected(candidate)) return;
-  candidateActionId.value = candidate.id;
-  try {
-    const selected = await window.api.lyrics.selectTrackCandidate(
-      track,
-      toRaw(candidate) as LyricMatchCandidate,
-    );
-    if (!selected) {
-      toast.error(t("lyricManager.selectFailed"));
-      return;
+  if (!track || candidateActionId.value) return;
+  const previous = toRaw(preference.value);
+  const confirmed = new Set(previous.confirmed);
+  const versions = new Map(previous.confirmedVersions?.map((item) => [item.id, item]));
+  if (previous.pinned) confirmed.add(previous.pinned);
+  if (candidate) {
+    if (action === "unconfirm") {
+      confirmed.delete(candidate.id);
+      versions.delete(candidate.id);
+    } else {
+      confirmed.add(candidate.id);
+      if (!candidate.local) versions.set(candidate.id, toRaw(candidate));
     }
-    await setEffectiveTrackLyricPreference(track, nextPreference);
-    await refreshCurrentLyric();
-  } catch {
-    toast.error(t("lyricManager.selectFailed"));
-  } finally {
-    candidateActionId.value = null;
   }
-};
-
-/** 切换为该歌曲独立的智能选择模式。 */
-const selectSmart = async (): Promise<void> => {
-  const track = currentTrack();
-  if (!track || smartSelection.value) return;
-  candidateActionId.value = "smart";
+  const next: TrackLyricPreference = {
+    source: "auto",
+    search: previous.search,
+    confirmed: [...confirmed],
+    confirmedVersions: [...versions.values()],
+  };
+  if (action === "confirm" || action === "unconfirm") {
+    next.pinned = previous.pinned ?? (previous.source === "local" ? previous.versionId : undefined);
+  }
+  if (action === "pin" && candidate) next.pinned = candidate.id;
+  if (action === "instrumental") next.instrumental = !previous.instrumental;
+  candidateActionId.value = candidate?.id ?? "instrumental";
   try {
-    await setEffectiveTrackLyricPreference(track, {
-      source: "auto",
-      search: preference.value.search,
-    });
-    await refreshCurrentLyric();
+    await setEffectiveTrackLyricPreference(track, next);
+    if (currentTrack()?.source === track.source && currentTrack()?.id === track.id) {
+      preference.value = next;
+      if (candidate) focusedCandidateId.value = candidate.id;
+    }
+    if (media.track?.source === track.source && media.track.id === track.id) {
+      await loadForTrack(media.detail);
+    }
   } catch {
     toast.error(t("lyricManager.selectFailed"));
   } finally {
@@ -421,6 +448,7 @@ const selectSmart = async (): Promise<void> => {
  * @param mode - 自动替换、手动选择或 ID 导入
  */
 const openCustomSearch = (mode: "auto" | "search" | "id"): void => {
+  if (customSearchOpen.value) return;
   const candidate = focusedCandidate.value;
   if (!candidate || candidate.origin === "manual") return;
   searchSource.value = { origin: candidate.origin, platform: candidate.platform };
@@ -429,7 +457,7 @@ const openCustomSearch = (mode: "auto" | "search" | "id"): void => {
 };
 
 /**
- * 合并并启用保存的单来源版本，不触发整表在线获取
+ * 合并并确认保存的单来源版本，保留同来源的已确认版本
  * @param track - 本次搜索所属的原曲目
  * @param candidate - 已保存的精确版本
  */
@@ -444,13 +472,13 @@ const applySourceVersion = async (track: Track, candidate: LyricMatchCandidate):
     ...candidates.value.filter(
       (item) =>
         item.id !== candidate.id &&
-        (item.local || lyricSourceKey(item) !== lyricSourceKey(candidate)),
+        (item.local || isConfirmed(item) || lyricSourceKey(item) !== lyricSourceKey(candidate)),
     ),
     candidate,
   ];
   focusedCandidateId.value = candidate.id;
   if (isCandidateExplicitlySelected(candidate)) await refreshCurrentLyric();
-  else await selectCandidate(candidate);
+  else await changeSelection("confirm", candidate);
 };
 
 /**
@@ -472,9 +500,13 @@ const refetchCandidate = async (candidate: LyricMatchCandidate): Promise<void> =
       toast.error(t("lyricManager.refetchFailed"));
       return;
     }
-    candidates.value = candidates.value.map((item) =>
-      item.id === candidate.id ? refreshed : item,
-    );
+    // 重新下载可能得到不同内容，保留用户确认过的旧版，避免固定状态指向新正文
+    candidates.value = [
+      ...candidates.value.filter(
+        (item) => item.id !== refreshed.id && (item.id !== candidate.id || isConfirmed(item)),
+      ),
+      refreshed,
+    ];
     focusedCandidateId.value = refreshed.id;
     toast.success(t("lyricManager.refetched"));
     if (wasInUse && media.track?.source === track.source && media.track.id === track.id) {
@@ -500,7 +532,7 @@ const deleteCandidate = async (candidate: LyricMatchCandidate): Promise<void> =>
   const track = currentTrack();
   if (!track || candidateActionId.value || (!candidate.local && candidate.origin === "localTtml"))
     return;
-  if (usedCandidate.value?.id === candidate.id) {
+  if (usedCandidate.value?.id === candidate.id || isCandidateExplicitlySelected(candidate)) {
     toast.error(t("lyricManager.inUseDeleteHint"));
     return;
   }
@@ -533,6 +565,17 @@ const deleteCandidate = async (candidate: LyricMatchCandidate): Promise<void> =>
     if (!deleted) {
       toast.error(t("lyricManager.deleteVersionFailed"));
       return;
+    }
+    if (isConfirmed(candidate)) {
+      const previous = toRaw(preference.value);
+      const next = {
+        ...previous,
+        confirmed: previous.confirmed?.filter((id) => id !== candidate.id),
+        confirmedVersions: previous.confirmedVersions?.filter((item) => item.id !== candidate.id),
+      };
+      await setEffectiveTrackLyricPreference(track, next);
+      if (token !== refreshToken) return;
+      preference.value = next;
     }
     candidates.value = candidates.value.filter((item) => item.id !== candidate.id);
     if (focusedCandidateId.value === candidate.id) focusedCandidateId.value = null;
@@ -687,6 +730,83 @@ const importFromText = async (): Promise<void> => {
   }
 };
 
+const migratingLegacyLrcn = ref(false);
+const narrowTracks = useMediaQuery("(max-width: 1023px)");
+const tracksOpen = ref(false);
+const legacyFailures = ref<{ file: string; reason: string }[]>([]);
+const legacyFailuresOpen = ref(false);
+
+/**
+ * 只转换当前选中的本地旧版本
+ * @param candidate - 目标版本
+ */
+const convertCandidate = async (candidate: LyricMatchCandidate): Promise<void> => {
+  if (!candidate.local || !candidate.id || migratingLegacyLrcn.value || candidateActionId.value)
+    return;
+  migratingLegacyLrcn.value = true;
+  candidateActionId.value = candidate.id;
+  try {
+    const result = await window.api.lyrics.migrateLegacyLrcn(candidate.id);
+    if (result.migrated || result.failed)
+      localStorage.setItem("lyricManager.lrcnConversionAttempted", "1");
+    if (result.failures?.length) {
+      legacyFailures.value = result.failures;
+      legacyFailuresOpen.value = true;
+    } else if (!result.migrated) toast.error(t("lyricManager.legacyFailed"));
+    if (lyricManager.open.value) await refresh(false);
+  } catch {
+    toast.error(t("lyricManager.legacyFailed"));
+  } finally {
+    candidateActionId.value = null;
+    migratingLegacyLrcn.value = false;
+  }
+};
+
+/**
+ * 扫描已登记的旧版歌词并在用户确认后转换
+ * @param manual - 是否由扳手手动触发
+ */
+const scanAndConvertLegacy = async (manual = false): Promise<void> => {
+  if (migratingLegacyLrcn.value || !window.api.lyrics.scanLegacyLrcn) return;
+  migratingLegacyLrcn.value = true;
+  try {
+    const count = await window.api.lyrics.scanLegacyLrcn();
+    if (!lyricManager.open.value) return;
+    if (!count) {
+      if (manual) toast.info(t("lyricManager.legacyNone"));
+      return;
+    }
+    const confirmed = await dialog.confirm({
+      title: t("lyricManager.legacyTitle"),
+      content: t("lyricManager.legacyPrompt", { count }),
+      confirmText: t("lyricManager.legacyConvert"),
+      cancelText: t("lyricManager.legacyLater"),
+      type: "info",
+    });
+    if (!confirmed || !lyricManager.open.value) return;
+    localStorage.setItem("lyricManager.lrcnConversionAttempted", "1");
+    const { migrated, failed, failures } = await window.api.lyrics.migrateLegacyLrcn();
+    if (migrated && lyricManager.open.value) void refresh(false);
+    if (failures?.length) {
+      legacyFailures.value = failures;
+      legacyFailuresOpen.value = true;
+    } else {
+      toast.info(t("lyricManager.legacyResult", { migrated, failed }));
+    }
+  } catch (error) {
+    console.warn("[lyrics] LRCN 扫描或转换失败", error);
+    if (manual) toast.error(t("lyricManager.legacyFailed"));
+  } finally {
+    migratingLegacyLrcn.value = false;
+  }
+};
+
+watch(lyricManager.open, (open) => {
+  if (!open) tracksOpen.value = false;
+  else if (!localStorage.getItem("lyricManager.lrcnConversionAttempted"))
+    void scanAndConvertLegacy();
+});
+
 watch(
   () => ({
     open: lyricManager.open.value,
@@ -794,20 +914,66 @@ const onMoreMenuSelect = (key: string): void => {
     destroy-on-close
     @update:open="lyricManager.setOpen"
   >
+    <template v-if="isDatabase" #title-actions>
+      <SButton
+        v-if="narrowTracks"
+        circle
+        variant="ghost"
+        size="small"
+        :aria-label="t('lyricManager.tracks')"
+        :aria-expanded="tracksOpen"
+        @click="tracksOpen = !tracksOpen"
+      >
+        <template #icon><IconLucidePanelLeft /></template>
+      </SButton>
+    </template>
+    <template v-if="isDatabase" #close-actions>
+      <SButton
+        circle
+        variant="ghost"
+        size="small"
+        :loading="migratingLegacyLrcn"
+        :title="t('lyricManager.legacyTitle')"
+        :aria-label="t('lyricManager.legacyTitle')"
+        @click="scanAndConvertLegacy(true)"
+      >
+        <template #icon><IconLucideWrench /></template>
+      </SButton>
+    </template>
+    <button
+      v-if="isDatabase && narrowTracks && tracksOpen"
+      type="button"
+      class="absolute inset-x-0 bottom-0 top-17 z-10 border-0 bg-black/40"
+      :aria-label="t('common.close')"
+      @click="tracksOpen = false"
+    />
     <div
       class="grid min-h-0 flex-1 grid-cols-1 auto-rows-[minmax(560px,auto)] gap-3 overflow-y-auto"
       :class="
         isDatabase
-          ? 'sm:grid-cols-[minmax(220px,0.8fr)_minmax(0,1.2fr)] sm:grid-rows-[300px_minmax(560px,1fr)] sm:auto-rows-auto lg:grid-cols-[minmax(230px,0.8fr)_minmax(250px,0.9fr)_minmax(0,1.4fr)] lg:grid-rows-1 lg:overflow-y-visible'
+          ? 'sm:grid-cols-[minmax(220px,0.8fr)_minmax(0,1.2fr)] sm:auto-rows-auto sm:overflow-y-visible lg:grid-cols-[minmax(230px,0.8fr)_minmax(250px,0.9fr)_minmax(0,1.4fr)] lg:grid-rows-1'
           : 'sm:grid-cols-[minmax(240px,0.85fr)_minmax(0,1.4fr)] sm:auto-rows-auto sm:overflow-y-visible'
       "
     >
-      <LyricManagerTracks
-        v-if="isDatabase"
-        class="min-h-90 sm:col-span-full sm:min-h-0 lg:col-span-1"
-        :selected="lyricManager.track.value"
-        @select="lyricManager.show($event, 'database')"
-      />
+      <Transition
+        enter-active-class="transition-transform duration-200 ease-out motion-reduce:transition-none"
+        leave-active-class="transition-transform duration-150 ease-in motion-reduce:transition-none"
+        enter-from-class="-translate-x-full"
+        leave-to-class="-translate-x-full"
+      >
+        <LyricManagerTracks
+          v-if="isDatabase"
+          v-show="!narrowTracks || tracksOpen"
+          :class="
+            narrowTracks ? 'absolute bottom-3 left-3 top-18 z-20 w-[min(330px,85%)] shadow-xl' : ''
+          "
+          :selected="lyricManager.track.value"
+          @select="
+            tracksOpen = false;
+            lyricManager.show($event, 'database');
+          "
+        />
+      </Transition>
       <section
         class="flex min-h-0 min-w-0 flex-col gap-3 rounded-xl border border-solid border-outline-variant/15 bg-surface-panel p-3"
       >
@@ -896,11 +1062,13 @@ const onMoreMenuSelect = (key: string): void => {
                     {{ t("lyricManager.sourceOffset", { value: lyricSourceOffset(candidate) }) }}
                   </STag>
                   <STag size="tiny">{{ candidate.format.toUpperCase() }}</STag>
-                  <STag v-if="candidate.translation" type="primary" size="tiny">
-                    {{ t("lyricManager.translationTag") }}
-                  </STag>
-                  <STag v-if="candidate.romaji" size="tiny">
-                    {{ t("lyricManager.pronunciationTag") }}
+                  <STag
+                    v-for="tag in featureTags.get(candidate.id)"
+                    :key="tag"
+                    type="primary"
+                    size="tiny"
+                  >
+                    {{ t("lyricManager." + tag) }}
                   </STag>
                 </div>
               </button>
@@ -951,13 +1119,28 @@ const onMoreMenuSelect = (key: string): void => {
             {{ t("lyricManager.smartSelectionDescription") }}
           </SAlert>
           <SButton
+            v-if="preference.pinned && !candidateGroups[0].items.length && !matchLoading"
             variant="secondary"
-            :disabled="smartSelection"
-            :loading="candidateActionId === 'smart'"
-            @click="selectSmart"
+            :disabled="candidateActionId !== null"
+            @click="changeSelection('unpin')"
           >
-            <template #icon><IconLucideSparkles /></template>
-            {{ t(smartSelection ? "lyricManager.smartSelection" : "lyricManager.useAutomatic") }}
+            <template #icon><IconLucidePinOff /></template>
+            {{ t("lyricManager.unpinVersion") }}
+          </SButton>
+          <SButton
+            variant="secondary"
+            :disabled="candidateActionId !== null"
+            :loading="candidateActionId === 'instrumental'"
+            @click="changeSelection('instrumental')"
+          >
+            <template #icon><IconLucideMusic2 /></template>
+            {{
+              t(
+                preference.instrumental
+                  ? "lyricManager.unmarkInstrumental"
+                  : "lyricManager.markInstrumental",
+              )
+            }}
           </SButton>
           <div class="flex gap-2">
             <SDropdownMenu
@@ -993,13 +1176,19 @@ const onMoreMenuSelect = (key: string): void => {
         :source-label="candidateSourceLabel(focusedCandidate)"
         :in-use="usedCandidate?.id === focusedCandidate.id"
         :selected="isCandidateExplicitlySelected(focusedCandidate)"
+        :confirmed="isConfirmed(focusedCandidate)"
         :loading="candidateActionId !== null"
         :can-delete="
           (focusedCandidate.local || focusedCandidate.origin !== 'localTtml') &&
+          !isCandidateExplicitlySelected(focusedCandidate) &&
           usedCandidate?.id !== focusedCandidate.id
         "
         :source-url="candidateSourceUrl(focusedCandidate)"
-        @confirm="selectCandidate(focusedCandidate)"
+        @confirm="changeSelection('confirm', focusedCandidate)"
+        @pin="changeSelection('pin', focusedCandidate)"
+        @unpin="changeSelection('unpin', focusedCandidate)"
+        @unconfirm="changeSelection('unconfirm', focusedCandidate)"
+        @convert="convertCandidate(focusedCandidate)"
         @search="openCustomSearch"
         @edit="openOptimize(focusedCandidate)"
         @refetch="refetchCandidate(focusedCandidate)"
@@ -1015,6 +1204,20 @@ const onMoreMenuSelect = (key: string): void => {
         }}
       </div>
     </div>
+  </SDialog>
+
+  <SDialog
+    v-model:open="legacyFailuresOpen"
+    :title="t('lyricManager.legacyFailures')"
+    width="min(720px,92vw)"
+    height="min(420px,75vh)"
+  >
+    <ul class="space-y-3 px-6 pb-5">
+      <li v-for="(entry, index) in legacyFailures" :key="index" class="break-all">
+        <strong>{{ entry.file }}</strong>
+        <div>{{ entry.reason }}</div>
+      </li>
+    </ul>
   </SDialog>
 
   <LyricSourceSearchDialog

@@ -29,7 +29,7 @@ const songs: LyricSearchSong[] = [
  * @param mode - 搜索或 ID 导入
  * @returns 测试组件
  */
-const create = (mode: "search" | "id" = "search") =>
+const create = (mode: "auto" | "search" | "id" = "search") =>
   mount(LyricSourceSearchDialog, {
     props: { open: true, source: { origin: "netease" }, track, mode },
     global: {
@@ -88,6 +88,20 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 describe("单来源版本搜索面板", () => {
+  it.each([true, false])("后台搜索全程不挂载弹窗，可靠命中为 %s", async (matched) => {
+    state.search.mockResolvedValueOnce({ items: matched ? songs : [] });
+    const wrapper = create("auto");
+    try {
+      expect(wrapper.find("*").exists()).toBe(false);
+      await flushPromises();
+      expect(wrapper.find("*").exists()).toBe(false);
+      expect(wrapper.emitted("update:open")).toEqual([[false]]);
+      expect(Boolean(wrapper.emitted("saved"))).toBe(matched);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it("展示全部模糊候选，只取选中歌词，保存时携带原目标曲目", async () => {
     const wrapper = create();
     try {

@@ -336,7 +336,7 @@ export interface OnlineLyricSettings {
   appleMusicSearchRegions: string;
   /** Apple Music 歌词请求的本地化语言 */
   appleMusicTranslationLanguage: string;
-  /** Apple Music 歌词请求的脚本；为空时由语言自动推导 */
+  /** AM 发音脚本，留空时请求 en-Latn */
   appleMusicTranslationScript: string;
 }
 
@@ -445,7 +445,7 @@ export interface WindowStates {
 }
 
 /** 应用更新通道候选值，同时作为运行时校验名单 */
-export const UPDATE_CHANNELS = ["stable", "beta", "nightly"] as const;
+export const UPDATE_CHANNELS = ["stable", "ci", "upstream"] as const;
 
 /** 应用更新通道 */
 export type UpdateChannel = (typeof UPDATE_CHANNELS)[number];
@@ -454,7 +454,7 @@ export type UpdateChannel = (typeof UPDATE_CHANNELS)[number];
 export interface AppUpdateSettings {
   /** 自动检查更新 */
   autoCheck: boolean;
-  /** 更新通道：stable 正式通道 / beta 预览通道 / nightly 持续构建通道 */
+  /** 更新通道：stable 分支正式版 / ci 持续构建 / upstream 原版正式版 */
   channel: UpdateChannel;
 }
 

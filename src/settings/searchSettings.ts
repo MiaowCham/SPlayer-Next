@@ -1,5 +1,5 @@
 import { settingsSchema } from "@/settings/schema";
-import type { SettingItem } from "@/types/settings-schema";
+import type { SettingItem, SettingSection } from "@/types/settings-schema";
 
 /** 设置搜索结果 */
 export interface SettingSearchResult {
@@ -62,10 +62,19 @@ export const searchSettings = (
         }
       }
     };
-    for (const sec of cat.sections ?? []) {
-      if (sec.visible && !sec.visible()) continue;
-      searchItems(sec.items, []);
-    }
+    if (cat.items) searchItems(cat.items, []);
+    /**
+     * 遍历可见分区，包含二级页面中的内联分组
+     * @param sections - 当前层的分区
+     */
+    const searchSections = (sections: SettingSection[]): void => {
+      for (const section of sections) {
+        if (section.visible && !section.visible()) continue;
+        searchItems(section.items, []);
+        if (section.sections) searchSections(section.sections);
+      }
+    };
+    searchSections(cat.sections ?? []);
   }
   return out;
 };

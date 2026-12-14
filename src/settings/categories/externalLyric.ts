@@ -470,24 +470,6 @@ export const lyricSpringSection: SettingSection = {
       visible: () => lyricEngine() === "physics",
     },
     {
-      key: "useAMSpring",
-      type: "switch",
-      binding: { store: "settings", path: "lyric.useAMSpring" },
-      defaultValue: true,
-      visible: () => lyricEngine() === "amll" && useSettingsStore().lyric.useAMSpring,
-    },
-  ],
-};
-
-export const lyricSpringDebugSection: SettingSection = {
-  id: "lyricSpringDebug",
-  icon: IconLucideSlidersHorizontal,
-  group: "settings.sectionGroup.advancedLyricEffects",
-  visible: () =>
-    lyricEngine() === "physics" ||
-    (lyricEngine() === "amll" && useSettingsStore().lyric.useAMSpring),
-  items: [
-    {
       key: "springMass",
       type: "slider",
       binding: { store: "settings", path: "lyric.springMass" },
@@ -532,7 +514,7 @@ export const lyricSpringDebugSection: SettingSection = {
       step: 0.1,
       defaultValue: 1,
       marks: { 0.1: "0.1", 1: "1", 5: "5" },
-      visible: () => lyricEngine() === "amll" && useSettingsStore().lyric.useAMSpring,
+      visible: () => lyricEngine() === "amll",
     },
     {
       key: "amllVerticalSpringDamping",
@@ -543,7 +525,7 @@ export const lyricSpringDebugSection: SettingSection = {
       step: 0.5,
       defaultValue: 15,
       marks: { 0: "0", 15: "15", 40: "40" },
-      visible: () => lyricEngine() === "amll" && useSettingsStore().lyric.useAMSpring,
+      visible: () => lyricEngine() === "amll",
     },
     {
       key: "amllVerticalSpringStiffness",
@@ -554,14 +536,14 @@ export const lyricSpringDebugSection: SettingSection = {
       step: 1,
       defaultValue: 100,
       marks: { 1: "1", 100: "100", 300: "300" },
-      visible: () => lyricEngine() === "amll" && useSettingsStore().lyric.useAMSpring,
+      visible: () => lyricEngine() === "amll",
     },
     {
       key: "amllVerticalSpringSoft",
       type: "switch",
       binding: { store: "settings", path: "lyric.amllVerticalSpringSoft" },
       defaultValue: false,
-      visible: () => lyricEngine() === "amll" && useSettingsStore().lyric.useAMSpring,
+      visible: () => lyricEngine() === "amll",
     },
     {
       key: "amllScaleSpringMass",
@@ -572,7 +554,7 @@ export const lyricSpringDebugSection: SettingSection = {
       step: 0.1,
       defaultValue: 1,
       marks: { 0.1: "0.1", 1: "1", 5: "5" },
-      visible: () => lyricEngine() === "amll" && useSettingsStore().lyric.useAMSpring,
+      visible: () => lyricEngine() === "amll",
     },
     {
       key: "amllScaleSpringDamping",
@@ -583,7 +565,7 @@ export const lyricSpringDebugSection: SettingSection = {
       step: 0.5,
       defaultValue: 20,
       marks: { 0: "0", 20: "20", 40: "40" },
-      visible: () => lyricEngine() === "amll" && useSettingsStore().lyric.useAMSpring,
+      visible: () => lyricEngine() === "amll",
     },
     {
       key: "amllScaleSpringStiffness",
@@ -594,14 +576,14 @@ export const lyricSpringDebugSection: SettingSection = {
       step: 1,
       defaultValue: 100,
       marks: { 1: "1", 100: "100", 300: "300" },
-      visible: () => lyricEngine() === "amll" && useSettingsStore().lyric.useAMSpring,
+      visible: () => lyricEngine() === "amll",
     },
     {
       key: "amllScaleSpringSoft",
       type: "switch",
       binding: { store: "settings", path: "lyric.amllScaleSpringSoft" },
       defaultValue: false,
-      visible: () => lyricEngine() === "amll" && useSettingsStore().lyric.useAMSpring,
+      visible: () => lyricEngine() === "amll",
     },
   ],
 };
@@ -654,7 +636,6 @@ const externalLyricCategory: SettingCategory = {
     ...(navigator.platform.startsWith("Win") ? [taskbarLyricSection] : []),
     lyricAMLLOptimizeSection,
     lyricSpringSection,
-    lyricSpringDebugSection,
     lyricLayoutSection,
   ],
 };

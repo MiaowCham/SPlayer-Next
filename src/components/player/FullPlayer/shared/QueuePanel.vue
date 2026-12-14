@@ -167,10 +167,19 @@ const anchorIndex = computed(() =>
 );
 
 /** 当前滚动位置，驱动吸顶标题计算 */
-const scrollTop = ref(0);
+const scrollTop = ref(entryTops.value[anchorIndex.value] ?? 0);
+const historyReady = ref(false);
+
+/** 等待历史记录就绪，使吸顶标题和虚拟列表首次渲染使用同一锚点 */
+onMounted(async () => {
+  await history.load();
+  scrollTop.value = entryTops.value[anchorIndex.value] ?? 0;
+  historyReady.value = true;
+});
 
 /** 吸顶分区索引：最后一个已经滚到顶部之上的分区标题 */
 const pinnedTitleIndex = computed(() => {
+  if (!historyReady.value) return anchorIndex.value;
   let pinned = titleIndexes.value[0] ?? -1;
   for (const index of titleIndexes.value) {
     if ((entryTops.value[index] ?? 0) <= scrollTop.value + 1) pinned = index;
@@ -215,10 +224,10 @@ const handleTitleAction = (entry: PanelEntry): void => {
   else if (entry.kind === "queueTitle") void clearInserted();
 };
 
-/** 记录列表滚动位置 */
 /** 最近一次滚动的方向：向上滚动时切页动画反向播放 */
 const scrollDirection = ref<"down" | "up">("down");
 
+/** 同步吸顶标题和滚动方向 */
 const handleListScroll = (): void => {
   const next = listRef.value?.getScrollTop() ?? 0;
   scrollDirection.value = next >= scrollTop.value ? "down" : "up";
@@ -283,32 +292,10 @@ const cycleMixMode = async (): Promise<void> => {
   }
 };
 
-/** 待播区标题的顶部偏移 */
-const anchorTop = computed(() => entryTops.value[anchorIndex.value] ?? 0);
-
 /** 滚动到待播区标题，当前曲目由面板头部展示，不在列表内 */
 const scrollToUpcoming = (): void => {
   if (anchorIndex.value >= 0) listRef.value?.scrollToIndex(anchorIndex.value);
 };
-
-/**
- * 校正锚点定位：内容高度动画未结束时首次滚动会被钳制
- * 只在下滑不足时补一次，避免打断用户主动滚动
- */
-const correctAnchorScroll = (): void => {
-  if (anchorIndex.value <= 0) return;
-  const current = listRef.value?.getScrollTop() ?? 0;
-  if (current < anchorTop.value - 1) scrollToUpcoming();
-};
-
-/** 打开面板时先露出待播区，历史记录留在上方等待向上滚动 */
-onMounted(async () => {
-  await history.load();
-  await nextTick();
-  scrollToUpcoming();
-  requestAnimationFrame(correctAnchorScroll);
-  window.setTimeout(correctAnchorScroll, 340);
-});
 </script>
 
 <template>
@@ -316,7 +303,7 @@ onMounted(async () => {
     <!-- 吸顶栏：分区标题与操作按钮固定在顶部，标题被下一个分区向上顶出 -->
     <div class="pointer-events-none absolute inset-x-0 top-0 z-10 h-[76px] overflow-hidden">
       <Transition :name="scrollDirection === 'down' ? 'sticky-title' : 'sticky-title-up'">
-        <div :key="pinnedTitleIndex" class="absolute inset-x-0 top-0 h-[76px]">
+        <div :key="pinnedEntry?.key" class="absolute inset-x-0 top-0 h-[76px]">
           <QueueSectionHeader
             v-if="pinnedEntry"
             :title="titleOf(pinnedEntry)"
@@ -387,6 +374,7 @@ onMounted(async () => {
       :style="{ maskImage: listMaskImage, WebkitMaskImage: listMaskImage }"
     >
       <SVirtualList
+        v-if="historyReady"
         ref="listRef"
         :items="entries"
         :item-height="72"

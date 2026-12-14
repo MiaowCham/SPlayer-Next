@@ -98,7 +98,7 @@ describe("更新快照与用户入口", () => {
     await flushPromises();
     expect(store.phase).toBe("available");
     expect(api.check).not.toHaveBeenCalled();
-    event({ state: { ...initial, revision: 6, channel: "beta", phase: "cancelling" } });
+    event({ state: { ...initial, revision: 6, channel: "ci", phase: "cancelling" } });
     expect(store.meta).toBeNull();
     expect(store.hasUpdate).toBe(false);
     expect(store.dialogOpen).toBe(false);

@@ -99,16 +99,16 @@ describe("系统配置同步", () => {
     const settings = useSettingsStore();
     const deferred = Promise.withResolvers<void>();
     mocks.set.mockReturnValueOnce(deferred.promise);
-    const first = settings.setSystem("update.channel", "beta");
-    const second = settings.setSystem("update.channel", "nightly");
+    const first = settings.setSystem("update.channel", "ci");
+    const second = settings.setSystem("update.channel", "upstream");
     await Promise.resolve();
     expect(settings.system.update.channel).toBe("stable");
-    expect(mocks.set).toHaveBeenCalledExactlyOnceWith("update.channel", "beta");
+    expect(mocks.set).toHaveBeenCalledExactlyOnceWith("update.channel", "ci");
 
     deferred.reject(new Error("写盘失败"));
     expect(await first).toBe(false);
     expect(await second).toBe(true);
-    expect(settings.system.update.channel).toBe("nightly");
+    expect(settings.system.update.channel).toBe("upstream");
     expect(mocks.toastError).toHaveBeenCalledOnce();
   });
 
@@ -171,9 +171,9 @@ describe("歌词设置升级", () => {
     expect(settings.player.deviceLatencies.speaker.latencyMs).toBe(0);
   });
   it.each([
-    { master: true, line: false, word: true, expected: [false, true] },
-    { master: true, line: true, word: false, expected: [true, false] },
-    { master: false, line: true, word: true, expected: [false, false] },
+    { master: true, line: false, word: true, expected: true },
+    { master: true, line: true, word: false, expected: true },
+    { master: false, line: true, word: true, expected: false },
   ])("保留旧总开关和 AMLL 分项：%j", ({ master, line, word, expected }) => {
     localStorage.setItem(
       "settings",
@@ -186,26 +186,22 @@ describe("歌词设置升级", () => {
       }),
     );
     const settings = useSettingsStore();
-    expect([settings.lyric.showRomanization, settings.lyric.showWordRomanization]).toEqual(
-      expected,
-    );
+    expect(settings.lyric.showRomanization).toBe(expected);
     settings.$persist();
     const saved = JSON.parse(localStorage.getItem("settings")!);
     expect(saved.lyric).not.toHaveProperty("amllShowLineRomanization");
     expect(saved.lyric).not.toHaveProperty("amllShowWordRomanization");
     settings.$hydrate();
-    expect([settings.lyric.showRomanization, settings.lyric.showWordRomanization]).toEqual(
-      expected,
-    );
+    expect(settings.lyric.showRomanization).toBe(expected);
   });
 
-  it("新版独立开关不会在重新加载时被总开关覆盖", () => {
+  it("只启用逐词发音时迁移为显示发音", () => {
     localStorage.setItem(
       "settings",
       JSON.stringify({ lyric: { showRomanization: false, showWordRomanization: true } }),
     );
     const settings = useSettingsStore();
-    expect(settings.lyric.showRomanization).toBe(false);
-    expect(settings.lyric.showWordRomanization).toBe(true);
+    expect(settings.lyric.showRomanization).toBe(true);
+    expect(settings.lyric).not.toHaveProperty("showWordRomanization");
   });
 });

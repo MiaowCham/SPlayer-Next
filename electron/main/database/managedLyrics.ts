@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type {
@@ -11,6 +11,8 @@ import type {
   ManagedLyricSummary,
 } from "@shared/types/lyrics";
 import type { Track } from "@shared/types/player";
+import { isLegacyLrcn, upgradeLrcn, upgradeLegacyLnt } from "@shared/utils/lrcn";
+import { parseLrcnSidecar, parseLrcnV3 } from "@shared/utils/lrcnV3";
 import { defaultManagedLyricsDir } from "@main/utils/paths";
 import { coreLog } from "@main/utils/logger";
 import { createLocalTrackId } from "@main/utils/localTrack";
@@ -405,35 +407,189 @@ export const getManagedLyric = (track: Pick<Track, "source" | "id">): ManagedLyr
   }
 };
 
-/** 提取主 LRCN 中可供 LNT 精确关联的行 ID。 */
-const lrcnLineIds = (content: string): Set<string> => {
-  const ids = new Set<string>();
-  for (const raw of content.split(/\r?\n/)) {
-    const match = /^\[([^\]]+)\]/.exec(raw.trim());
-    if (!match) continue;
-    const parts = match[1].split(",").map((part) => part.trim());
-    const id = parts.length >= 4 ? parts[3] : "";
-    if (id && id !== "x-bg" && !/^\d+$/.test(id)) ids.add(id);
-  }
-  return ids;
-};
+/** 扫描所有已登记的版本，也涵盖尚未分配版本 ID 的旧记录 */
+const lrcnRecords = () =>
+  getDb()
+    .prepare(
+      `SELECT track_source, track_id, filename, version_id, data FROM managed_lyric_versions
+       WHERE filename LIKE '%.lrcn' OR filename LIKE '%.lrc'
+         OR (json_valid(data) AND json_extract(data, '$.format') = 'lrcn')
+       UNION ALL
+       SELECT track_source, track_id, filename, NULL, data FROM managed_lyrics
+       WHERE active_version_id IS NULL AND json_valid(data)
+         AND (json_extract(data, '$.format') = 'lrcn' OR filename LIKE '%.lrc')`,
+    )
+    .all() as Array<
+    Pick<ManagedRow, "track_source" | "track_id" | "filename" | "data"> & {
+      version_id: string | null;
+    }
+  >;
 
-/** 提取外置 LNT 的主行 ID；背景行需依附在已匹配的主行之后。 */
-const lntLineIds = (content: string): Set<string> => {
-  const ids = new Set<string>();
-  for (const raw of content.split(/\r?\n/)) {
-    const match = /^\[([^\]]+)\]/.exec(raw.trim());
-    if (!match || /^(?:translate|transliteration|lang):/i.test(match[1])) continue;
-    const parts = match[1].split(",").map((part) => part.trim());
-    const id = parts.length >= 2 ? parts[1] : parts[0];
-    if (id && id !== "x-bg" && !/^\d+$/.test(id) && !/^\d+(?::\d+){0,2}(?:\.\d+)?$/.test(id)) {
-      ids.add(id);
+/** 逐项读取最新正文，磁盘上的外部修改优先于数据库快照 */
+async function* legacyLrcnRecords(targetId?: string) {
+  for (const row of lrcnRecords()) {
+    if (targetId !== undefined && row.version_id !== targetId) continue;
+    const track = { source: row.track_source as Track["source"], id: row.track_id };
+    const filename = normalizeFilename(row.filename, "lrcn", "manual");
+    const file = path.join(trackLyricsDir(track), filename);
+    try {
+      let content: string;
+      if (row.version_id) {
+        if (!(await fs.promises.lstat(file)).isFile()) throw new Error("歌词路径不是普通文件");
+        content = await fs.promises.readFile(file, "utf8");
+      } else {
+        const active = getManagedRow(track);
+        if (!active || active.active_version_id) continue;
+        content = (JSON.parse(active.data) as LyricInput).content;
+      }
+      if (filename.toLowerCase().endsWith(".lrc") && managedLyricFormat("lrc", content) !== "lrcn")
+        continue;
+      if (isLegacyLrcn(content)) yield { track, file, content, versionId: row.version_id };
+    } catch (error) {
+      coreLog.warn(`[lyrics] 无法读取 LRCN 文件: ${file}`, error);
+      let snapshot: LyricInput;
+      try {
+        snapshot = JSON.parse(row.data) as LyricInput;
+      } catch {
+        continue;
+      }
+      if (
+        snapshot.content &&
+        isLegacyLrcn(snapshot.content) &&
+        (filename.toLowerCase().endsWith(".lrcn") ||
+          managedLyricFormat("lrc", snapshot.content) === "lrcn")
+      ) {
+        yield {
+          track,
+          file,
+          content: snapshot.content,
+          versionId: row.version_id,
+          readError: error,
+        };
+      }
     }
   }
-  return ids;
+}
+
+/** 只读统计待升级的歌词版本 */
+export const scanLegacyLrcn = async (): Promise<number> => {
+  let count = 0;
+  for await (const record of legacyLrcnRecords()) {
+    if (record) count++;
+  }
+  return count;
 };
 
-/** 将外置 LNT 作为翻译或逐字发音附加到当前活跃 LRCN，而不是覆盖主歌词。 */
+/**
+ * 逐版本升级并保留原稿和当前选择
+ * @param targetId - 单独转换时限定的版本 ID
+ */
+export const migrateLegacyLrcn = async (
+  targetId?: string,
+): Promise<{ migrated: number; failed: number; failures?: { file: string; reason: string }[] }> => {
+  let migrated = 0;
+  const failures: { file: string; reason: string }[] = [];
+  for await (const { track, file, content, versionId, readError } of legacyLrcnRecords(targetId)) {
+    try {
+      if (readError) throw readError;
+      const active = getManagedRow(track);
+      const version = versionId
+        ? (getDb()
+            .prepare("SELECT data FROM managed_lyric_versions WHERE version_id = ?")
+            .get(versionId) as Pick<VersionRow, "data"> | undefined)
+        : active;
+      if (!version) throw new Error("歌词版本已删除");
+      const payload = JSON.parse(version.data) as LyricInput & { format: LyricFormat };
+      payload.content = content;
+      payload.format = "lrcn";
+      const duration = active?.track_json
+        ? (JSON.parse(active.track_json) as Track).duration
+        : undefined;
+      normalizeManagedLrcn(payload, duration);
+      const data = JSON.stringify(payload);
+      const digest = createHash("sha256").update(content).digest("hex").slice(0, 12);
+      const backup = `${file}.${digest}.bak`;
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      if (!fs.existsSync(backup)) fs.writeFileSync(backup, content, { flag: "wx" });
+      if (fs.readFileSync(backup, "utf8") !== content) throw new Error("歌词备份不一致");
+      const db = getDb();
+      let replaced = false;
+      try {
+        db.transaction(() => {
+          if (versionId) {
+            const result = db
+              .prepare(
+                `UPDATE managed_lyric_versions SET data = ?
+             WHERE version_id = ?`,
+              )
+              .run(data, versionId);
+            if (!result.changes || fs.readFileSync(file, "utf8") !== content) {
+              throw new Error("歌词版本已变化");
+            }
+          }
+          db.prepare(
+            `UPDATE managed_lyrics SET data = ?
+           WHERE track_source = ? AND track_id = ? AND active_version_id IS ?`,
+          ).run(data, track.source, track.id, versionId);
+          if (versionId) {
+            const temp = `${file}.${randomUUID()}.tmp`;
+            try {
+              fs.writeFileSync(temp, payload.content, { flag: "wx" });
+              fs.renameSync(temp, file);
+              replaced = true;
+            } finally {
+              fs.rmSync(temp, { force: true });
+            }
+          }
+        })();
+      } catch (error) {
+        // SQLite 提交可能晚于磁盘替换失败，恢复原文以便下一次扫描重试
+        if (replaced) fs.copyFileSync(backup, file);
+        throw error;
+      }
+      migrated++;
+    } catch (error) {
+      coreLog.warn(`[lyrics] 升级 LRCN 失败: ${file}`, error);
+      failures.push({ file, reason: error instanceof Error ? error.message : String(error) });
+    }
+  }
+  return { migrated, failed: failures.length, ...(failures.length ? { failures } : {}) };
+};
+
+/** 识别采用 LRC 扩展名的 Lyrics Next 主文件 */
+export const managedLyricFormat = (format: LyricFormat, content: string): LyricFormat =>
+  format === "lrc" && /^\s*\[\s*Lyrics Next\s*\]/i.test(content) ? "lrcn" : format;
+
+/** 在落盘前统一主文件和外置 LNT 的版本并校验关联 */
+const normalizeManagedLrcn = (
+  payload: LyricInput & { format: LyricFormat },
+  duration?: number,
+): void => {
+  payload.format = managedLyricFormat(payload.format, payload.content);
+  if (payload.format !== "lrcn") return;
+  payload.content = upgradeLrcn(
+    payload.content,
+    duration && duration > 0 ? Math.round(duration) : undefined,
+  );
+  if (payload.translationFormat !== "lnt" && payload.romajiFormat !== "lnt") return;
+  const { rows } = parseLrcnV3(payload.content);
+  for (const field of ["translation", "romaji"] as const) {
+    const content = payload[field];
+    if (payload[`${field}Format`] !== "lnt" || !content) continue;
+    const upgraded = /^\s*\[\s*version\s*:\s*3\.0\s*\]/.test(content)
+      ? content
+      : upgradeLegacyLnt(content, rows, field === "translation" ? "translate" : "transliteration");
+    parseLrcnSidecar(
+      upgraded,
+      rows,
+      field === "translation" ? "translate" : "transliteration",
+      "lnt",
+    );
+    payload[field] = upgraded;
+  }
+};
+
+/** 校验外置 LNT 的用途、起点和行 ID，保留活跃版本的来源信息 */
 export const attachManagedLnt = (
   track: Pick<Track, "source" | "id"> & Partial<Track>,
   content: string,
@@ -441,26 +597,19 @@ export const attachManagedLnt = (
 ): boolean => {
   const current = getManagedLyric(track);
   if (!current || current.format !== "lrcn") return false;
-  const mainIds = lrcnLineIds(current.content);
-  const attachmentIds = lntLineIds(content);
-  if (mainIds.size === 0 || ![...attachmentIds].some((id) => mainIds.has(id))) return false;
-  setManagedLyric(
-    track,
-    {
-      content: current.content,
-      format: current.format,
-      translation: kind === "translation" ? content : current.translation,
-      translationFormat: kind === "translation" ? "lnt" : current.translationFormat,
-      romaji: kind === "romaji" ? content : current.romaji,
-      romajiFormat: kind === "romaji" ? "lnt" : current.romajiFormat,
-    },
-    current.filename ?? `managed.${current.format}`,
-    current.origin,
-  );
+  const payload = storedLyric(current);
+  payload[kind] = content;
+  payload[`${kind}Format`] = "lnt";
+  try {
+    normalizeManagedLrcn(payload, track.duration);
+  } catch {
+    return false;
+  }
+  setManagedLyric(track, payload, current.filename ?? null, current.origin);
   return true;
 };
 
-/** 写入歌词版本，并按调用方语义决定是否设为当前活跃版本。 */
+/** 保存歌词前转换旧版 LRCN，使磁盘与数据库使用相同的正文 */
 export const setManagedLyric = (
   track: Pick<Track, "source" | "id"> & Partial<Track>,
   lyric: LyricInput & { format: LyricFormat },
@@ -469,12 +618,13 @@ export const setManagedLyric = (
   activate = true,
 ): void => {
   const payload = storedLyric(lyric);
+  normalizeManagedLrcn(payload, track.duration);
   const normalizedFilename = normalizeFilename(filename, lyric.format, origin);
   const versionId = createVersionId(track, normalizedFilename);
   const importedAt = Date.now();
   const directory = trackLyricsDir(track);
   fs.mkdirSync(directory, { recursive: true });
-  fs.writeFileSync(path.join(directory, normalizedFilename), lyric.content, "utf8");
+  fs.writeFileSync(path.join(directory, normalizedFilename), payload.content, "utf8");
   const data = JSON.stringify(payload);
   getDb().transaction(() => {
     getDb()
@@ -599,10 +749,14 @@ export const refreshManagedLyricVersions = (
   for (const entry of entries) {
     const filePath = path.join(directory, entry.name);
     try {
+      const content = fs.readFileSync(filePath, "utf8");
       files.push({
         filename: entry.name,
-        format: FORMAT_BY_EXTENSION[path.extname(entry.name).toLowerCase()],
-        content: fs.readFileSync(filePath, "utf8"),
+        format: managedLyricFormat(
+          FORMAT_BY_EXTENSION[path.extname(entry.name).toLowerCase()],
+          content,
+        ),
+        content,
         modifiedAt: Math.round(fs.statSync(filePath).mtimeMs),
       });
     } catch (error) {

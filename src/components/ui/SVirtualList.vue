@@ -30,7 +30,7 @@ export interface SVirtualListProps<T> {
   paddingBottom?: number;
   /** 上下额外渲染的缓冲项数 */
   bufferSize?: number;
-  /** 初始滚动到的索引 */
+  /** 初始滚动到的索引，列表底部留足空间供该项置顶 */
   defaultScrollIndex?: number;
   /** 获取唯一键 */
   getItemKey?: (item: T, index: number) => string | number;
@@ -347,8 +347,17 @@ watch(
   { flush: "post" },
 );
 
+// 首次渲染前确定内容高度，避免挂载时滚动被零高度钳制
+initializeHeights();
+
+/** 待播内容不足一屏时仍允许初始分区吸顶 */
+const minimumHeight = computed(() => {
+  const index = props.defaultScrollIndex;
+  if (!index || index >= props.items.length) return undefined;
+  return `calc(100% + ${getItemTop(index) - props.paddingBottom}px)`;
+});
+
 onMounted(() => {
-  initializeHeights();
   calculateVisibleRange(0);
   if (props.defaultScrollIndex) scrollToIndex(props.defaultScrollIndex);
   nextTick(() => {
@@ -435,6 +444,7 @@ defineExpose({
             v-show="items.length > 0"
             :style="{
               height: `${totalHeight}px`,
+              minHeight: minimumHeight,
               position: 'relative',
               transition: 'height 0.3s ease',
             }"

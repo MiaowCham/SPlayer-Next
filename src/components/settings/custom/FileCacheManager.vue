@@ -13,7 +13,10 @@ import IconLucideImagePlus from "~icons/lucide/image-plus";
 import IconLucideMusic from "~icons/lucide/music";
 import IconLucideClapperboard from "~icons/lucide/clapperboard";
 import IconLucideDatabase from "~icons/lucide/database";
-import { useCacheStats } from "@/composables/useCacheStats";
+import IconLucideMic2 from "~icons/lucide/mic-2";
+import IconLucideFileText from "~icons/lucide/file-text";
+import IconLucideSearch from "~icons/lucide/search";
+import { useCacheStats, type CacheKind } from "@/composables/useCacheStats";
 
 defineOptions({ inheritAttrs: false });
 
@@ -27,10 +30,13 @@ const iconMap: Record<string, Component> = {
   backgrounds: IconLucideImagePlus,
   songs: IconLucideMusic,
   motionCovers: IconLucideClapperboard,
+  lyric: IconLucideMic2,
+  lyricTTML: IconLucideFileText,
+  lyricMatch: IconLucideSearch,
 };
 
-const fileStats = computed(() => stats.value.filter((stat) => stat.kind === "file"));
-const totalSize = computed(() => fileStats.value.reduce((sum, stat) => sum + stat.size, 0));
+const cacheKinds: CacheKind[] = ["file", "db"];
+const totalSize = computed(() => stats.value.reduce((sum, stat) => sum + stat.size, 0));
 
 onMounted(load);
 
@@ -85,16 +91,21 @@ const requestClear = async (id: string): Promise<void> => {
   }
 };
 
-const requestClearAll = async (): Promise<void> => {
+/**
+ * 仅清理选定类别的缓存
+ * @param kind - 文件缓存或歌词数据库缓存
+ */
+const requestClearAll = async (kind: CacheKind): Promise<void> => {
+  if (clearingKind.value) return;
   const confirmed = await dialog.confirm({
-    title: t("settings.fileClearAll.confirmTitle"),
-    content: t("settings.fileClearAll.confirmDesc"),
+    title: t(`settings.${kind}ClearAll.confirmTitle`),
+    content: t(`settings.${kind}ClearAll.confirmDesc`),
     type: "error",
   });
   if (!confirmed) return;
-  clearingKind.value = "file";
+  clearingKind.value = kind;
   try {
-    await window.api.cache.clearAllByKind("file");
+    await window.api.cache.clearAllByKind(kind);
     await refresh();
   } finally {
     clearingKind.value = null;
@@ -156,7 +167,7 @@ const requestClearAll = async (): Promise<void> => {
       </div>
       <SDivider />
       <div class="flex flex-col">
-        <template v-for="(stat, idx) in fileStats" :key="stat.id">
+        <template v-for="(stat, idx) in stats" :key="stat.id">
           <div class="px-4 py-2.5 flex items-center gap-3">
             <component
               :is="iconMap[stat.id] ?? IconLucideDatabase"
@@ -182,29 +193,30 @@ const requestClearAll = async (): Promise<void> => {
               <template #icon><IconLucideTrash2 /></template>
             </SButton>
           </div>
-          <SDivider v-if="idx < fileStats.length - 1" />
+          <SDivider v-if="idx < stats.length - 1" />
         </template>
       </div>
     </div>
 
-    <!-- 一键清空 -->
     <div
+      v-for="kind in cacheKinds"
+      :key="kind"
       class="rounded-xl bg-surface-panel border border-solid border-outline-variant/15 px-4 py-3.5 flex items-center justify-between gap-4"
     >
       <div class="min-w-0 flex-1">
-        <div class="text-base">{{ t("settings.fileClearAll.label") }}</div>
+        <div class="text-base">{{ t(`settings.${kind}ClearAll.label`) }}</div>
         <div class="text-sm text-on-surface-variant/70 mt-0.5">
-          {{ t("settings.fileClearAll.description") }}
+          {{ t(`settings.${kind}ClearAll.description`) }}
         </div>
       </div>
       <SButton
         type="error"
         variant="secondary"
-        :loading="clearingKind === 'file'"
-        :disabled="totalSize === 0"
-        @click="requestClearAll"
+        :loading="clearingKind === kind"
+        :disabled="!!clearingKind || !stats.some((stat) => stat.kind === kind && stat.size > 0)"
+        @click="requestClearAll(kind)"
       >
-        {{ t("settings.fileClearAll.button") }}
+        {{ t(`settings.${kind}ClearAll.button`) }}
       </SButton>
     </div>
   </div>

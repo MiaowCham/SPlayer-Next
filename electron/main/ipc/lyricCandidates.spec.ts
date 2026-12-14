@@ -77,6 +77,8 @@ vi.mock("@main/database/lyricMatchCache", () => ({
   getMatchedId: vi.fn(() => null),
 }));
 vi.mock("@main/database/managedLyrics", () => ({
+  scanLegacyLrcn: vi.fn(async () => 0),
+  migrateLegacyLrcn: vi.fn(),
   refreshManagedLyricVersions: state.refresh,
   getManagedLyric: () => null,
   getManagedTrackLyricsDir: () => "unused",

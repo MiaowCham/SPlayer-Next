@@ -13,10 +13,10 @@ export interface Migration {
  */
 export const migrations: Migration[] = [
   {
-    // Alpha 通道停发，原 Alpha 用户转到 Beta
+    // Alpha 通道停发，原 Alpha 用户转到 CI
     version: 1,
     migrate: (data) => {
-      if ((data.update.channel as string) === "alpha") data.update.channel = "beta";
+      if ((data.update.channel as string) === "alpha") data.update.channel = "ci";
     },
   },
   {
@@ -42,6 +42,13 @@ export const migrations: Migration[] = [
       }
       delete localLyric.repoDir;
       delete localLyric.enableLocalTTMLOverride;
+    },
+  },
+  {
+    version: 4,
+    /** 旧测试通道统一迁移到分支 CI，切回原版须主动选择 */
+    migrate: (data) => {
+      if (["beta", "nightly"].includes(data.update.channel)) data.update.channel = "ci";
     },
   },
 ];

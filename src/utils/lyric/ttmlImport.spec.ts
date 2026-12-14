@@ -86,6 +86,17 @@ describe("格式化 TTML 导入与播放", () => {
     ).toBeNull();
   });
 
+  it("AM 同时返回多个脚本时后续非拉丁轨不会覆盖逐词发音", () => {
+    const raw = `<tt xmlns="http://www.w3.org/ns/ttml" xmlns:i="urn:test">
+      <head><i:transliterations>
+        <i:transliteration xml:lang="ja-Latn"><i:text for="L1"><span begin="0s" end="1s">ai</span></i:text></i:transliteration>
+        <i:transliteration xml:lang="ja-Hira"><i:text for="L1"><span begin="0s" end="1s">あい</span></i:text></i:transliteration>
+      </i:transliterations></head>
+      <body><div><p begin="0s" end="1s" i:key="L1"><span begin="0s" end="1s">愛</span></p></div></body>
+    </tt>`;
+    expect(parseTTML(raw)[0].words[0].romanWord).toBe("ai");
+  });
+
   it("保留音译 span 之间的手工分隔，不再为 CJK 逐字补空格", () => {
     const raw = `<tt xmlns="http://www.w3.org/ns/ttml" xmlns:i="urn:test"><head><i:transliterations><i:transliteration><i:text for="L1"><span begin="0s" end="1s">ni</span>  <span begin="1s" end="2s">hao</span></i:text></i:transliteration></i:transliterations></head><body><div><p begin="0s" end="2s" i:key="L1"><span begin="0s" end="1s">你</span><span begin="1s" end="2s">好</span></p></div></body></tt>`;
     const line = parseTTML(raw)[0];

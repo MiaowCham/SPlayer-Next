@@ -36,7 +36,6 @@ vi.mock("@/stores/settings", () => ({
       lyricVersionSpacing: {},
       showTranslation: true,
       showRomanization: true,
-      showWordRomanization: true,
     },
   }),
 }));
@@ -106,10 +105,10 @@ const create = () =>
         SDialog: { template: "<div><slot/></div>" },
         SButton: { props: ["disabled"], template: '<button :disabled="disabled"><slot/></button>' },
         SNumberInput: {
-          props: ["modelValue", "step", "shiftStep", "ctrlStep"],
+          props: ["modelValue", "step", "shiftStep", "altStep"],
           emits: ["update:modelValue"],
           template:
-            "<button data-test='step-up' :data-step='step' :data-shift-step='shiftStep' :data-ctrl-step='ctrlStep' @click=\"$emit('update:modelValue', (modelValue ?? 0) + step)\">+step</button>",
+            "<button data-test='step-up' :data-step='step' :data-shift-step='shiftStep' :data-alt-step='altStep' @click=\"$emit('update:modelValue', (modelValue ?? 0) + step)\">+step</button>",
         },
         SSlider: true,
         IconLucidePlay: true,
@@ -161,8 +160,8 @@ describe("预览来源与版本校准", () => {
       expect(wrapper.findAll('[data-active="true"]')).toHaveLength(2);
       const stepUp = wrapper.get("[data-test='step-up']");
       expect(stepUp.attributes("data-step")).toBe("100");
-      expect(stepUp.attributes("data-shift-step")).toBe("10");
-      expect(stepUp.attributes("data-ctrl-step")).toBe("1");
+      expect(stepUp.attributes("data-shift-step")).toBe("250");
+      expect(stepUp.attributes("data-alt-step")).toBe("50");
       await stepUp.trigger("click");
       await wrapper
         .findAll("button")

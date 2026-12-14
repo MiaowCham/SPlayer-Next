@@ -445,3 +445,10 @@ watch(
     </Teleport>
   </div>
 </template>
+
+<style scoped>
+/* 平衡换行插入 br 后，折叠行首的分隔空格，保留显式换行 */
+:deep(.lp-main) {
+  white-space: pre-line;
+}
+</style>

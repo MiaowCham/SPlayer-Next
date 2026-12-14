@@ -75,7 +75,8 @@ const onVolumeWheel = (e: WheelEvent): void => {
         >
           {{ timeDisplay[0] }}
         </button>
-        <QualityControl cover />
+        <PlayerTransitionBadge v-if="status.transitioning" />
+        <QualityControl v-else cover />
         <button
           type="button"
           class="justify-self-end cursor-pointer border-0 bg-transparent p-0 text-inherit transition-colors hover:text-cover"

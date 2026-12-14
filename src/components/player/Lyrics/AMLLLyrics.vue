@@ -154,11 +154,10 @@ const isPreviousHidden = ref(false);
 const nextFrame = (): Promise<void> =>
   new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
-/** 根据时间线快照同步重叠对齐，缓存最终配置以免重复布局 */
+/** 根据最新时间线快照更新布局参数，避免重复写入相同的对齐点 */
 const syncAlignPosition = (): void => {
   const player = playerRef.value;
   if (!player) return;
-  player.advanceOverlapAnchor(props.raiseAlignPositionOnOverlap);
   const activeMainLineCount = props.raiseAlignPositionOnOverlap
     ? player.getBufferedMainLineCount()
     : 0;
@@ -180,7 +179,6 @@ const syncAlignPosition = (): void => {
   lastAlignAnchor = alignAnchor;
   player.setAlignPosition(alignPosition);
   player.setAlignAnchor(alignAnchor);
-  player.calcLayout(LayoutReason.ConfigChange);
 };
 
 /**
@@ -191,7 +189,6 @@ const syncAlignPosition = (): void => {
 const syncCurrentTime = (time: number, isSeek?: boolean): void => {
   timelineTime = time;
   playerRef.value?.setCurrentTime(time, isSeek);
-  syncAlignPosition();
 };
 
 // 处理多语言显隐及音译偏好的本地高效清洗
@@ -308,14 +305,14 @@ const processLyricLanguage = (player = playerRef.value) => {
 /** 同步播放器配置 */
 const syncPlayerOptions = (player = playerRef.value): void => {
   if (!player) return;
-  syncAlignPosition();
+  player.advanceOverlapAnchor(props.raiseAlignPositionOnOverlap);
+  player.calcLayout(LayoutReason.ConfigChange);
   player.setWordFadeWidth(props.wordFadeWidth);
   player.setHidePassedLines(props.hidePassedLines);
   player.setEnableBlur(props.enableBlur);
 
-  const useSpring = settings.lyric.useAMSpring;
-  player.setEnableSpring(useSpring);
-  player.setEnableScale(useSpring);
+  player.setEnableSpring(true);
+  player.setEnableScale(true);
   player.setAlwaysPostpositionBackground(props.bgAlwaysBelow ?? false);
   player.setLinePosYSpringParams(
     props.minimizeSpringParams
@@ -372,6 +369,7 @@ onMounted(async () => {
   if (!wrapperRef.value) return;
   const player = new CoreLyricPlayer();
   playerRef.value = player;
+  player.beforeLayout = syncAlignPosition;
 
   const el = player.getElement();
   el.style.width = "100%";
@@ -461,7 +459,6 @@ watch(
     props.enableBlur,
     props.minimizeSpringParams,
     props.bgAlwaysBelow,
-    settings.lyric.useAMSpring,
     settings.lyric.amllVerticalSpringMass,
     settings.lyric.amllVerticalSpringDamping,
     settings.lyric.amllVerticalSpringStiffness,
@@ -576,6 +573,11 @@ defineExpose({
   user-select: none;
   opacity: 0;
   transition: opacity 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* 让浏览器处理换行边界的分隔空格，逐词遮罩保留独立排版 */
+:deep(.amll-lyric-player [data-amll-role="main"]) {
+  white-space: pre-line;
 }
 
 .amll-lyrics-container.is-visible {

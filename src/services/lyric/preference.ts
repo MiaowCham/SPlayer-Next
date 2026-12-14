@@ -58,7 +58,8 @@ export const setEffectiveTrackLyricPreference = async (
   const rawTrack = toRaw(track) as Track;
   const { invalidatePreloadedLyric } = await import("@/services/lyric/preload");
   invalidatePreloadedLyric();
-  await window.api.lyrics.setTrackPreference(rawTrack, value);
+  // 管理面板的候选快照可能包含多层 Vue 代理，按数据库的 JSON 格式脱离代理
+  await window.api.lyrics.setTrackPreference(rawTrack, JSON.parse(JSON.stringify(value)));
   for (const listener of listeners) listener(rawTrack, value);
 };
 

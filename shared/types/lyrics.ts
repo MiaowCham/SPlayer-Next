@@ -179,7 +179,7 @@ export interface LyricSearchOverride {
   artist: string;
 }
 
-/** 单曲歌词来源首选项；仅保存轻量标识，不持久化歌词正文。 */
+/** 单曲歌词来源首选项，已确认的在线版本保留快照 */
 export type TrackLyricPreference = (
   | { source: "auto" }
   | { source: "self" }
@@ -188,7 +188,16 @@ export type TrackLyricPreference = (
   | { source: "platform"; platform: Platform }
   | { source: "amll"; platform: "netease" | "qqmusic" }
   | { source: "appleMusic" }
-) & { search?: LyricSearchOverride };
+) & {
+  search?: LyricSearchOverride;
+  /** 已确认的本地版本和在线版本标识 */
+  confirmed?: string[];
+  /** 在线版本快照，独立于可清理的来源缓存 */
+  confirmedVersions?: LyricMatchCandidate[];
+  /** 固定版本标识，取消固定后仍保留确认 */
+  pinned?: string;
+  instrumental?: boolean;
+};
 
 /** 单曲管理面板展示的歌词候选。 */
 export interface LyricMatchCandidate extends LyricInput {
@@ -243,6 +252,8 @@ export interface TtmlImportResult {
 
 /** 平台额外字段 */
 export interface LyricMatchExtra {
+  /** 缓存命中时供歌词管理评估的实际来源信息 */
+  sourceTrack?: LyricSearchSong;
   /** QM 的 mid */
   mid?: string;
   /** 平台数字 song id（netease/QM） */
@@ -328,6 +339,12 @@ export interface LyricsApi {
   refreshManaged: (track: Track) => Promise<boolean>;
   /** 列出所有手动管理歌词 */
   listManaged: () => Promise<ManagedLyricSummary[]>;
+  /** 统计本地歌词库中仍使用旧版 LRCN 的版本数 */
+  scanLegacyLrcn: () => Promise<number>;
+  /** 将旧版 LRCN 转为 v3 并返回各项处理数量 */
+  migrateLegacyLrcn: (
+    targetId?: string,
+  ) => Promise<{ migrated: number; failed: number; failures?: { file: string; reason: string }[] }>;
   /** 搜索本地曲库曲目，供歌词复制目标选择 */
   searchTracks: (query: string) => Promise<Track[]>;
   /** 搜索在线曲目，供歌词复制目标选择 */

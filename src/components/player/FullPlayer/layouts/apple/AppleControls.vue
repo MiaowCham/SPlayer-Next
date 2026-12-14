@@ -108,6 +108,7 @@ const onSeekDragEnd = (value: number): void => {
       </div>
       <SButton
         v-if="displayTrack?.source !== 'plugin'"
+        class="[&>span]:overflow-visible"
         type="cover"
         variant="ghost"
         circle
@@ -115,12 +116,10 @@ const onSeekDragEnd = (value: number): void => {
         :disabled="!hasTrack || !fav.isSupported(displayTrack)"
         @click="fav.toggle(displayTrack)"
       >
-        <template #icon>
-          <SIconSwap :active="fav.isLiked(displayTrack)">
-            <template #on><IconSpAmStarFilled /></template>
-            <template #off><IconSpAmStar /></template>
-          </SIconSwap>
-        </template>
+        <PlayerFavoriteIcon
+          :key="`${displayTrack?.source}:${displayTrack?.id}`"
+          :active="fav.isLiked(displayTrack)"
+        />
       </SButton>
       <ApplePlayerMenu :track="displayTrack" ghost-trigger @locate="requestLyricLocate" />
     </div>
@@ -157,17 +156,7 @@ const onSeekDragEnd = (value: number): void => {
               </span>
             </template>
           </QualityControl>
-          <span
-            v-else-if="status.transitioning"
-            class="apple-transition-shine whitespace-nowrap rounded-[4px] bg-cover/15 px-1.5 py-0.5 text-[max(1.5vh,13px)] leading-none text-cover/80"
-            role="status"
-          >
-            {{
-              status.transitionMode === "automix"
-                ? t("player.automixing")
-                : t("player.transitioning")
-            }}
-          </span>
+          <PlayerTransitionBadge v-else-if="status.transitioning" />
         </div>
         <span v-else />
         <span class="text-right text-cover/50 cursor-pointer select-none" @click="toggleTimeFormat">
@@ -272,33 +261,3 @@ const onSeekDragEnd = (value: number): void => {
     </div>
   </div>
 </template>
-
-<style scoped>
-.apple-transition-shine {
-  color: transparent;
-  background: linear-gradient(
-    100deg,
-    rgb(var(--s-cover) / 0.6) 40%,
-    rgb(var(--s-cover)) 50%,
-    rgb(var(--s-cover) / 0.6) 60%
-  );
-  background-size: 200% 100%;
-  background-clip: text;
-  animation: apple-transition-shine 1.4s linear infinite;
-
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-    background: none;
-    color: rgb(var(--s-cover));
-  }
-}
-
-@keyframes apple-transition-shine {
-  from {
-    background-position: 100% center;
-  }
-  to {
-    background-position: -100% center;
-  }
-}
-</style>

@@ -59,7 +59,7 @@ const envItems = computed<EnvItem[]>(() => [
   {
     label: t("settings.about.commit"),
     value: COMMIT_HASH,
-    url: `${REPO_URL}/commit/${COMMIT_HASH}`,
+    url: `https://github.com/MiaowCham/SPlayer-Next/commit/${COMMIT_HASH}`,
   },
   {
     label: t("settings.about.date"),
@@ -96,11 +96,21 @@ const dependencies: Dependency[] = [
     descriptionKey: "settings.about.dependencies.neteaseApi",
     url: "https://github.com/neteasecloudmusicapienhanced/api-enhanced",
   },
+  {
+    name: "Codex",
+    descriptionKey: "settings.about.dependencies.codex",
+    url: "https://openai.com/codex/",
+  },
 ];
 
 /** 社区与资讯入口 */
 const community = computed(() => [
   { name: REPO_NAME, url: REPO_URL, icon: IconLucideGithub },
+  {
+    name: t("settings.about.forkRepo"),
+    url: "https://github.com/MiaowCham/SPlayer-Next",
+    icon: IconLucideGithub,
+  },
   { name: t("settings.about.officialSite"), url: HOMEPAGE_URL, icon: IconLucideRss },
 ]);
 
@@ -142,7 +152,10 @@ onMounted(async () => {
       >
         <SLogo :size="34" />
         <div class="flex items-center gap-2 mr-auto">
-          <span class="text-lg font-logo text-on-surface">{{ REPO_NAME }}</span>
+          <div class="flex flex-col">
+            <span class="text-lg font-logo text-on-surface">{{ REPO_NAME }}</span>
+            <span class="text-xs text-on-surface-variant">MiaowCham Fork Edition</span>
+          </div>
           <STag type="primary" size="small" round>v{{ APP_VERSION }}</STag>
           <STag v-if="IS_APPX" type="primary" size="small" round>
             {{ t("settings.storeVersion") }}

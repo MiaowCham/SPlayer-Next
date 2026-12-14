@@ -91,7 +91,7 @@ const displayLines = computed(() => {
           lines,
           lyric.forceLinePronunciationAsMain,
           spacing === "spaces",
-          lyric.showWordRomanization,
+          lyric.showRomanization,
           lyric.showRomanization,
         )
       : lines;
@@ -101,7 +101,7 @@ const displayLines = computed(() => {
     const text = line.words.map((word) => word.word).join("");
     const promotedToPronunciation = text !== originalText;
     const hasWords = line.words.length > 1;
-    const wordPronunciation = lyric.showWordRomanization && hasWordRomanization(original);
+    const wordPronunciation = lyric.showRomanization && hasWordRomanization(original);
     const showPairedSub =
       wordPronunciation &&
       (!promotedToPronunciation || original.words.length === line.words.length);
@@ -308,10 +308,25 @@ const scrollToLine = (index: number | undefined, behavior: ScrollBehavior = "smo
   }
 };
 
-/** 主动定位到当前主歌词并重置手动滚动冷却 */
+/** 空档按距歌词区间的距离定位，不改变高亮和播放进度 */
 const locateActiveLine = (): void => {
   manualScrollUntil = 0;
-  scrollToLine(primaryActiveIndex.value, "smooth");
+  let target = primaryActiveIndex.value;
+  if (target === undefined) {
+    let distance = Infinity;
+    const time = lyricTime.value;
+    for (const [index, line] of props.lines.entries()) {
+      const gap = Math.max(line.startTime - time, time - line.endTime, 0);
+      if (
+        gap < distance ||
+        (gap === distance && target !== undefined && props.lines[target]?.isBG && !line.isBG)
+      ) {
+        target = index;
+        distance = gap;
+      }
+    }
+  }
+  scrollToLine(target, "smooth");
 };
 
 /** 保存当前版本的独立偏移，留在预览中继续查看效果 */
@@ -447,7 +462,7 @@ onBeforeUnmount(closePreview);
           variant="ghost"
           circle
           :title="t('player.locateCurrentLyric')"
-          :disabled="!activeLines.size"
+          :disabled="!lines.length"
           @click="locateActiveLine"
         >
           <template #icon><IconLucideLocateFixed /></template>
@@ -555,7 +570,7 @@ onBeforeUnmount(closePreview);
       <div
         class="flex flex-wrap items-center gap-2 border-t border-t-solid border-outline-variant/20 px-4 py-3"
       >
-        <label class="flex items-center gap-2 text-sm" :title="t('lyricManager.offsetDescription')">
+        <label class="flex items-center gap-2 text-sm">
           {{ t("lyricManager.versionOffset") }}
           <SNumberInput
             class="w-32"

@@ -603,6 +603,15 @@
     }
   },
   "lyricManager": {
+    "legacyTitle": "转换旧版 LRCN 歌词",
+    "legacyNone": "没有发现旧版 LRCN 歌词",
+    "legacyFailures": "LRCN 转换失败清单",
+    "legacyPrompt": "检测到 {count} 份 LRCN v2.x 歌词。现在将它们转换为 v3 吗？",
+    "legacyConvert": "立即转换",
+    "legacyLater": "暂不转换",
+    "legacyResult": "已转换 {migrated} 份歌词，失败 {failed} 份",
+    "convertVersion": "转换为 v3.0",
+    "legacyFailed": "转换旧版 LRCN 歌词失败",
     "trackTitle": "歌词管理",
     "unknownArtist": "未知歌手",
     "trackHint": "当前正在使用的歌词",
@@ -611,7 +620,7 @@
     "sourceDisplayHint": "管理歌词",
     "smartSelectionHint": "当前处于智能选择模式，实际歌词会按来源和格式优先级自动匹配。",
     "smartSelection": "智能选择",
-    "smartSelectionDescription": "按来源优先级与歌词格式自动选择，正在使用的版本会单独标记",
+    "smartSelectionDescription": "优先从已确认的版本中按来源顺序选择，固定后只使用指定版本",
     "smartSelected": "智能选择",
     "file": "歌词文件",
     "unknownFile": "未命名歌词",
@@ -731,7 +740,14 @@
     "updatedAt": "更新时间",
     "preview": "歌词预览",
     "effectPreview": "效果预览",
-    "confirmVersion": "使用此版本",
+    "confirmVersion": "确认版本",
+    "confirmedVersions": "已确认",
+    "pinVersion": "固定使用",
+    "unpinVersion": "取消固定",
+    "unconfirmVersion": "取消确认",
+    "instrumental": "纯音乐",
+    "markInstrumental": "标记为纯音乐",
+    "unmarkInstrumental": "取消纯音乐标记",
     "moreActions": "更多操作",
     "copySource": "复制歌词原文",
     "copyFailed": "复制失败",
@@ -740,6 +756,13 @@
     "playPreview": "播放预览",
     "translationTag": "翻译",
     "pronunciationTag": "发音",
+    "autoTranslationTag": "自动翻译",
+    "autoPronunciationTag": "自动发音",
+    "autoWordPronunciationTag": "自动逐字发音",
+    "wordPronunciationTag": "逐字发音",
+    "createdTranslation": "自动创建的翻译",
+    "createdPronunciation": "自动创建的发音",
+    "createdTranslationAndPronunciation": "自动创建的翻译与发音",
     "wordTiming": "逐字",
     "lineTiming": "逐行",
     "databaseDescription": "管理曲目、歌词来源与手动导入的版本",
@@ -1081,7 +1104,7 @@
       "plugins": "插件管理",
       "other": "其他设置",
       "about": "关于软件",
-      "platformConfig": "平台配置",
+      "platformConfig": "平台与流媒体",
       "servicesMore": "服务与更多",
       "storageDownload": "下载与存储"
     },
@@ -1137,7 +1160,6 @@
       "mediaServerManagement": "媒体源管理",
       "songCache": "歌曲缓存",
       "cache": "缓存管理",
-      "database": "歌词缓存管理",
       "downloadLocation": "下载配置",
       "downloadGeneral": "下载选项",
       "downloadTags": "写入内容",
@@ -1159,6 +1181,7 @@
       "checking": "检查中",
       "newVersion": "发现新版本",
       "openLogs": "打开日志",
+      "forkRepo": "分支仓库",
       "officialSite": "官方网站",
       "showMore": "更多贡献者",
       "collapse": "收起",
@@ -1166,6 +1189,7 @@
       "date": "日期",
       "dependencies": {
         "lyrics": "类 Apple Music 歌词显示组件库",
+        "codex": "本分支的主要实现者",
         "neteaseApi": "NCM API 备份 + 增强"
       }
     },
@@ -1248,6 +1272,7 @@
       "label": "过渡方式",
       "description": "调整歌曲在交替时的播放效果",
       "none": "无过渡",
+      "gapless": "无缝播放",
       "crossfade": "交叉过渡",
       "automix": "AutoMix 智能混音"
     },
@@ -1464,7 +1489,7 @@
       "storefrontPlaceholder": "账号曲库地区，例如 cn；留空自动读取",
       "regionsPlaceholder": "辅助搜索地区，逗号分隔，例如 cn,jp,tw,kr",
       "languagePlaceholder": "歌词语言，例如 zh-Hans-CN；留空只请求原文",
-      "scriptPlaceholder": "歌词脚本，例如 zh-Hans；留空自动推导",
+      "scriptPlaceholder": "留空默认使用 en-Latn",
       "saved": "Apple Music TTML 配置已保存",
       "saveFailed": "保存 Apple Music TTML 配置失败",
       "testing": "正在验证令牌并尝试搜索…",
@@ -1499,7 +1524,7 @@
       },
       "script": {
         "title": "发音脚本",
-        "description": "请求发音或字形的脚本标签；留空自动推导。"
+        "description": "留空使用 en-Latn，填写其他脚本时也会同时请求拉丁发音"
       },
       "matchLevel": {
         "title": "匹配容错档位",
@@ -1606,8 +1631,8 @@
       "transitionHighResourceContent": "播放过渡为高占用功能，请设备性能较高的用户使用\n该功能仍处于测试阶段，部分歌曲的衔接效果目前可能比直接切歌更差\n开启后将同时开启歌曲预载、歌曲缓存和流媒体缓存，会增加内存、CPU、网络流量和磁盘占用。确定开启吗？",
       "restartRequiredTitle": "需要重启应用",
       "restartRequiredContent": "此设置需要重启应用后生效。确定保存并立即重启吗？",
-      "testChannelTitle": "切换到测试通道",
-      "testChannelContent": "Beta 与 Alpha 通道会提前收到测试版本，其中 Alpha 版本可能非常不稳定。确定切换吗？",
+      "upstreamChannelTitle": "切换到原版正式版？",
+      "upstreamChannelContent": "不建议切回原版。安装原版更新将覆盖本分支，分支专属功能将不可用，部分设置可能不兼容。确定切换吗？",
       "kugouLoginVersionTitle": "切换 KG 登录版本",
       "kugouLoginVersionContent": "切换后当前登录凭据与新版本不匹配，需退出登录并重新扫码，否则会员权益与高音质解析会失效。确定切换吗？",
       "exclusiveModeTitle": "切换到独占模式",
@@ -1616,10 +1641,6 @@
       "preloadCacheContent": "歌曲预载需要缓存下一首音频。继续将同时开启歌曲缓存和流媒体缓存，可能增加网络流量和磁盘占用",
       "disableSongCacheTitle": "关闭歌曲缓存？",
       "disableSongCacheContent": "预载下一首歌曲与交叉过渡依赖歌曲缓存，关闭后会一并停用"
-    },
-    "useAMSpring": {
-      "label": "弹簧动画调试开关",
-      "description": "为 applemusic-like-lyrics 启用物理弹性回弹与焦点行缩放效果"
     },
     "amllVerticalSpringMass": {
       "label": "垂直回弹质量",
@@ -1739,16 +1760,8 @@
       "description": "没有当前应用语言的翻译时，优先使用中文或英文翻译"
     },
     "showRomanization": {
-      "label": "显示逐行发音",
-      "description": "显示歌词行的发音文本"
-    },
-    "amllShowLineRomanization": {
-      "label": "显示逐行发音",
-      "description": "显示歌词行的发音文本"
-    },
-    "amllShowWordRomanization": {
-      "label": "显示逐词发音",
-      "description": "在逐字歌词中，显示每个字词的发音文本"
+      "label": "显示发音",
+      "description": "显示逐行和逐词发音"
     },
     "forceSyllableSpacing": {
       "label": "强制所有音节分隔",
@@ -1761,10 +1774,6 @@
     "showRuby": {
       "label": "显示假名注音",
       "description": "显示歌词正文上方的词内注音，与逐字发音独立控制"
-    },
-    "showWordRomanization": {
-      "label": "显示逐词音译",
-      "description": "在逐字歌词中，显示每个字词的音译文本"
     },
     "enableScale": {
       "label": "歌词缩放",
@@ -2323,6 +2332,7 @@
     },
     "platformLogin": {
       "title": "登录 {name} 账号",
+      "accountId": "{name} 账号 ID: {id}",
       "desc": "登录后可获取对应平台播放地址",
       "loginWeb": "网页登录",
       "loginQr": "扫码登录",
@@ -2357,11 +2367,10 @@
     },
     "updateChannel": {
       "label": "更新通道",
-      "description": "选择接收更新的通道，切换通道不会自动降级",
+      "description": "选择本分支正式版、CI 构建版或原版正式版",
       "stable": "正式版",
-      "beta": "Beta 预览版",
-      "alpha": "Alpha 内测版",
-      "nightly": "Nightly 持续构建"
+      "ci": "CI 构建版",
+      "upstream": "原版正式版"
     },
     "showPerformanceMonitor": {
       "label": "性能监视器",
@@ -2678,10 +2687,6 @@
       "label": "缓存管理",
       "description": "查看缓存占用并清理"
     },
-    "dbCacheManager": {
-      "label": "歌词缓存管理",
-      "description": "查看歌词缓存占用并清理"
-    },
     "cacheDir": {
       "label": "缓存目录",
       "open": "在文件管理器中打开",
@@ -2792,7 +2797,7 @@
     },
     "fileClearAll": {
       "label": "清空文件缓存",
-      "description": "清空全部缓存，操作不可恢复",
+      "description": "清空歌曲、封面等文件缓存，操作不可恢复",
       "button": "清空全部",
       "confirmTitle": "清空全部文件缓存？",
       "confirmDesc": "将删除上方全部文件类缓存，下次使用时会重新生成，不可撤销"
@@ -2942,6 +2947,9 @@
       "description": "统计已播放的平台和流媒体曲目及已同步的流媒体曲库，关闭后仅统计本地媒体，保留播放历史"
     },
     "sectionGroup": {
+      "ncm": "NCM",
+      "kg": "KG",
+      "streaming": "流媒体",
       "themeStyle": "主题与外观",
       "interfaceLayout": "界面与播放页",
       "playbackExperience": "播放体验",
@@ -2963,7 +2971,11 @@
       "label": "双击播放行为",
       "description": "在歌单、搜索或曲库中双击歌曲时的播放方式",
       "current": "插播",
-      "all": "替换播放列表"
+      "all": "替换播放列表",
+      "ask": "始终询问",
+      "question": "这首歌播放结束后，你要继续播放，还是清除之前加入队列的 {count} 首歌曲？",
+      "keep": "继续",
+      "clear": "清除"
     },
     "previousTrackBehavior": {
       "label": "上一首按钮",
@@ -2976,7 +2988,7 @@
       "description": "全局强制分隔时，Apple Music 歌词默认沿用原版分词"
     },
     "lyricVersionSpacing": {
-      "label": "版本分词",
+      "label": "发音分词选项",
       "auto": "跟随全局",
       "original": "原版分词",
       "spaces": "强制空格"

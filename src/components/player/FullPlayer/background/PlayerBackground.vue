@@ -34,13 +34,23 @@ const titaniumOptions = computed<Partial<TitaniumRendererOptions>>(() => ({
   dithering: settings.player.playerBgTitaniumDithering,
 }));
 
+const appleBackground = computed(
+  () => bgType.value === "apple-music" || bgType.value === "apple-music-classic",
+);
 const fluidReady = ref(false);
 const showBlurPreview = ref(true);
 
-watch([() => props.active, bgType, () => settings.player.playerBgRenderer], () => {
-  fluidReady.value = false;
-  showBlurPreview.value = true;
-});
+watch(
+  [
+    () => props.active,
+    bgType,
+    () => (appleBackground.value ? null : settings.player.playerBgRenderer),
+  ],
+  () => {
+    fluidReady.value = false;
+    showBlurPreview.value = true;
+  },
+);
 
 /** 淡入结束后隐藏预览，避免长期叠加两套背景合成层 */
 const onFluidTransitionEnd = (event: TransitionEvent): void => {
@@ -127,7 +137,7 @@ onBeforeUnmount(() => {
   </div>
   <!-- 流体背景就绪前用缩略图铺底 -->
   <div
-    v-if="(bgType === 'blur' || bgType === 'animation') && props.visible"
+    v-if="(bgType === 'blur' || bgType === 'animation' || appleBackground) && props.visible"
     v-show="showBlurPreview"
     class="absolute inset-0 overflow-hidden -z-1 bg-blur-wrap"
   >
@@ -160,26 +170,27 @@ onBeforeUnmount(() => {
       @ready="fluidReady = true"
     />
   </div>
-  <Transition
-    v-else-if="bgType === 'apple-music' || bgType === 'apple-music-classic'"
-    name="bg-fade"
+  <div
+    v-else-if="appleBackground && props.active"
+    :key="bgType"
+    class="absolute inset-0 overflow-hidden -z-1 bg-fluid-wrap"
+    :class="{ ready: fluidReady }"
+    @transitionend="onFluidTransitionEnd"
   >
-    <div v-if="props.active" class="absolute inset-0 overflow-hidden -z-1">
-      <AppleMusicBackground
-        :key="bgType"
-        :variant="bgType === 'apple-music-classic' ? 'classic' : 'modern'"
-        :album="media.track?.cover || DEFAULT_COVER"
-        :visible="props.visible"
-        :playing="bgPlaying"
-        :audio-playing="status.isPlaying"
-        :fps="settings.player.playerBgFps"
-        :flow-speed="settings.player.playerBgFlowSpeed"
-        :render-scale="settings.player.playerBgRenderScale"
-        :has-lyric="media.parsedLyric.length > 0"
-        :enable-beat="settings.player.playerBgBeat"
-      />
-    </div>
-  </Transition>
+    <AppleMusicBackground
+      :variant="bgType === 'apple-music-classic' ? 'classic' : 'modern'"
+      :album="media.track?.cover || DEFAULT_COVER"
+      :visible="props.visible"
+      :playing="bgPlaying"
+      :audio-playing="status.isPlaying"
+      :fps="settings.player.playerBgFps"
+      :flow-speed="settings.player.playerBgFlowSpeed"
+      :render-scale="settings.player.playerBgRenderScale"
+      :has-lyric="media.parsedLyric.length > 0"
+      :enable-beat="settings.player.playerBgBeat"
+      @ready="fluidReady = true"
+    />
+  </div>
 </template>
 
 <style scoped>

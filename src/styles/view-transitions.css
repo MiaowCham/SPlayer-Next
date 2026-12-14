@@ -34,6 +34,17 @@ html[data-player-transition] {
   --player-vt-duration: 360ms;
   --player-vt-easing: cubic-bezier(0.25, 1, 0.35, 1);
 
+  /* 展开时保留旧页面作底图，避免新旧画面同时透明而露出窗口底色 */
+  &[data-player-transition="expand"]::view-transition-old(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+
+  &[data-player-transition="expand"]::view-transition-new(root) {
+    mix-blend-mode: normal;
+    animation: player-content-in var(--player-vt-duration) var(--player-vt-easing) both;
+  }
+
   &[data-player-transition="collapse"] {
     --player-vt-duration: 340ms;
     --player-vt-easing: cubic-bezier(0.2, 0.9, 0.3, 1);
@@ -59,6 +70,15 @@ html[data-player-transition] {
 
   &::view-transition-image-pair(player-cover) {
     animation: player-cover-radius var(--player-vt-duration) var(--player-vt-easing) both;
+  }
+}
+
+@keyframes player-content-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 

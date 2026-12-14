@@ -41,6 +41,7 @@ vi.mock("@/services/lyric/resolve", async (importOriginal) => {
 });
 
 import { loadForTrack } from "./loader";
+import { resolveAppleMusicTTML } from "./resolve";
 
 const createTrack = (id: string, source: TrackSource = "netease"): Track => ({
   id,
@@ -132,6 +133,53 @@ describe("lyric loader", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(mockResolveUserLyric).toHaveBeenCalledTimes(index + 1);
     }
+  });
+
+  it("AM 排首位时低优先级预载不会提前终止选择", async () => {
+    useSettingsStore().system.lyric.enableAppleMusicTTMLLyric = true;
+    await nextTick();
+    const media = useMediaStore();
+    media.track = createTrack("apple-first");
+    preloadedResult.hit = true;
+    preloadedResult.lyric = {
+      source: { source: "online", platform: "netease", format: "lrc" },
+      input: { content: "[00:01.00]旧版本" },
+    };
+    vi.mocked(resolveAppleMusicTTML).mockResolvedValueOnce({
+      source: { source: "online", provider: "appleMusic", format: "ttml" },
+      input: {
+        content:
+          '<tt xmlns="http://www.w3.org/ns/ttml"><body><div><p begin="00:01.00" end="00:03.00"><span begin="00:01.00" end="00:03.00">AM 歌词</span></p></div></body></tt>',
+      },
+    });
+    await loadForTrack(null);
+    expect(media.activeLyric?.provider).toBe("appleMusic");
+  });
+
+  it("确认列表按来源排序，固定优先，纯音乐禁止回退", async () => {
+    const media = useMediaStore();
+    media.track = createTrack("confirmed");
+    const preference = {
+      source: "auto",
+      confirmed: ["n", "q"],
+      confirmedVersions: ["netease", "qqmusic"].map((origin, index) => ({
+        id: index ? "q" : "n",
+        origin,
+        format: "lrc",
+        content: "[00:01.00]" + origin,
+      })),
+    };
+    mockWindowApi.lyrics.getTrackPreference
+      .mockResolvedValueOnce(preference)
+      .mockResolvedValueOnce({ ...preference, pinned: "n" })
+      .mockResolvedValueOnce({ ...preference, instrumental: true });
+    await loadForTrack(null);
+    expect(media.activeLyric?.platform).toBe("qqmusic");
+    await loadForTrack(null);
+    expect(media.activeLyric?.platform).toBe("netease");
+    await loadForTrack(null);
+    expect(media.activeLyric).toBeNull();
+    expect(mockResolveOnlineByPreference).not.toHaveBeenCalled();
   });
 
   it("预载命中手动选择的歌词时不触发 TTML 升级", async () => {

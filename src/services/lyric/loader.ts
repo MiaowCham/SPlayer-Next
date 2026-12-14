@@ -2,6 +2,7 @@
  * 当前歌曲歌词加载服务
  */
 
+import { toRaw } from "vue";
 import type { Track, TrackDetail } from "@shared/types/player";
 import type {
   LyricData,
@@ -609,6 +610,70 @@ const loadPlatformLyric = (
     }
   });
 
+/**
+ * 优先处理单曲纯音乐标记、固定版本和确认列表，固定版本失效时禁止静默切源
+ * @param token - 当前加载序号
+ * @param track - 原始歌曲
+ * @param choice - 单曲偏好
+ * @returns 是否已经决定本次加载结果
+ */
+const tryConfirmed = async (
+  token: number,
+  track: Track,
+  choice: TrackLyricPreference,
+): Promise<boolean> => {
+  if (choice.instrumental) {
+    commit(token, null, null);
+    return true;
+  }
+  const ids = choice.pinned ? [choice.pinned] : choice.confirmed;
+  if (!ids?.length || (!choice.pinned && choice.source !== "auto")) return false;
+  const saved = choice.confirmedVersions ?? [];
+  const candidates = ids.every((id) => saved.some((item) => item.id === id))
+    ? saved
+    : await window.api.lyrics.getTrackCandidatesLocal(toRaw(track));
+  if (token !== currentToken) return true;
+  const settings = useSettingsStore().lyric;
+  const sources: readonly string[] = settings.lyricSourceOrder ?? DEFAULT_LYRIC_SOURCE_ORDER;
+  const formats = settings.lyricFormatOrder ?? DEFAULT_LYRIC_FORMAT_ORDER;
+  const ranked = candidates
+    .filter((item) => ids.includes(item.id) && item.content.trim())
+    .map((item) => ({
+      item,
+      source: item.origin === "manual" ? -1 : sources.indexOf(item.origin),
+      format: formats.indexOf(item.format),
+    }))
+    .sort((a, b) => a.source - b.source || a.format - b.format);
+  for (const { item } of ranked) {
+    const { origin, format, platform } = item;
+    const source: NonNullable<LyricData> = {
+      source: item.local ? "managed" : origin === "localTtml" ? "external" : "online",
+      format,
+      versionId: item.local ? item.id : undefined,
+      platform: isPlatform(origin) ? origin : platform,
+      provider:
+        origin === "appleMusic" || origin === "amll" || origin === "localTtml" ? origin : undefined,
+    };
+    if (commitAndHasParsed(token, source, item)) return true;
+  }
+  if (!choice.pinned) return false;
+  commit(token, null, null);
+  return true;
+};
+
+/**
+ * AM 排首位时先解析该来源，避免低优先级预载命中或并发返回覆盖它
+ * @param token - 当前加载序号
+ * @param track - 检索曲目
+ * @returns 是否已命中或加载已过期
+ */
+const tryFirstAppleMusic = async (token: number, track: Track): Promise<boolean> => {
+  if (await tryCachedAppleMusic(token, track)) return true;
+  if (token !== currentToken) return true;
+  const result = await resolveAppleMusicTTML(track).catch(() => null);
+  return token !== currentToken || (!!result && commitResolvedAndHasParsed(token, result));
+};
+
 /** 开启新一轮加载周期 */
 export const beginLoad = (): number => {
   currentToken++;
@@ -637,7 +702,12 @@ export const loadForTrack = async (detail: TrackDetail | null): Promise<void> =>
       "info",
       `loadForTrack: ${track.source}:${track.id} "${track.title}" choice=${choice.source}, trackSource=${track.source}, forceQuery=${search.forceQuery}`,
     );
-    if (!search.forceQuery) {
+    if (await tryConfirmed(token, track, choice)) return;
+    if (token !== currentToken) return;
+    const appleFirst =
+      isAppleMusicFirst(choice) && useSettingsStore().system.lyric.enableAppleMusicTTMLLyric;
+    if (appleFirst && (await tryFirstAppleMusic(token, searchTrack))) return;
+    if (!search.forceQuery && choice.source === "auto") {
       const preloaded = await consumePreloadedLyric(track);
       if (token !== currentToken) return;
       if (preloaded.hit) {
@@ -647,12 +717,10 @@ export const loadForTrack = async (detail: TrackDetail | null): Promise<void> =>
     if (await tryManaged(token, track, choice)) return;
     if (token !== currentToken) return;
     if (choice.source === "appleMusic") {
-      if (await tryCachedAppleMusic(token, searchTrack)) return;
-      scheduleAppleMusicUpgrade(token, searchTrack, true);
+      if (!appleFirst) scheduleAppleMusicUpgrade(token, searchTrack, true);
       return;
     }
-    if (choice.source === "auto") {
-      if (isAppleMusicFirst(choice) && (await tryCachedAppleMusic(token, searchTrack))) return;
+    if (choice.source === "auto" && !appleFirst) {
       scheduleAppleMusicUpgrade(token, searchTrack);
     }
     if (await tryLocalRepo(token, searchTrack, choice, false, search.forceQuery)) return;
@@ -740,6 +808,14 @@ const refreshPreference = async (): Promise<void> => {
   if (token !== currentToken) return;
   const search = applyLyricSearchOverride(track, choice);
   const searchTrack = search.track;
+  if (await tryConfirmed(token, track, choice)) return;
+  if (token !== currentToken) return;
+  if (
+    isAppleMusicFirst(choice) &&
+    useSettingsStore().system.lyric.enableAppleMusicTTMLLyric &&
+    (await tryFirstAppleMusic(token, searchTrack))
+  )
+    return;
   if (track.source === "streaming") {
     await loadStreamingLyric(token, searchTrack, media.detail, choice);
     return;

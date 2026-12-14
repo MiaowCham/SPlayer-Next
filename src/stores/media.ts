@@ -239,6 +239,7 @@ export const useMediaStore = defineStore("media", () => {
     if (source && input) {
       try {
         const lines = parseLyric(input, source.format, settings.locale, {
+          durationMs: track.value?.duration,
           detectBackground: settings.lyric.detectBackgroundLyrics,
           fallbackTranslation: settings.lyric.fallbackTranslation,
           normalizeNonStandardHan: settings.lyric.normalizeNonStandardHan,

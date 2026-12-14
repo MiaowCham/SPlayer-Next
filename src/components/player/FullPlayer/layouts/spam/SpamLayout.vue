@@ -187,12 +187,14 @@ const onSeekDragEnd = (value: number): void => {
         @mouseleave="onBarLeave"
       >
         <PlayerCover
-          class="w-full aspect-square rounded-[24px] shadow-[0_16px_40px_rgba(0,0,0,0.28)]"
+          class="w-full aspect-square rounded-[24px] shadow-[0_16px_40px_rgba(0,0,0,0.28)] [transition:transform_500ms_cubic-bezier(0.34,1.56,0.64,1),box-shadow_500ms_ease-out]"
+          :class="status.isPlaying ? 'scale-100' : 'scale-90'"
         />
         <div class="flex min-w-0 items-center gap-2">
           <PlayerData align="left" simple hide-tags hide-album class="min-w-0 flex-1" />
           <SButton
             v-if="displayTrack?.source !== 'plugin'"
+            class="[&>span]:overflow-visible"
             type="cover"
             variant="secondary"
             :size="32"
@@ -207,12 +209,11 @@ const onSeekDragEnd = (value: number): void => {
             "
             @click="fav.toggle(displayTrack)"
           >
-            <template #icon>
-              <SIconSwap :active="fav.isLiked(displayTrack)">
-                <template #on><IconMaterialSymbolsStarRounded /></template>
-                <template #off><IconMaterialSymbolsStarOutlineRounded /></template>
-              </SIconSwap>
-            </template>
+            <PlayerFavoriteIcon
+              :key="`${displayTrack?.source}:${displayTrack?.id}`"
+              :active="fav.isLiked(displayTrack)"
+              heart
+            />
           </SButton>
           <ApplePlayerMenu :track="displayTrack" @locate="requestLyricLocate" />
         </div>

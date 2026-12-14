@@ -108,14 +108,14 @@ export const useSettingsStore = defineStore(
 
     /** 外观 */
     const appearance = reactive<AppearanceSettings>({
-      layoutMode: "default",
+      layoutMode: "floating",
       songListStyle: "comfortable",
       routeTransition: "fade",
       seamlessTransition: false,
       reduceMotion: false,
       sidebarCollapsed: false,
       sidebarShortcutToggle: false,
-      sidebarPlaylistCover: false,
+      sidebarPlaylistCover: true,
       sidebarNavGroups: DEFAULT_SIDEBAR_NAV_GROUPS.map((group) => ({
         ...group,
         keys: [...group.keys],
@@ -124,7 +124,7 @@ export const useSettingsStore = defineStore(
       sidebarKeepEmptyDivider: false,
       sidebarNameWithDivider: false,
       sidebarPlaylistOrder: { myLocal: [], myOnline: [], subscribed: [] },
-      showQualitySwitch: false,
+      showQualitySwitch: true,
       closeAction: "hide",
       rememberCloseChoice: false,
       fontFamily: "",
@@ -212,7 +212,7 @@ export const useSettingsStore = defineStore(
       translationFontSize: 24,
       fontWeight: 700,
       lyricBlendMode: "normal",
-      swapTranslationPronunciation: false,
+      swapTranslationPronunciation: true,
       largerLyricText: "lyrics",
       forceLinePronunciationAsMain: false,
       fontFamily: "",
@@ -231,7 +231,6 @@ export const useSettingsStore = defineStore(
       independentWordRomanizationProgress: false,
       normalizeNonStandardHan: true,
       showRuby: true,
-      showWordRomanization: true,
       enableScale: true,
       bgAlwaysBelow: false,
       enableBalancedWrap: true,
@@ -255,7 +254,6 @@ export const useSettingsStore = defineStore(
       excludeLyricsUserKeywords: [],
       excludeLyricsUserRegexes: [],
       engine: "physics",
-      useAMSpring: true,
       amllVerticalSpringMass: 1,
       amllVerticalSpringDamping: 15,
       amllVerticalSpringStiffness: 100,
@@ -505,17 +503,22 @@ export const useSettingsStore = defineStore(
           cjkTransform?: string;
           amllShowLineRomanization?: boolean;
           amllShowWordRomanization?: boolean;
+          showWordRomanization?: boolean;
+          useAMSpring?: boolean;
         };
-        // 旧总开关与 AMLL 分项合并为上游独立开关，避免不可见的旧字段继续阻止显示
-        if (typeof legacyLyric.amllShowWordRomanization === "boolean") {
-          lyric.showWordRomanization =
-            lyric.showRomanization && legacyLyric.amllShowWordRomanization;
-          delete legacyLyric.amllShowWordRomanization;
+        // 保留任一已启用的发音形式，早期 AMLL 分项仍受总开关约束
+        if (typeof legacyLyric.showWordRomanization === "boolean") {
+          lyric.showRomanization ||= legacyLyric.showWordRomanization;
+        } else if (
+          legacyLyric.amllShowLineRomanization === false &&
+          legacyLyric.amllShowWordRomanization === false
+        ) {
+          lyric.showRomanization = false;
         }
-        if (typeof legacyLyric.amllShowLineRomanization === "boolean") {
-          lyric.showRomanization = lyric.showRomanization && legacyLyric.amllShowLineRomanization;
-          delete legacyLyric.amllShowLineRomanization;
-        }
+        delete legacyLyric.showWordRomanization;
+        delete legacyLyric.amllShowLineRomanization;
+        delete legacyLyric.amllShowWordRomanization;
+        delete legacyLyric.useAMSpring;
         const legacyPreferenceMap: Record<string, ChineseScriptPreference> = {
           none: "default",
           t2s: "simplified",

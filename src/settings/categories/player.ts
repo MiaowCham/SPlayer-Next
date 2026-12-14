@@ -74,6 +74,7 @@ const playerCategory: SettingCategory = {
           options: [
             { value: "current", labelKey: "settings.doubleClickPlayBehavior.current" },
             { value: "all", labelKey: "settings.doubleClickPlayBehavior.all" },
+            { value: "ask", labelKey: "settings.doubleClickPlayBehavior.ask" },
           ],
           defaultValue: "current",
         },
@@ -97,6 +98,7 @@ const playerCategory: SettingCategory = {
       items: [
         {
           key: "transitionMode",
+          hideChildren: true,
           type: "select",
           tag: { text: "Beta" },
           binding: { store: "settings", path: "player.transitionMode" },
@@ -165,6 +167,7 @@ const playerCategory: SettingCategory = {
       items: [
         {
           key: "enableSpectrum",
+          hideChildren: true,
           type: "switch",
           tag: { text: "Beta" },
           binding: { store: "settings", path: "player.enableSpectrum" },

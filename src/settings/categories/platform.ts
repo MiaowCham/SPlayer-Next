@@ -1,11 +1,13 @@
+import streamingSections from "./streaming";
 import type { SettingCategory, SettingItem } from "@/types/settings-schema";
 import { defaultSystemConfig } from "@shared/defaults/settings";
 import type { Platform } from "@shared/types/platform";
-import PlatformAccount from "@/components/settings/custom/PlatformAccount.vue";
+import { lazySetting } from "@/settings/lazySetting";
 import IconLucideUserRoundCog from "~icons/lucide/user-round-cog";
-import IconLucideCloud from "~icons/lucide/cloud";
-import IconLucideMusic from "~icons/lucide/music";
-import IconLucideHeadphones from "~icons/lucide/headphones";
+
+const PlatformAccount = lazySetting(
+  () => import("@/components/settings/custom/PlatformAccount.vue"),
+);
 
 /**
  * 复用账号设置行和登录方式的搜索词
@@ -27,72 +29,77 @@ const accountItem = (key: string, platform: Platform, keywords: string[] = []): 
 const platformCategory: SettingCategory = {
   id: "platformConfig",
   icon: IconLucideUserRoundCog,
+  items: [
+    accountItem("ncmAccount", "netease", ["login.autoFetch"]),
+    accountItem("qmAccount", "qqmusic", [
+      "settings.platformLogin.loginQrQQ",
+      "settings.platformLogin.loginQrWX",
+    ]),
+
+    accountItem("kgAccount", "kugou"),
+  ],
   sections: [
     {
-      id: "ncmPlatform",
-      icon: IconLucideCloud,
-      items: [
-        accountItem("ncmAccount", "netease", ["login.autoFetch"]),
+      id: "platformConfig",
+      icon: IconLucideUserRoundCog,
+      items: [],
+      sections: [
         {
-          key: "neteaseScrobbleEnabled",
-          type: "switch",
-          binding: { store: "settings", path: "system.system.neteaseScrobbleEnabled" },
-          defaultValue: false,
-          tag: { text: "Beta" },
-          confirm: {
-            when: (next) => next === true,
-            titleKey: "settings.confirm.enableTitle",
-            contentKey: "settings.confirm.scrobbleRiskContent",
-            type: "warning",
-          },
-          children: [
+          id: "ncm",
+          group: "settings.sectionGroup.ncm",
+          items: [
             {
-              key: "neteaseScrobbleMode",
-              type: "select",
-              binding: { store: "settings", path: "system.system.neteaseScrobbleMode" },
-              options: [
-                { value: "legacy", labelKey: "settings.neteaseScrobbleMode.legacy" },
-                { value: "ncbl", labelKey: "settings.neteaseScrobbleMode.ncbl" },
+              key: "neteaseScrobbleEnabled",
+              type: "switch",
+              binding: { store: "settings", path: "system.system.neteaseScrobbleEnabled" },
+              defaultValue: false,
+              tag: { text: "Beta" },
+              confirm: {
+                when: (next) => next === true,
+                titleKey: "settings.confirm.enableTitle",
+                contentKey: "settings.confirm.scrobbleRiskContent",
+                type: "warning",
+              },
+              children: [
+                {
+                  key: "neteaseScrobbleMode",
+                  type: "select",
+                  binding: { store: "settings", path: "system.system.neteaseScrobbleMode" },
+                  options: [
+                    { value: "legacy", labelKey: "settings.neteaseScrobbleMode.legacy" },
+                    { value: "ncbl", labelKey: "settings.neteaseScrobbleMode.ncbl" },
+                  ],
+                  defaultValue: "legacy",
+                },
               ],
-              defaultValue: "legacy",
+            },
+          ],
+        },
+        {
+          id: "kg",
+          group: "settings.sectionGroup.kg",
+          items: [
+            {
+              key: "kugouLoginVersion",
+              type: "select",
+              binding: { store: "settings", path: "system.system.kugouLoginVersion" },
+              options: [
+                { value: "standard", labelKey: "settings.kugouLoginVersion.standard" },
+                { value: "concept", labelKey: "settings.kugouLoginVersion.concept" },
+              ],
+              defaultValue: defaultSystemConfig.system.kugouLoginVersion,
+              tag: { text: "Beta" },
+              confirm: {
+                titleKey: "settings.confirm.kugouLoginVersionTitle",
+                contentKey: "settings.confirm.kugouLoginVersionContent",
+                type: "warning",
+              },
             },
           ],
         },
       ],
     },
-    {
-      id: "qmPlatform",
-      icon: IconLucideMusic,
-      items: [
-        accountItem("qmAccount", "qqmusic", [
-          "settings.platformLogin.loginQrQQ",
-          "settings.platformLogin.loginQrWX",
-        ]),
-      ],
-    },
-    {
-      id: "kgPlatform",
-      icon: IconLucideHeadphones,
-      items: [
-        accountItem("kgAccount", "kugou"),
-        {
-          key: "kugouLoginVersion",
-          type: "select",
-          binding: { store: "settings", path: "system.system.kugouLoginVersion" },
-          options: [
-            { value: "standard", labelKey: "settings.kugouLoginVersion.standard" },
-            { value: "concept", labelKey: "settings.kugouLoginVersion.concept" },
-          ],
-          defaultValue: defaultSystemConfig.system.kugouLoginVersion,
-          tag: { text: "Beta" },
-          confirm: {
-            titleKey: "settings.confirm.kugouLoginVersionTitle",
-            contentKey: "settings.confirm.kugouLoginVersionContent",
-            type: "warning",
-          },
-        },
-      ],
-    },
+    ...streamingSections,
   ],
 };
 

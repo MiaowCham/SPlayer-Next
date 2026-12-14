@@ -5,6 +5,7 @@ import type { DropdownMenuItem } from "@/components/ui/SDropdownMenu.vue";
 import { buildClipboardLyric } from "@/utils/lyric/clipboard";
 import { lyricMatchQuality, lyricSourceOffset } from "@shared/utils/lyricSource";
 import { parseLyric } from "@/utils/lyric/parse";
+import { lyricFeatureTags } from "@/utils/lyric/creation";
 import { formatTime } from "@/utils/time";
 import { useCopyText } from "@/composables/useCopyText";
 import { lyricVersionOffsetKey } from "@shared/utils/lyricVersion";
@@ -16,6 +17,7 @@ const props = defineProps<{
   sourceLabel: string;
   inUse: boolean;
   selected: boolean;
+  confirmed?: boolean;
   loading: boolean;
   canDelete: boolean;
   sourceUrl: string | null;
@@ -23,6 +25,10 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   confirm: [];
+  pin: [];
+  unpin: [];
+  unconfirm: [];
+  convert: [];
   search: [mode: "auto" | "search" | "id"];
   edit: [];
   remove: [];
@@ -43,12 +49,16 @@ const preview = computed(() => {
   }
 });
 const hasWords = computed(() => preview.value.lines.some((line) => line.words.length > 1));
-const hasTranslation = computed(() => preview.value.lines.some((line) => line.translatedLyric));
+const featureTags = computed(() => lyricFeatureTags(props.candidate, preview.value.lines));
 const effectOpen = ref(false);
 const copyOpen = ref(false);
 const versionOffset = ref<number | null>(null);
 const matchQuality = computed(() => lyricMatchQuality(props.track, props.candidate.sourceTrack));
 const sourceOffset = computed(() => lyricSourceOffset(props.candidate));
+const lrcnVersion = computed(() => {
+  if (props.candidate.format !== "lrcn") return null;
+  return /^\s*\[\s*version\s*:\s*([^\]]+?)\s*\]\s*$/im.exec(props.candidate.content)?.[1] ?? "2.x";
+});
 watch(
   [() => props.candidate.id, effectOpen],
   async () => {
@@ -190,23 +200,55 @@ watch(
         </STag>
         <STag v-if="inUse" type="primary" size="small">{{ t("lyricManager.inUse") }}</STag>
         <STag size="small">{{ candidate.format.toUpperCase() }}</STag>
+        <STag v-if="lrcnVersion" size="small">v{{ lrcnVersion }}</STag>
         <STag size="small">
           {{ t(hasWords ? "lyricManager.wordTiming" : "lyricManager.lineTiming") }}
         </STag>
-        <STag v-if="hasTranslation" type="primary" size="small">
-          {{ t("lyricManager.translationTag") }}
+        <STag v-for="tag in featureTags" :key="tag" type="primary" size="small">
+          {{ t("lyricManager." + tag) }}
         </STag>
       </div>
       <div v-if="!searchPreview" class="mt-4 flex flex-wrap gap-2">
-        <SButton
-          type="primary"
-          :disabled="selected || !candidate.content"
-          :loading="loading"
-          @click="emit('confirm')"
-        >
-          <template #icon><IconLucideCheckCircle2 /></template>
-          {{ t(selected ? "lyricManager.selected" : "lyricManager.confirmVersion") }}
+        <SButton v-if="selected" variant="secondary" :loading="loading" @click="emit('unpin')">
+          <template #icon><IconLucidePinOff /></template>
+          {{ t("lyricManager.unpinVersion") }}
         </SButton>
+        <div v-else class="flex items-stretch">
+          <SButton
+            type="primary"
+            class="!rounded-r-none"
+            :disabled="!candidate.content"
+            :loading="loading"
+            @click="confirmed ? emit('pin') : emit('confirm')"
+          >
+            <template #icon>
+              <IconLucidePin v-if="confirmed" />
+              <IconLucideCheckCircle2 v-else />
+            </template>
+            {{ t(confirmed ? "lyricManager.pinVersion" : "lyricManager.confirmVersion") }}
+          </SButton>
+          <SDropdownMenu
+            :items="[
+              {
+                key: confirmed ? 'unconfirm' : 'pin',
+                label: t(confirmed ? 'lyricManager.unconfirmVersion' : 'lyricManager.pinVersion'),
+              },
+            ]"
+            align="end"
+            @select="confirmed ? emit('unconfirm') : emit('pin')"
+          >
+            <template #trigger>
+              <SButton
+                type="primary"
+                class="!rounded-l-none !px-2 !border-0 !border-l !border-solid !border-on-primary/30 focus:!shadow-none focus:!outline-none focus-visible:!outline-2 focus-visible:!outline-offset-[-3px] focus-visible:!outline-on-primary"
+                :disabled="loading || !candidate.content"
+                :aria-label="t('lyricManager.moreActions')"
+              >
+                <IconLucideChevronDown class="size-4" />
+              </SButton>
+            </template>
+          </SDropdownMenu>
+        </div>
         <SDropdownMenu
           :items="searchMenuItems"
           side="bottom"
@@ -214,13 +256,7 @@ watch(
           @select="onSearchMenuSelect"
         >
           <template #trigger>
-            <SButton
-              variant="secondary"
-              :disabled="candidate.origin === 'manual'"
-              :title="
-                candidate.origin === 'manual' ? t('lyricManager.manualSourceSearchHint') : undefined
-              "
-            >
+            <SButton variant="secondary" :disabled="candidate.origin === 'manual'">
               <template #icon><IconLucideSearch /></template>
               {{ t("lyricManager.replaceVersion") }}
               <IconLucideChevronDown class="size-4" />
@@ -239,6 +275,15 @@ watch(
             </SButton>
           </template>
         </SDropdownMenu>
+        <SButton
+          v-if="candidate.local && lrcnVersion?.startsWith('2.')"
+          type="warning"
+          variant="secondary"
+          :loading="loading"
+          @click="emit('convert')"
+        >
+          {{ t("lyricManager.convertVersion") }}
+        </SButton>
       </div>
     </div>
     <div class="shrink-0 border-b border-solid border-outline-variant/15 p-4">

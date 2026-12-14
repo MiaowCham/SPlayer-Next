@@ -8,6 +8,7 @@ import type { LyricLine } from "lyric-kit";
 
 import { compareLyrics, parseLyric, transformLyricText } from "lyric-kit";
 import type { ResolvedLyric } from "./resolve";
+import { parseLyric as parsePlayerLyric } from "@/utils/lyric/parse";
 
 /** 自动平移上限，偏移再大更可能是不同版本 */
 const MAX_AUTO_SHIFT_MS = 10_000;
@@ -28,14 +29,9 @@ export const hasWordTiming = (lines: LyricLine[]): boolean =>
  */
 export const parseMainLines = (format: LyricFormat, content: string): LyricLine[] => {
   try {
+    if (format === "lrcn") return parsePlayerLyric({ content }, format);
     const kitFormat =
-      format === "ttmlLine"
-        ? "ttml"
-        : format === "lqe"
-          ? "lys"
-          : format === "lrcn" || format === "lnt"
-            ? "lrc"
-            : format;
+      format === "ttmlLine" ? "ttml" : format === "lqe" ? "lys" : format === "lnt" ? "lrc" : format;
     return parseLyric({ content, format: kitFormat }).lines;
   } catch {
     return [];

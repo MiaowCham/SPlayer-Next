@@ -1,10 +1,11 @@
+import aiSections from "./aiIntegration";
 import type { SettingCategory } from "@/types/settings-schema";
 import { useSettingsStore } from "@/stores/settings";
 import { toast } from "@/composables/useToast";
 import i18n from "@/i18n";
 import ExternalApiStatusCard from "@/components/settings/custom/ExternalApiStatusCard.vue";
 import LastfmPanel from "@/components/settings/custom/LastfmPanel.vue";
-import HotkeyConfig from "@/components/settings/custom/HotkeyConfig.vue";
+import { lazySetting } from "@/settings/lazySetting";
 import SkipKeywordsConfig from "@/components/settings/custom/SkipKeywordsConfig.vue";
 import IconLucideGlobe from "~icons/lucide/globe";
 import IconLucideWifi from "~icons/lucide/wifi";
@@ -48,6 +49,7 @@ const servicesMoreCategory: SettingCategory = {
             const p = useSettingsStore().system.system.networkProxy.protocol;
             return p !== "off";
           },
+          hideChildren: true,
           children: [
             {
               key: "networkProxyHost",
@@ -55,7 +57,6 @@ const servicesMoreCategory: SettingCategory = {
               binding: { store: "settings", path: "system.system.networkProxy.host" },
               defaultValue: "127.0.0.1",
               placeholderKey: "settings.networkProxyHost.placeholder",
-              disabled: () => useSettingsStore().system.system.networkProxy.protocol === "off",
             },
             {
               key: "networkProxyPort",
@@ -64,7 +65,6 @@ const servicesMoreCategory: SettingCategory = {
               min: 1,
               max: 65535,
               defaultValue: 7890,
-              disabled: () => useSettingsStore().system.system.networkProxy.protocol === "off",
             },
             {
               key: "networkProxyTest",
@@ -100,6 +100,7 @@ const servicesMoreCategory: SettingCategory = {
           type: "switch",
           binding: { store: "settings", path: "system.media.discord.enabled" },
           defaultValue: false,
+          hideChildren: true,
           children: [
             {
               key: "discordShowWhenPaused",
@@ -132,6 +133,7 @@ const servicesMoreCategory: SettingCategory = {
           type: "switch",
           binding: { store: "settings", path: "system.lastfm.enabled" },
           defaultValue: false,
+          hideChildren: true,
           children: [
             {
               key: "lastfmAccount",
@@ -180,6 +182,7 @@ const servicesMoreCategory: SettingCategory = {
           type: "switch",
           binding: { store: "settings", path: "system.externalApi.enabled" },
           defaultValue: false,
+          hideChildren: true,
           children: [
             {
               key: "externalApiWs",
@@ -205,6 +208,7 @@ const servicesMoreCategory: SettingCategory = {
         },
       ],
     },
+    ...aiSections,
     {
       id: "hotkeys",
       icon: IconLucideKeyboard,
@@ -213,7 +217,7 @@ const servicesMoreCategory: SettingCategory = {
         {
           key: "hotkeys",
           type: "custom",
-          component: HotkeyConfig,
+          component: lazySetting(() => import("@/components/settings/custom/HotkeyConfig.vue")),
           fullWidth: true,
         },
       ],

@@ -91,6 +91,14 @@ const sources = computed<SourceTab[]>(() => [
     : []),
 ]);
 
+const sourceTabs = computed(() =>
+  sources.value.map(({ key, label }) => {
+    const state = tabStates.value[key];
+    const count = state?.loading ? "…" : (state?.total ?? state?.items.length);
+    return { key, label: count === undefined ? label : label + " " + count };
+  }),
+);
+
 const activeTab = computed(
   () => sources.value.find((item) => item.key === activeTabKey.value) ?? sources.value[0],
 );
@@ -239,7 +247,9 @@ const searchAll = async (): Promise<void> => {
  * 切换来源标签页，若该标签尚无选定曲目则自动预览第一条
  * @param tab - 目标来源标签页
  */
-const selectTab = (tab: SourceTab): void => {
+const selectTab = (key: string): void => {
+  const tab = sources.value.find((source) => source.key === key);
+  if (!tab) return;
   activeTabKey.value = tab.key;
   const first = tabStates.value[tab.key]?.items[0];
   if (first && selectedSourceKey.value !== tab.key) {
@@ -311,28 +321,13 @@ onBeforeUnmount(() => {
           {{ t("common.search") }}
         </SButton>
       </div>
-      <div class="mt-3 flex flex-wrap gap-1.5">
-        <button
-          v-for="tab in sources"
-          :key="tab.key"
-          type="button"
-          class="flex cursor-pointer items-center gap-1.5 rounded-lg border border-solid px-3 py-1.5 text-xs font-medium transition-colors"
-          :class="
-            activeTab.key === tab.key
-              ? 'border-primary/45 bg-primary/14 text-primary'
-              : 'border-outline-variant/20 bg-surface-panel text-on-surface-variant hover:bg-on-surface/5'
-          "
-          @click="selectTab(tab)"
-        >
-          <span>{{ tab.label }}</span>
-          <span
-            v-if="tabStates[tab.key]?.loading"
-            class="size-2.5 animate-spin rounded-full border border-solid border-current border-t-transparent"
-          />
-          <span v-else-if="tabStates[tab.key]" class="opacity-65 tabular-nums">
-            {{ tabStates[tab.key].total ?? tabStates[tab.key].items.length }}
-          </span>
-        </button>
+      <div class="mt-3 shrink-0 overflow-x-auto">
+        <STabs
+          type="bar"
+          :model-value="activeTab.key"
+          :tabs="sourceTabs"
+          @update:model-value="selectTab"
+        />
       </div>
     </div>
 

@@ -63,6 +63,12 @@ export const mountApplication = async (): Promise<void> => {
 /** 启动层退出后恢复播放和快捷键 */
 export const startApplication = (): void => {
   void bootstrapPlayback().catch(console.error);
+  // 启动层退出后只预热模块，弹窗仍按需挂载，提前打开时由浏览器复用同一次加载
+  requestIdleCallback(() => {
+    void import("./components/settings/SettingsContent.vue").catch((error) => {
+      console.warn("[settings] 预加载失败", error);
+    });
+  });
   useHotkeyStore()
     .init()
     .then(installHotkeyManager)

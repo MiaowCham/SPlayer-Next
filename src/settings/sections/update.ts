@@ -20,9 +20,9 @@ export const updateSection: SettingSection = {
       })),
       defaultValue: "stable",
       confirm: {
-        when: (next) => next === "beta" || next === "alpha" || next === "nightly",
-        titleKey: "settings.confirm.testChannelTitle",
-        contentKey: "settings.confirm.testChannelContent",
+        when: (next) => next === "upstream",
+        titleKey: "settings.confirm.upstreamChannelTitle",
+        contentKey: "settings.confirm.upstreamChannelContent",
         type: "warning",
       },
     },

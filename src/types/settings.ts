@@ -220,8 +220,6 @@ export interface LyricSettings {
   normalizeNonStandardHan: boolean;
   /** 是否显示词内注音 */
   showRuby: boolean;
-  /** 是否显示逐词音译 */
-  showWordRomanization: boolean;
   /** 是否启用歌词缩放效果 */
   enableScale: boolean;
   /** 是否始终将背景行置于主行下方 */
@@ -268,8 +266,6 @@ export interface LyricSettings {
   excludeLyricsUserRegexes: string[];
   /** 歌词引擎类型 */
   engine: "physics" | "amll";
-  /** AM 歌词是否启用物理回弹与缩放 */
-  useAMSpring: boolean;
   /** AMLL 垂直位移弹簧参数 */
   amllVerticalSpringMass: number;
   amllVerticalSpringDamping: number;
@@ -375,7 +371,7 @@ export interface PlayerSettings {
   /** AutoMix 对拍与原速桥接都不适用时是否改用交叉过渡，关闭时直接切歌 */
   automixCrossfadeFallback: boolean;
   /** 歌曲列表双击 / 行首播放行为 */
-  doubleClickPlayBehavior: PlayBehavior;
+  doubleClickPlayBehavior: PlayBehavior | "ask";
   /** 上一首按钮行为 */
   previousTrackBehavior: PreviousTrackBehavior;
   /** 搜索页播放行为（旧版迁移字段） */

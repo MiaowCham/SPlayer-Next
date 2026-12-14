@@ -13,10 +13,15 @@ import { DEFAULT_LYRIC_FORMAT_ORDER } from "@shared/types/lyrics";
 import { parseTTML } from "./parseTTML";
 import { parseLQEInput } from "./parseLQE";
 import { parseLNT, parseLRCN } from "./parseLRCN";
+import { parseLrcnV3, parseLrcnSidecar } from "@shared/utils/lrcnV3";
+import { PLATFORM_SHORT_NAME } from "@shared/types/platform";
+import { createDuetResolver } from "./duet";
 import { normalizeKangxi } from "./kangxi";
 import { pickTranslationIndex } from "./translationLanguage";
 
 export interface ParseLyricOptions {
+  /** 已知的音频时长，用于推导旧版歌词末行并校验显式时间 */
+  durationMs?: number;
   detectBackground?: boolean;
   platform?: import("@shared/types/platform").Platform;
   fallbackTranslation?: boolean;
@@ -58,8 +63,13 @@ export const bestExternalIndex = (
 export const detectFormat = (text: string): LyricFormat => {
   const trimmed = text.trimStart();
   if (/^\[Lyricify Quick Export\]$/im.test(text)) return "lqe";
-  // Lyrics Next / LRCN Trans 必须在 LRC 兜底前识别
-  if (/^\[(?:translate|transliteration):\s*format@(?:lrcn\s*trans|lnt)\]/im.test(text)) {
+  // 主文件可以嵌入 LNT，优先按首个声明判别
+  if (/^\[[ \t]*Lyrics Next[ \t]*\]/i.test(trimmed)) return "lrcn";
+  if (
+    /^\[[ \t]*(?:translate|transliteration)\s*:\s*format\s*@\s*(?:lrcn\s*trans|lnt)\s*\]/im.test(
+      text,
+    )
+  ) {
     return "lnt";
   }
   if (/^\[Lyrics Next\]$/im.test(text) || /^\[(?:version:2\.\d+|timing:)/im.test(text)) {
@@ -114,7 +124,7 @@ const parseContent = (
     case "lrc":
       return parseLRC(text, { detectBackground }).lines;
     case "lrcn":
-      return parseLRCN(text, options.platform).lines;
+      return parseLyric({ content: text }, "lrcn", preferredLang, options);
     case "lnt":
       return [];
     case "lys":
@@ -145,6 +155,14 @@ export const parseLyric = (
   // 非标准汉字还原默认开启，可由设置关闭
   const normalizeHan =
     options.normalizeNonStandardHan === false ? (text: string): string => text : normalizeKangxi;
+  if (format === "lrc" && /^\s*\[[ \t]*Lyrics Next[ \t]*\]/.test(input.content)) format = "lrcn";
+  if (format === "lrcn") {
+    const version = /^\[[ \t]*version[ \t]*:[ \t]*([^\]\s]+)/m.exec(
+      input.content.replace(/^\uFEFF/, ""),
+    )?.[1];
+    if (version && !/^2\.\d+$/.test(version))
+      return renderLrcnV3(input, preferredLang, options, normalizeHan);
+  }
   const content = normalizeHan(input.content);
   if (format === "lqe") return parseLyric(parseLQEInput(content), "lys", preferredLang, options);
   const embedded =
@@ -152,7 +170,8 @@ export const parseLyric = (
       ? splitEmbeddedLrcn(content, preferredLang, options.fallbackTranslation)
       : null;
   const mainContent = embedded?.content ?? content;
-  const parsedLrcn = format === "lrcn" ? parseLRCN(mainContent, options.platform) : null;
+  const parsedLrcn =
+    format === "lrcn" ? parseLRCN(mainContent, options.platform, options.durationMs) : null;
   const lines = parsedLrcn?.lines ?? parseContent(content, format, preferredLang, options);
   const translation = input.translation ?? embedded?.translation;
   const translationFormat = input.translationFormat ?? embedded?.translationFormat;
@@ -224,6 +243,102 @@ const removeDuplicateRomanization = (lines: LyricLine[]): void => {
   }
 };
 
+/**
+ * 先按原始时间和 ID 关联，再对可见文本做字形转换和偏移
+ * @param input - 主文件和外置歌词
+ * @param preferredLang - 首选语言
+ * @param options - 播放选项
+ * @param normalize - 正文规范化函数
+ */
+function renderLrcnV3(
+  input: LyricInput,
+  preferredLang: string,
+  options: ParseLyricOptions,
+  normalize: (text: string) => string,
+): LyricLine[] {
+  const { rows, agents, offsets, sections } = parseLrcnV3(input.content, options.durationMs);
+  const platform = options.platform;
+  const offset =
+    (platform &&
+      (offsets.get(platform) ?? offsets.get(PLATFORM_SHORT_NAME[platform].toLowerCase()))) ??
+    offsets.get("") ??
+    0;
+  const duet = createDuetResolver(agents);
+  const lineIds = new Map<LyricLine, string>();
+  let direction = false;
+  const lines = rows.map((row): LyricLine => {
+    if (!row.isBG) direction = row.agent ? duet(row.agent) : false;
+    const line: LyricLine = {
+      startTime: row.startTime,
+      endTime: row.endTime,
+      isBG: row.isBG,
+      isDuet: direction,
+      translatedLyric: "",
+      romanLyric: "",
+      words: row.words.map((word) => ({ ...word, word: normalize(word.word) })),
+    };
+    lineIds.set(line, row.id);
+    return line;
+  });
+  for (const kind of ["translate", "transliteration"] as const) {
+    const translation = kind === "translate";
+    const field = translation ? "translatedLyric" : "romanLyric";
+    const external = translation ? input.translation : input.romaji;
+    const format = translation ? input.translationFormat : input.romajiFormat;
+    const candidates = sections.filter((section) => section.kind === kind);
+    const selected = pickTranslationIndex(
+      candidates,
+      preferredLang,
+      translation ? options.fallbackTranslation : true,
+    );
+    let section = candidates[selected];
+    if (external && format) {
+      if (format === "lnt" && !/^\s*\[\s*version\s*:\s*3\./.test(external)) {
+        // 已有 v2 歌词库可另存仅含 ID 的旧版外置 LNT
+        pairLNT(lines, lineIds, parseLNT(external), field);
+        continue;
+      }
+      if (format !== "lrc" && format !== "lnt") {
+        pairTranslation(
+          lines,
+          parseContent(normalize(external), format, preferredLang, options),
+          field,
+        );
+        continue;
+      }
+      section = parseLrcnSidecar(external, rows, kind, format);
+    }
+    if (!section) continue;
+    for (const [index, row] of rows.entries()) {
+      const entry = section.entries.get(row);
+      if (!entry) continue;
+      const line = lines[index];
+      const text = normalize(entry.text);
+      if (translation || !entry.words.length) {
+        line[field] = text;
+      } else {
+        alignLntRomanWords(
+          line.words,
+          entry.words.map((word) => ({ ...word, word: normalize(word.word) })),
+          0,
+        );
+        if (!line.words.some((word) => word.romanWord)) line.romanLyric = text;
+        line.preserveRomanizationSpacing = /\s/u.test(text.trim());
+      }
+    }
+  }
+  if (offset) {
+    for (const line of lines) {
+      for (const span of [line, ...line.words]) {
+        span.startTime = Math.max(0, span.startTime + offset);
+        span.endTime = Math.max(0, span.endTime + offset);
+      }
+    }
+  }
+  removeDuplicateRomanization(lines);
+  return lines;
+}
+
 /** 从 LRCN 内嵌的多歌词分段中提取主歌词、翻译和音译。 */
 const splitEmbeddedLrcn = (
   text: string,
@@ -289,19 +404,17 @@ const pairLNT = (
   field: "translatedLyric" | "romanLyric",
   offset = 0,
 ): void => {
-  let previous: LyricLine | null = null;
+  let cursor = -1;
   const usedTargets = new Set<LyricLine>();
   for (const trans of transLines) {
     let target: LyricLine | undefined;
     if (trans.isBG) {
-      const mainIndex = previous ? lines.indexOf(previous) : -1;
-      const attached = mainIndex >= 0 ? lines[mainIndex + 1] : undefined;
-      target = attached?.isBG && !usedTargets.has(attached) ? attached : undefined;
+      if (cursor >= 0 && lines[cursor + 1]?.isBG) target = lines[++cursor];
     } else if (trans.id) {
       target = lines.find(
         (line) => lineIds.get(line) === trans.id && !line.isBG && !usedTargets.has(line),
       );
-      previous = target ?? null;
+      cursor = target ? lines.indexOf(target) : -1;
     }
     if (!target || !isMeaningfulTrans(trans.text)) continue;
     usedTargets.add(target);

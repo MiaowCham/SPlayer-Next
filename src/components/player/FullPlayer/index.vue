@@ -45,12 +45,11 @@ watch(
   { flush: "sync" },
 );
 
-/** 歌词首帧就绪后在空闲时段创建可视化，避免布局测量与 WebGL 初始化争抢一帧 */
+/** 异步初始化动态背景和频谱，共享过渡期间不等待歌词首帧 */
 const scheduleVisualizers = (): void => {
   if (
     visualizerIdle ||
     visualizerMounted.value ||
-    playerTransitionActive.value ||
     !isPlayerExpanded.value ||
     visibility.value !== "visible"
   ) {
@@ -59,15 +58,12 @@ const scheduleVisualizers = (): void => {
   visualizerIdle = requestIdleCallback(
     () => {
       visualizerIdle = 0;
-      if (
-        isPlayerExpanded.value &&
-        !playerTransitionActive.value &&
-        visibility.value === "visible"
-      ) {
+      if (isPlayerExpanded.value && visibility.value === "visible") {
         visualizerMounted.value = true;
       }
     },
-    { timeout: 500 },
+    // 共享过渡期间等真正的空闲帧，避免超时强行初始化 WebGL
+    playerTransitionActive.value ? undefined : { timeout: 500 },
   );
 };
 
@@ -79,7 +75,7 @@ const onLyricReady = (): void => {
 };
 
 watch(visibility, (value) => {
-  if (value === "visible" && lyricReady.value) scheduleVisualizers();
+  if (value === "visible" && (lyricReady.value || contentPrepared.value)) scheduleVisualizers();
 });
 
 /** 每次展开只初始化一次歌词，复用已挂载内容处理快速收起再展开 */
@@ -92,33 +88,20 @@ const preparePlayerContent = (): void => {
   });
 };
 
-/** 展开前仅显示静态背景与封面 */
+/** 共享过渡在目标视图挂载时就准备歌词，背景独立调度，不阻塞封面快照 */
 const onBeforeEnter = (): void => {
   playerVisible.value = true;
   contentPrepared.value = false;
+  if (playerTransitionActive.value) {
+    preparePlayerContent();
+    scheduleVisualizers();
+  }
 };
 
-/** 普通过渡完成后准备内容，共享过渡由快照结束驱动 */
+/** 普通滑入完成后再挂载歌词，共享过渡复用已准备的内容 */
 const onAfterEnter = (): void => {
-  if (!isPlayerExpanded.value || playerTransitionActive.value) return;
-  preparePlayerContent();
+  if (isPlayerExpanded.value) preparePlayerContent();
 };
-
-watch(
-  playerTransitionActive,
-  (active, previous, onCleanup) => {
-    if (active || !previous || !isPlayerExpanded.value) return;
-    // 动画结束后再加载歌词引擎，避免解析抢占动画帧
-    const idle = requestIdleCallback(
-      () => {
-        if (!playerTransitionActive.value && isPlayerExpanded.value) preparePlayerContent();
-      },
-      { timeout: 300 },
-    );
-    onCleanup(() => cancelIdleCallback(idle));
-  },
-  { immediate: true },
-);
 
 /** 收起前取消可视化初始化，歌词随 contentActive 冻结 */
 const onBeforeLeave = (): void => {

@@ -79,33 +79,28 @@ const resolveOffset = (text: string, platform?: Platform): number => {
   return platformOffset ?? common;
 };
 
-const parseWords = (body: string, lineStart: number, offset: number): LyricWord[] => {
-  const matches = [...body.matchAll(/<([^,>]+)(?:,([^>]+))?>/g)];
-  if (matches.length === 0) {
-    const word = body.trim();
-    return word ? [{ word, startTime: applyOffset(lineStart, offset), endTime: 0 }] : [];
-  }
+/** 解析行内定时，保留隐式首片段和歌词原有空白 */
+const parseWords = (body: string, lineStart: number, isLnt = false): LyricWord[] => {
+  const matches = [...body.matchAll(/<([^,<>]+)(?:,([^<>]+))?>/g)].filter(
+    (match) => parseStart(match[1]) !== null,
+  );
   const words: LyricWord[] = [];
-  const firstText = body.slice(0, matches[0].index).trim();
-  if (firstText)
-    words.push({ word: firstText, startTime: applyOffset(lineStart, offset), endTime: 0 });
-  for (let index = 0; index < matches.length; index++) {
-    const match = matches[index];
-    const nextIndex = matches[index + 1]?.index ?? body.length;
-    const word = body.slice((match.index ?? 0) + match[0].length, nextIndex);
+  const prefix = body.slice(0, matches[0]?.index ?? body.length);
+  // LNT 隐式首音节的边界空格用于分隔发音，主歌词保留原文
+  const firstText = isLnt ? prefix.trim() : prefix;
+  if (firstText) words.push({ word: firstText, startTime: lineStart, endTime: 0 });
+  for (const [index, match] of matches.entries()) {
+    const startTime = parseStart(match[1])!;
+    const previous = words.at(-1);
+    if (previous && !previous.endTime && startTime > previous.startTime)
+      previous.endTime = startTime;
+    const word = body.slice(
+      match.index + match[0].length,
+      matches[index + 1]?.index ?? body.length,
+    );
     if (!word) continue;
-    const start = parseStart(match[1]);
-    if (start === null) continue;
     const end = match[2] ? parseStart(match[2]) : null;
-    words.push({
-      word,
-      startTime: applyOffset(start, offset),
-      endTime: end === null ? 0 : applyOffset(end, offset),
-    });
-  }
-  for (let index = 0; index < words.length - 1; index++) {
-    if (words[index].endTime <= words[index].startTime)
-      words[index].endTime = words[index + 1].startTime;
+    words.push({ word, startTime, endTime: end && end > startTime ? end : 0 });
   }
   return words;
 };
@@ -145,15 +140,23 @@ const parseAgentTypes = (text: string): Map<string, string> => {
  * 解析 LRCN 主歌词，保留行 ID 供 LNT 配对
  * @param text - LRCN 原文
  * @param platform - 平台专用偏移的匹配目标
+ * @param durationMs - 媒体时长，未知时保留开放终点
  * @returns 歌词行、行 ID 索引与有效偏移
  */
-export const parseLRCN = (text: string, platform?: Platform): ParsedLRCN => {
+export const parseLRCN = (text: string, platform?: Platform, durationMs?: number): ParsedLRCN => {
   const offset = resolveOffset(text, platform);
   const resolveDuet = createDuetResolver(parseAgentTypes(text));
   const parsed: ParsedLine[] = [];
   let previousMain: ParsedLine | null = null;
-  for (const raw of text.split(/\r?\n/)) {
-    const row = raw.trim();
+  let inMain = true;
+  for (const raw of text.replace(/^\uFEFF/, "").split(/\r?\n/)) {
+    const row = raw.trimStart();
+    if (/^\[(lyrics|translate|transliteration)\s*:/i.test(row)) {
+      previousMain = null;
+      inMain = /^\[lyrics\s*:/i.test(row);
+      continue;
+    }
+    if (!inMain) continue;
     if (
       !row ||
       row === "[Lyrics Next]" ||
@@ -164,14 +167,15 @@ export const parseLRCN = (text: string, platform?: Platform): ParsedLRCN => {
     if (!match) continue;
     const tag = match[1].trim();
     const body = match[2];
-    if (tag === "song-part" || tag.split(",").includes("song-part")) continue;
+
     if (tag === "x-bg") {
       if (!previousMain) continue;
-      const words = parseWords(body, previousMain.line.startTime - offset, offset);
+      const words = parseWords(body, previousMain.line.startTime);
       stripBackgroundBrackets(words);
+      if (!words.length) continue;
       const line = emptyLine(
         words[0]?.startTime ?? previousMain.line.startTime,
-        words.at(-1)?.endTime || previousMain.line.endTime,
+        0,
         words,
         true,
         previousMain.line.isDuet,
@@ -181,28 +185,52 @@ export const parseLRCN = (text: string, platform?: Platform): ParsedLRCN => {
     }
     const parts = tag.split(",").map((part) => part.trim());
     const start = parseStart(parts[0]);
-    if (start === null) continue;
+    previousMain = null;
+    if (start === null || parts.length > 4) continue;
     const end = parts[1] ? parseStart(parts[1]) : null;
-    const agentId = parts.length >= 3 ? parts[2] || undefined : undefined;
-    const id = parts.length >= 4 ? parts[3] || undefined : undefined;
-    const words = parseWords(body, start, offset);
-    const lineStart = applyOffset(start, offset);
-    const lineEnd = end === null ? words.at(-1)?.endTime || 0 : applyOffset(end, offset);
+    // 独占一行的三字段标签是段落，空正文时间点可用末尾逗号区分
+    if (parts.length === 3 && end !== null && parts[2] && !body.trim()) continue;
+    const agentId = parts[2] || undefined;
+    const id = parts[3] || undefined;
+    const words = parseWords(body, start);
     const current: ParsedLine = {
-      line: emptyLine(lineStart, lineEnd, words, false, resolveDuet(agentId)),
+      line: emptyLine(start, end ?? 0, words, false, resolveDuet(agentId)),
       id,
     };
     parsed.push(current);
     previousMain = current;
   }
-  for (let index = 0; index < parsed.length; index++) {
-    const current = parsed[index];
-    if (current.line.isBG || current.line.endTime > current.line.startTime) continue;
-    const next = parsed.slice(index + 1).find((item) => !item.line.isBG);
-    current.line.endTime = next?.line.startTime ?? MAX_TIME;
-    const lastWord = current.line.words.at(-1);
-    if (lastWord && lastWord.endTime <= lastWord.startTime) lastWord.endTime = current.line.endTime;
-    if (current.line.words.length === 1) current.line.words[0].endTime = current.line.endTime;
+  // 以文件内时间推导区间，最后统一偏移，避免负偏移截断后丢失先后关系
+  let mainEnd = 0;
+  for (const [index, { line }] of parsed.entries()) {
+    const last = line.words.at(-1);
+    const threshold = Math.max(line.startTime, last?.startTime ?? 0);
+    const knownEnd = line.words.reduce((latest, word) => Math.max(latest, word.endTime), 0);
+    if (line.endTime <= line.startTime) {
+      let fallback = durationMs && durationMs > threshold ? durationMs : MAX_TIME;
+      if (last?.endTime && line.words.every((word) => word.endTime > word.startTime)) {
+        fallback = knownEnd;
+      } else if (line.isBG) {
+        if (mainEnd > threshold) fallback = mainEnd;
+      } else {
+        for (let next = index + 1; next < parsed.length; next++) {
+          const candidate = parsed[next].line;
+          if (!candidate.isBG && candidate.startTime > threshold) {
+            fallback = candidate.startTime;
+            break;
+          }
+        }
+      }
+      line.endTime = Math.max(knownEnd, fallback);
+    }
+    if (!line.isBG) mainEnd = line.endTime;
+    if (last && !last.endTime) last.endTime = line.endTime;
+    line.startTime = applyOffset(line.startTime, offset);
+    if (line.endTime !== MAX_TIME) line.endTime = applyOffset(line.endTime, offset);
+    for (const word of line.words) {
+      word.startTime = applyOffset(word.startTime, offset);
+      if (word.endTime !== MAX_TIME) word.endTime = applyOffset(word.endTime, offset);
+    }
   }
   const lineIds = new Map<LyricLine, string>();
   for (const item of parsed) if (item.id) lineIds.set(item.line, item.id);
@@ -218,7 +246,7 @@ export const parseLNT = (text: string): ParsedLNTLine[] => {
     const tag = match[1].trim();
     if (/^(translate|transliteration|lang):/i.test(tag)) continue;
     if (tag === "x-bg") {
-      const words = parseWords(match[2], 0, 0);
+      const words = parseWords(match[2], 0, true);
       stripBackgroundBrackets(words);
       result.push({
         isBG: true,
@@ -232,7 +260,7 @@ export const parseLNT = (text: string): ParsedLNTLine[] => {
     const id = parts.length >= 2 ? parts[1] : parts[0];
     if (!id || parseStart(id) !== null || /^\d+$/.test(id)) continue;
     const startTime = parts.length >= 2 ? (parseStart(parts[0]) ?? undefined) : undefined;
-    const words = parseWords(match[2], startTime ?? 0, 0);
+    const words = parseWords(match[2], startTime ?? 0, true);
     result.push({
       id,
       isBG: false,

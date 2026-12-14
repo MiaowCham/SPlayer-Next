@@ -108,7 +108,37 @@ describe.each(["win32", "linux"])("统一更新任务（%s）", (platform) => {
     } finally {
       Object.defineProperty(process, "platform", platformDescriptor);
       vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
     }
+  });
+
+  it("CI 按发布时间选择分支预发布，并还原带前导零的标签", async () => {
+    mocks.channel = "ci";
+    const tag = "v1.2.1-CI.0102.0000123";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => [
+          { prerelease: true, tag_name: "v1.2.1-CI.1231.fffffff", published_at: "2026-12-31" },
+          { prerelease: true, tag_name: tag, published_at: "2027-01-02" },
+          { prerelease: false, tag_name: "v1.2.1", published_at: "2027-01-03" },
+        ],
+      }),
+    );
+    mocks.check.mockResolvedValueOnce({
+      ...available,
+      updateInfo: { ...info, version: "1.2.1-CI.d0102.g0000123" },
+    });
+    const service = await import("./updater");
+    service.initUpdater();
+    service.checkForUpdates(true);
+    await flushPromises();
+    expect(mocks.feed).toHaveBeenCalledWith({
+      provider: "generic",
+      url: "https://github.com/MiaowCham/SPlayer-Next/releases/download/" + tag,
+    });
+    expect(service.getUpdateState().meta?.version).toBe(tag.slice(1));
   });
 
   it("nightly 安装版尊重显式 stable，且下载完成后不自动退出安装", async () => {
@@ -117,6 +147,11 @@ describe.each(["win32", "linux"])("统一更新任务（%s）", (platform) => {
     service.checkForUpdates(true);
     await flushPromises();
     const updater = (await import("electron-updater")).default.autoUpdater;
+    expect(mocks.feed).toHaveBeenCalledWith({
+      provider: "github",
+      owner: "MiaowCham",
+      repo: "SPlayer-Next",
+    });
     expect(updater.channel).toBe("latest");
     expect(updater.allowDowngrade).toBe(false);
     expect(service.getUpdateState().channel).toBe("stable");
@@ -133,7 +168,7 @@ describe.each(["win32", "linux"])("统一更新任务（%s）", (platform) => {
     const service = await import("./updater");
     service.initUpdater();
     service.checkForUpdates(false);
-    mocks.channel = "beta";
+    mocks.channel = "upstream";
     service.syncUpdateChannel();
     mocks.channel = "stable";
     service.syncUpdateChannel();
@@ -160,7 +195,7 @@ describe.each(["win32", "linux"])("统一更新任务（%s）", (platform) => {
     await flushPromises();
     service.downloadUpdate();
     mocks.check.mockResolvedValueOnce(none);
-    mocks.channel = "beta";
+    mocks.channel = "upstream";
     service.syncUpdateChannel();
     expect(service.getUpdateState()).toMatchObject({ phase: "cancelling", meta: null });
     expect(mocks.cancel).toHaveBeenCalledOnce();
@@ -197,7 +232,7 @@ describe.each(["win32", "linux"])("统一更新任务（%s）", (platform) => {
     await flushPromises();
     service.downloadUpdate();
     await flushPromises();
-    mocks.channel = "nightly";
+    mocks.channel = "upstream";
     service.syncUpdateChannel();
     service.quitAndInstall();
     expect(mocks.install).not.toHaveBeenCalled();

@@ -1,3 +1,4 @@
+import { releaseVersion } from "@shared/utils/releaseVersion";
 import electronUpdater, { CancellationToken, type UpdateInfo } from "electron-updater";
 import { app, shell } from "electron";
 import { existsSync, readFileSync } from "node:fs";
@@ -10,7 +11,9 @@ import type { UpdateEvent, UpdateMeta, UpdateMode, UpdateState } from "@shared/t
 import { UPDATE_CHANNELS, type UpdateChannel } from "@shared/types/settings";
 
 const { autoUpdater } = electronUpdater;
-const RELEASES_URL = "https://github.com/SPlayer-Dev/SPlayer-Next/releases";
+/** 获取当前通道的发布页 */
+const releasesUrl = (): string =>
+  `https://github.com/${state.channel === "upstream" ? "SPlayer-Dev" : "MiaowCham"}/SPlayer-Next/releases`;
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
 /** 根据实际安装形式决定能力，解压版和开发环境只允许检查 */
@@ -79,15 +82,45 @@ const publish = (
   } satisfies UpdateEvent);
 };
 
-/** 只在更新器空闲时修改 provider，避免进行中的任务读取另一个通道。 */
-const applyChannel = (): void => {
-  autoUpdater.channel = state.channel === "stable" ? "latest" : state.channel;
-  autoUpdater.allowPrerelease = state.channel !== "stable";
-  autoUpdater.allowDowngrade = false;
+/** 按发布时间定位最新 CI，避免按日期或提交哈希的字典顺序比较版本 */
+const latestCi = async (): Promise<string> => {
+  const response = await fetch(
+    "https://api.github.com/repos/MiaowCham/SPlayer-Next/releases?per_page=100",
+    { signal: AbortSignal.timeout(15000) },
+  );
+  if (!response.ok) throw new Error(`GitHub Releases HTTP ${response.status}`);
+  const releases = (await response.json()) as {
+    draft: boolean;
+    prerelease: boolean;
+    tag_name: string;
+    published_at: string;
+  }[];
+  const latest = releases
+    .filter(
+      (item) =>
+        !item.draft &&
+        item.prerelease &&
+        /^v\d+\.\d+\.\d+-CI\.\d{4}\.[a-f0-9]{7}$/.test(item.tag_name),
+    )
+    .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))[0];
+  if (!latest) throw new Error("未找到 CI 构建版");
+  return latest.tag_name;
+};
+
+/** 仅在更新器空闲时配置通道，允许跨通道安装旧版本和同日不同提交 */
+const applyChannel = (tag: string | null): void => {
+  const ci = state.channel === "ci";
+  autoUpdater.channel = ci ? "ci" : "latest";
+  autoUpdater.allowPrerelease = ci;
+  autoUpdater.allowDowngrade = state.channel !== "stable" || app.getVersion().includes("-CI.");
   autoUpdater.setFeedURL(
-    state.channel === "nightly"
-      ? { provider: "generic", url: `${RELEASES_URL}/download/nightly` }
-      : { provider: "github", owner: "SPlayer-Dev", repo: "SPlayer-Next" },
+    ci
+      ? { provider: "generic", url: `${releasesUrl()}/download/${tag}` }
+      : {
+          provider: "github",
+          owner: state.channel === "upstream" ? "SPlayer-Dev" : "MiaowCham",
+          repo: "SPlayer-Next",
+        },
   );
 };
 
@@ -98,20 +131,20 @@ const applyChannel = (): void => {
  */
 const toMeta = (info: UpdateInfo): UpdateMeta => {
   const notes = info.releaseNotes;
-  const tag = state.channel === "nightly" ? "nightly" : `v${info.version}`;
+  const version = releaseVersion(info.version);
   return {
-    version: info.version,
+    version,
     releaseNotes:
       typeof notes === "string" ? notes : (notes ?? []).map((item) => item.note ?? "").join("\n\n"),
     releaseDate: info.releaseDate,
     size: Math.max(0, ...info.files.map((file) => file.size ?? 0)),
-    releaseUrl: `${RELEASES_URL}/tag/${encodeURIComponent(tag)}`,
+    releaseUrl: `${releasesUrl()}/tag/v${encodeURIComponent(version)}`,
   };
 };
 
 /**
  * 串行检查，仅保留通道切换后最后一次待执行请求
- * @param manual - 手动检查允许重新获取下载失败的目标，避免 Nightly 覆盖后反复使用旧链接
+ * @param manual - 手动检查允许重新获取下载失败的目标，避免 CI 覆盖后反复使用旧链接
  */
 const runCheck = (manual: boolean): void => {
   if (disposed || state.mode === "store") return;
@@ -128,13 +161,24 @@ const runCheck = (manual: boolean): void => {
   publish({ phase: "checking", meta: null, percent: 0, error: null });
   void (async () => {
     try {
-      applyChannel();
+      const tag = state.channel === "ci" ? await latestCi() : null;
+      if (disposed || current.generation !== generation) return;
+      applyChannel(tag);
       const result = await autoUpdater.checkForUpdates();
       if (disposed || current.generation !== generation) return;
       if (!result) throw new Error("当前安装形式无法检查更新");
-      if (result.isUpdateAvailable) {
+      // 同版本的原版会被更新器判为已安装，改用发布页下载
+      const sameUpstream =
+        state.channel === "upstream" && result.updateInfo.version === app.getVersion();
+      if (tag && tag !== `v${releaseVersion(result.updateInfo.version)}`)
+        throw new Error("CI 版本信息与发布标签不匹配");
+      if (result.isUpdateAvailable || sameUpstream) {
         publish(
-          { phase: "available", meta: toMeta(result.updateInfo) },
+          {
+            phase: "available",
+            meta: toMeta(result.updateInfo),
+            mode: sameUpstream ? "external" : getMode(),
+          },
           "available",
           current.manual,
         );
@@ -226,6 +270,7 @@ export const syncUpdateChannel = (): void => {
   generation++;
   publish({
     channel,
+    mode: getMode(),
     phase: task?.kind === "download" ? "cancelling" : "idle",
     meta: null,
     percent: 0,
@@ -270,8 +315,7 @@ export const openDownloadPage = (): void => {
   void shell.openExternal(
     state.mode === "store"
       ? "ms-windows-store://updates"
-      : (state.meta?.releaseUrl ??
-          (state.channel === "nightly" ? `${RELEASES_URL}/tag/nightly` : RELEASES_URL)),
+      : (state.meta?.releaseUrl ?? releasesUrl()),
   );
 };
 

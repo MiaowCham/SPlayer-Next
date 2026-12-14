@@ -586,6 +586,11 @@ const api = {
     refreshManaged: (track: unknown) => ipcRenderer.invoke("lyrics:refreshManaged", track),
     // 列出手动管理歌词
     listManaged: () => ipcRenderer.invoke("lyrics:listManaged"),
+    /** 扫描本地歌词库中的旧版 LRCN */
+    scanLegacyLrcn: () => ipcRenderer.invoke("lyrics:scanLegacyLrcn"),
+    /** 转换经用户确认的旧版 LRCN */
+    migrateLegacyLrcn: (targetId?: string) =>
+      ipcRenderer.invoke("lyrics:migrateLegacyLrcn", targetId),
     // 搜索本地曲库曲目
     searchTracks: (query: string) => ipcRenderer.invoke("lyrics:searchTracks", query),
     // 搜索在线曲目

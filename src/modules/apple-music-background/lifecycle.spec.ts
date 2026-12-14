@@ -35,6 +35,8 @@ function frame(time: number): void {
   current.forEach((callback) => callback(time));
 }
 
+const onFirstFrame = vi.fn();
+
 beforeEach(() => {
   callbacks = new Map();
   serial = 0;
@@ -82,7 +84,7 @@ beforeEach(() => {
     height: 700,
   } as DOMRect);
   document.body.appendChild(container);
-  renderer = new AppleMusicBackground(container, "modern", errors);
+  renderer = new AppleMusicBackground(container, "modern", errors, onFirstFrame);
 });
 
 afterEach(() => {
@@ -102,6 +104,8 @@ describe("背景会话生命周期", () => {
     expect(callbacks.size).toBe(1);
     frame(100);
     expect(gpu.render).toHaveBeenCalledOnce();
+    frame(200);
+    expect(onFirstFrame).toHaveBeenCalledOnce();
   });
 
   it("暂停完成切歌过渡后停止；隐藏立即取消请求，恢复不补算时间", async () => {

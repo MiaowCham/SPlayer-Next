@@ -335,6 +335,8 @@ interface TransliterationMaps {
 const collectTransliterations = (doc: Document): TransliterationMaps => {
   const lines = new Map<string, { main: string; bg: string }>();
   const words = new Map<string, { main: RomanWord[]; bg: RomanWord[] }>();
+  const latinWords = new Set<string>();
+  const latinLines = new Set<string>();
 
   for (const textEl of Array.from(doc.querySelectorAll("*")).filter(
     (el) => el.localName === "text",
@@ -394,13 +396,19 @@ const collectTransliterations = (doc: Document): TransliterationMaps => {
       }
     }
 
-    if (mainWords.length > 0 || bgWords.length > 0) {
+    // 同一行可同时返回多个脚本，逐词和逐行独立优先保留拉丁发音
+    const latin = /(?:^|-)Latn(?:-|$)/iu.test(getAttr(parent, "lang") ?? "");
+    if ((mainWords.length > 0 || bgWords.length > 0) && !latinWords.has(key)) {
       words.set(key, { main: mainWords, bg: bgWords });
+      if (latin) latinWords.add(key);
     }
 
     lineMain = lineMain.trim();
     lineBg = stripParens(lineBg);
-    if (lineMain || lineBg) lines.set(key, { main: lineMain, bg: lineBg });
+    if ((lineMain || lineBg) && !latinLines.has(key)) {
+      lines.set(key, { main: lineMain, bg: lineBg });
+      if (latin) latinLines.add(key);
+    }
   }
 
   return { lines, words };

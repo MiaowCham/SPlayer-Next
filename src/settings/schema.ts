@@ -6,9 +6,7 @@ import lyricCategory from "./categories/lyric";
 import externalLyricCategory from "./categories/externalLyric";
 import platformCategory from "./categories/platform";
 import storageDownloadCategory from "./categories/storageDownload";
-import mediaSourceCategory from "./categories/streaming";
 import servicesMoreCategory from "./categories/servicesMore";
-import aiIntegrationCategory from "./categories/aiIntegration";
 import pluginsCategory from "./categories/plugins";
 import { updateSection } from "./sections/update";
 import AboutSettings from "@/components/settings/custom/AboutSettings.vue";
@@ -22,9 +20,7 @@ export const settingsSchema: SettingCategory[] = [
   externalLyricCategory,
   platformCategory,
   storageDownloadCategory,
-  mediaSourceCategory,
   servicesMoreCategory,
-  aiIntegrationCategory,
   pluginsCategory,
   { id: "about", icon: IconLucideInfo, component: AboutSettings, sections: [updateSection] },
 ];

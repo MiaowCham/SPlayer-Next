@@ -4,6 +4,7 @@ import type { CollectionType } from "@/types/collection";
 import type { SongListSortKey, SongListSortPreference, SortField, SortOrder } from "@/types/list";
 import { useMediaStore } from "@/stores/media";
 import { useStatusStore } from "@/stores/status";
+import { queueEntries } from "@/stores/queue";
 import { useSettingsStore } from "@/stores/settings";
 import { useDownloadStore } from "@/stores/download";
 import { useTrackMenu } from "@/composables/useTrackMenu";
@@ -391,6 +392,35 @@ const onListContextMenu = (event: MouseEvent): void => {
   }
 };
 
+const pendingPlay = shallowRef<{
+  track: Track;
+  items: Track[];
+  index: number;
+  context?: PlaybackContext;
+}>();
+const upcomingCount = computed(() =>
+  Math.max(0, queueEntries.value.length - Math.max(0, status.playIndex + 1)),
+);
+
+/**
+ * 使用双击时的列表顺序，避免弹窗期间排序改变导致播放其他歌曲
+ * @param replace - 是否用所选歌曲所在列表替换旧队列
+ */
+const confirmPlay = (replace: boolean): void => {
+  const pending = pendingPlay.value;
+  if (!pending) return;
+  pendingPlay.value = undefined;
+  if (replace) {
+    void player.playFrom(pending.items, { startIndex: pending.index, context: pending.context });
+  } else {
+    void player.playNow(pending.track, pending.context);
+  }
+};
+
+onDeactivated(() => {
+  pendingPlay.value = undefined;
+});
+
 /**
  * 双击歌曲项播放
  * @param item - 歌曲数据
@@ -398,6 +428,15 @@ const onListContextMenu = (event: MouseEvent): void => {
  */
 const onTrackDblClick = (item: Track, index: number): void => {
   if (batch.active.value) return;
+  if (settings.player.doubleClickPlayBehavior === "ask") {
+    pendingPlay.value = {
+      track: item,
+      items: sortedItems.value.slice(),
+      index,
+      context: props.playbackContext,
+    };
+    return;
+  }
   if (settings.player.doubleClickPlayBehavior === "all") {
     void player.playFrom(sortedItems.value, { startIndex: index, context: props.playbackContext });
     return;
@@ -419,11 +458,7 @@ const onPlayClick = (item: Track, index: number): void => {
     player.togglePlay();
     return;
   }
-  if (settings.player.doubleClickPlayBehavior === "all") {
-    void player.playFrom(sortedItems.value, { startIndex: index, context: props.playbackContext });
-    return;
-  }
-  void player.playNow(item, props.playbackContext);
+  onTrackDblClick(item, index);
 };
 
 const emit = defineEmits<{
@@ -959,6 +994,26 @@ defineExpose({
         </div>
       </Transition>
     </div>
+    <SDialog
+      :open="!!pendingPlay"
+      :title="t('settings.doubleClickPlayBehavior.ask')"
+      @update:open="pendingPlay = undefined"
+    >
+      <p class="text-sm text-on-surface-variant">
+        {{ t("settings.doubleClickPlayBehavior.question", { count: upcomingCount }) }}
+      </p>
+      <template #footer>
+        <SButton @click="confirmPlay(false)">
+          {{ t("settings.doubleClickPlayBehavior.keep") }}
+        </SButton>
+        <SButton type="error" @click="confirmPlay(true)">
+          {{ t("settings.doubleClickPlayBehavior.clear") }}
+        </SButton>
+        <SButton variant="secondary" @click="pendingPlay = undefined">
+          {{ t("common.cancel") }}
+        </SButton>
+      </template>
+    </SDialog>
     <!-- 删除确认弹窗 -->
     <SDialog v-model:open="deleteConfirmOpen" :title="deleteDialogTitle">
       <p class="text-sm text-on-surface-variant">{{ deleteDialogContent }}</p>

@@ -2,6 +2,17 @@ import { LyricPlayer } from "@applemusic-like-lyrics/core";
 
 /** SPlayer 的 AMLL 时间线适配，升级时复核快照和高度测量协议 */
 export class SPlayerLyricPlayer extends LyricPlayer {
+  beforeLayout?: () => void;
+
+  /**
+   * 在时间线更新后、弹簧目标写入前同步对齐位置，避免同一帧二次重排
+   * @param reason - 保留原始滚动、跳转或配置变更的动画策略
+   */
+  override calcLayout(reason: Parameters<LyricPlayer["calcLayout"]>[0]): void {
+    this.beforeLayout?.();
+    super.calcLayout(reason);
+  }
+
   /**
    * 设置首行结束时的重叠锚点交接规则
    * @param enabled - 是否启用重叠抬高

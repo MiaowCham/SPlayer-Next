@@ -24,6 +24,7 @@ import {
   searchTTMLCandidates,
 } from "@main/apis/common/lyric/ttml";
 import {
+  buildLyricSearchKeyword,
   getCandidateTags,
   pickBestCandidate,
   type LyricCandidate,
@@ -66,8 +67,11 @@ import {
   importManagedLyric,
   listManagedLyrics,
   listManagedLyricVersions,
+  managedLyricFormat,
+  migrateLegacyLrcn,
   moveManagedLyricsDir,
   refreshManagedLyricVersions,
+  scanLegacyLrcn,
   setManagedLyric,
   updateManagedLyricTrack,
 } from "@main/database/managedLyrics";
@@ -544,6 +548,88 @@ const getTrackCandidates = async (
     });
   }
 
+  // 直取与旧缓存只有来源 ID，按同平台的准确身份补齐元数据
+  await Promise.all(
+    remote.map(async (candidate) => {
+      const platform = candidate.platform;
+      const id = candidate.extra?.id ?? candidate.extra?.hash;
+      if (!platform || !id) return;
+      if (
+        !candidate.sourceTrack &&
+        track.source === platform &&
+        (id === track.id || id === track.extId)
+      ) {
+        candidate.sourceTrack = {
+          id,
+          title: track.title,
+          artists: track.artists.map((artist) => artist.name),
+          album: track.album?.name,
+          duration: track.duration,
+        };
+        return;
+      }
+      const fingerprint = buildFingerprint(searchTrack);
+      const cached = getMatchedId(fingerprint, platform);
+      const sameSource = cached && (cached.platformId === id || cached.extra?.mid === id);
+      if (sameSource && cached.extra?.sourceTrack) {
+        candidate.sourceTrack ??= cached.extra.sourceTrack;
+        return;
+      }
+      if (candidate.origin === "amll") return;
+      const keyword = buildLyricSearchKeyword(searchTrack);
+      if (!keyword) return;
+      try {
+        const songs = candidate.sourceTrack
+          ? []
+          : await searchSource(platform, keyword, searchTrack);
+        const match = songs.find((song) => song.extra === id);
+        if (match)
+          candidate.sourceTrack = {
+            id,
+            title: match.name,
+            artists: match.artist.split(/\s+\/\s+/),
+            album: match.album,
+            duration: match.duration ?? 0,
+          };
+        if (
+          sameSource &&
+          candidate.sourceTrack &&
+          getMatchedId(fingerprint, platform)?.platformId === cached.platformId
+        ) {
+          setMatchedId(fingerprint, platform, cached.platformId, {
+            ...cached.extra,
+            sourceTrack: candidate.sourceTrack,
+          });
+        }
+      } catch (error) {
+        coreLog.warn("[lyrics] 来源曲目信息补全失败", error);
+      }
+    }),
+  );
+  for (const candidate of [...local, ...remote]) {
+    if (candidate.sourceTrack?.title) continue;
+    const match = remote.find(
+      (other) =>
+        other.sourceTrack &&
+        ((candidate.origin === other.origin && candidate.content === other.content) ||
+          (candidate.platform &&
+            candidate.platform === other.platform &&
+            (candidate.extra?.id ?? candidate.extra?.hash) === other.sourceTrack.id)),
+    );
+    if (match) candidate.sourceTrack = match.sourceTrack;
+    else {
+      const title = /^\[ti:\s*([^\]\r\n]+)\]/im.exec(candidate.content)?.[1]?.trim();
+      if (title)
+        candidate.sourceTrack = {
+          id: candidate.extra?.id ?? candidate.extra?.hash ?? "",
+          title,
+          artists: Array.from(candidate.content.matchAll(/^\[ar:\s*([^\]\r\n]+)\]/gim), (m) =>
+            m[1].trim(),
+          ),
+          duration: 0,
+        };
+    }
+  }
   const uniqueRemote = remote.filter(
     (candidate, index, candidates) =>
       (candidate.origin === "appleMusic" ||
@@ -827,7 +913,11 @@ export const registerLyricsIpc = (): void => {
     return changed;
   });
   ipcMain.handle("lyrics:getTrackCandidates", (_evt, track: Track) =>
-    dedup(`candidates:${track.source}:${track.id}`, () => getTrackCandidates(track)),
+    dedup(`candidates:${track.source}:${track.id}`, async () => {
+      const candidates = await getTrackCandidates(track);
+      const saved = getTrackLyricPreference(track)?.confirmedVersions ?? [];
+      return [...candidates, ...saved.filter((item) => !candidates.some((c) => c.id === item.id))];
+    }),
   );
   ipcMain.handle(
     "lyrics:getTrackSourceCandidates",
@@ -836,9 +926,10 @@ export const registerLyricsIpc = (): void => {
         getTrackCandidates(track, origin),
       ),
   );
-  ipcMain.handle("lyrics:getTrackCandidatesLocal", (_evt, track: Track) =>
-    getTrackCandidatesLocal(track),
-  );
+  ipcMain.handle("lyrics:getTrackCandidatesLocal", async (_evt, track: Track) => [
+    ...(await getTrackCandidatesLocal(track)),
+    ...(getTrackLyricPreference(track)?.confirmedVersions ?? []),
+  ]);
   ipcMain.handle(
     "lyrics:saveOptimizedLyric",
     (_evt, track: Track, candidate: LyricMatchCandidate, input: LyricInput) =>
@@ -973,6 +1064,14 @@ export const registerLyricsIpc = (): void => {
     notifyManagedChange(null);
   });
   ipcMain.handle("lyrics:getManagedStats", () => getManagedLyricStats());
+  ipcMain.handle("lyrics:scanLegacyLrcn", scanLegacyLrcn);
+  ipcMain.handle("lyrics:migrateLegacyLrcn", async (_event, targetId?: string) => {
+    if (targetId !== undefined && (typeof targetId !== "string" || !targetId))
+      throw new Error("无效的歌词版本");
+    const result = await migrateLegacyLrcn(targetId);
+    if (result.migrated) notifyManagedChange(null);
+    return result;
+  });
   ipcMain.handle("lyrics:openManagedDir", () => shell.openPath(getManagedLyricsDir()));
   ipcMain.handle("lyrics:openManagedTrackDir", (_evt, track: Track) =>
     shell.openPath(getManagedTrackLyricsDir(track)),
@@ -1005,7 +1104,7 @@ export const registerLyricsIpc = (): void => {
       overwrite = false,
     ): ManagedLyricImportResult => {
       if (lyric.format === "lnt") {
-        const declaration = /^\[(translate|transliteration):\s*format@[^\]]+\]/im.exec(
+        const declaration = /^\s*\[\s*(translate|transliteration)\s*:\s*format\s*@[^\]]+\]/im.exec(
           lyric.content,
         );
         if (!declaration) throw new Error("LNT 文件缺少 translate/transliteration 类型声明");
@@ -1042,7 +1141,11 @@ export const registerLyricsIpc = (): void => {
     const format = FORMAT_BY_EXTENSION[path.extname(filePath).toLowerCase()];
     if (!format) return null;
     const content = await fs.readFile(filePath, "utf8");
-    return { content, format, filename: path.basename(filePath) };
+    return {
+      content,
+      format: managedLyricFormat(format, content),
+      filename: path.basename(filePath),
+    };
   });
   ipcMain.handle("lyrics:importNeteaseTtmlDirectory", async () => {
     const result = await dialog.showOpenDialog({
