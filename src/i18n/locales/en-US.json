@@ -1190,7 +1190,9 @@
       "dependencies": {
         "lyrics": "Apple Music-style lyrics display library",
         "codex": "Primary developer of this fork",
-        "neteaseApi": "NCM API backup and enhancements"
+        "neteaseApi": "NCM API backup and enhancements",
+        "lyricifyBackgrounds": "Reference for AM background rendering",
+        "amTtmlFetch": "Reference for AM TTML fetching"
       }
     },
     "storeVersion": "Store",

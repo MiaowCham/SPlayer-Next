@@ -52,9 +52,11 @@ const mixMode = computed<MixMode>(() => {
   return "none";
 });
 
-/** 可用档位：AutoMix 组件未就绪时跳过自动混音 */
+/** 自动过渡曾启用且模型就绪后，播放列表才允许切换 AutoMix */
 const mixSequence = computed<MixMode[]>(() =>
-  MIX_SEQUENCE.filter((mode) => mode !== "automix" || isAutoMixReady()),
+  MIX_SEQUENCE.filter(
+    (mode) => mode !== "automix" || (settings.player.automixEverEnabled && isAutoMixReady()),
+  ),
 );
 
 /** 过渡按钮文案，关闭态只保留图标 */
@@ -282,6 +284,7 @@ const cycleMixMode = async (): Promise<void> => {
   const sequence = mixSequence.value;
   const next = sequence[(sequence.indexOf(mixMode.value) + 1) % sequence.length] ?? "none";
   settings.player.transitionMode = next;
+  if (next === "automix") settings.player.automixEverEnabled = true;
   if (next === "none") return;
   settings.player.preloadNextTrack = true;
   if (!settings.system.cache.songCache.enabled) {

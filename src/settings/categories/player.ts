@@ -119,8 +119,9 @@ const playerCategory: SettingCategory = {
             type: "warning",
           },
           action: async (mode) => {
-            if (mode === "none") return;
             const settings = useSettingsStore();
+            if (mode === "automix") settings.player.automixEverEnabled = true;
+            if (mode === "none") return;
             settings.player.preloadNextTrack = true;
             if (!settings.system.cache.songCache.enabled) {
               await settings.setSystem("cache.songCache.enabled", true);

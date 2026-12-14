@@ -2,9 +2,9 @@ import type { Track } from "@shared/types/player";
 import { useLibraryStore } from "@/stores/library";
 import { useUserStore } from "@/stores/user";
 import { useSettingsStore } from "@/stores/settings";
+import { toast } from "@/composables/useToast";
 import i18n from "@/i18n";
 import { useStreamingStore } from "@/stores/streaming";
-
 /**
  * 记一次收藏变更
  * @param track - 歌曲

@@ -97,6 +97,16 @@ const dependencies: Dependency[] = [
     url: "https://github.com/neteasecloudmusicapienhanced/api-enhanced",
   },
   {
+    name: "Lyricify-Backgrounds",
+    descriptionKey: "settings.about.dependencies.lyricifyBackgrounds",
+    url: "https://github.com/WXRIW/Lyricify-Backgrounds",
+  },
+  {
+    name: "am-ttml-fetch",
+    descriptionKey: "settings.about.dependencies.amTtmlFetch",
+    url: "https://github.com/kid141252010/am-ttml-fetch",
+  },
+  {
     name: "Codex",
     descriptionKey: "settings.about.dependencies.codex",
     url: "https://openai.com/codex/",

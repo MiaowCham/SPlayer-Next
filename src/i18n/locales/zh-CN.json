@@ -1190,7 +1190,9 @@
       "dependencies": {
         "lyrics": "类 Apple Music 歌词显示组件库",
         "codex": "本分支的主要实现者",
-        "neteaseApi": "NCM API 备份 + 增强"
+        "neteaseApi": "NCM API 备份 + 增强",
+        "lyricifyBackgrounds": "AM 背景渲染实现参考来源",
+        "amTtmlFetch": "AM TTML 获取实现参考来源"
       }
     },
     "storeVersion": "Store",

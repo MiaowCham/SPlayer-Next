@@ -178,6 +178,7 @@ export const useSettingsStore = defineStore(
       barLyricMode: "translation",
       preloadNextTrack: false,
       transitionMode: "none",
+      automixEverEnabled: false,
       transitionPreference: "standard",
       automixCrossfadeFallback: true,
       doubleClickPlayBehavior: "current",
@@ -541,6 +542,9 @@ export const useSettingsStore = defineStore(
           )
         ) {
           lyric.chineseScriptPreference = "default";
+        }
+        if (typeof player.automixEverEnabled !== "boolean") {
+          player.automixEverEnabled = player.transitionMode === "automix";
         }
         if (player.transitionMode !== "crossfade" && player.transitionMode !== "automix") {
           player.transitionMode = "none";

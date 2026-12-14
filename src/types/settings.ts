@@ -366,6 +366,8 @@ export interface PlayerSettings {
   preloadNextTrack: boolean;
   /** 相邻曲目的播放过渡方式 */
   transitionMode: TransitionMode;
+  /** 是否曾在设置中启用自动过渡 */
+  automixEverEnabled: boolean;
   /** 曲尾交接时机与淡化时长偏好 */
   transitionPreference: TransitionPreference;
   /** AutoMix 对拍与原速桥接都不适用时是否改用交叉过渡，关闭时直接切歌 */
