@@ -1,0 +1,200 @@
+name: Packages
+on:
+  workflow_call:
+    inputs:
+      stable:
+        required: true
+        type: boolean
+
+env:
+  NODE_VERSION: 24.x
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      package: ${{ steps.version.outputs.package }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: version
+        run: |
+          base=$(node -p "require('./package.json').version.split('-')[0]")
+          stamp=$(TZ=Asia/Hong_Kong date +%m%d)
+          short=${GITHUB_SHA:0:7}
+          suffix=CI.$stamp.$short
+          if [[ "${{ inputs.stable }}" == true ]]; then suffix=Release.$stamp; fi
+          echo "tag=v$base-$suffix" >> "$GITHUB_OUTPUT"
+          # SemVer 的纯数字预发布标识不能含前导零
+          if [[ $stamp == 0* ]]; then stamp=d$stamp; fi
+          if [[ $short =~ ^0[0-9]+$ ]]; then short=g$short; fi
+          suffix=CI.$stamp.$short
+          if [[ "${{ inputs.stable }}" == true ]]; then suffix=Release.$stamp; fi
+          echo "package=$base-$suffix" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
+    name: Build on ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x64
+            runner: windows-latest
+            target: windows-x64
+          - name: Linux x64
+            runner: ubuntu-24.04
+            target: linux-x64
+    steps:
+      - name: Check out git repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      # Linux: 安装系统构建/打包依赖
+      - name: 安装系统依赖 (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            libasound2-dev libdbus-1-dev libpipewire-0.3-dev libpulse-dev pkg-config clang \
+            rpm libarchive-tools
+
+      # 清理旧构建产物
+      - name: Clean workspace
+        shell: bash
+        run: rm -rf dist out
+
+      # CI 不需要国内镜像
+      - name: 移除 .npmrc
+        shell: bash
+        run: rm -f .npmrc
+
+      # 安装项目依赖
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Set CI version
+        shell: bash
+        env:
+          CI_VERSION: ${{ needs.version.outputs.package }}
+        run: npm pkg set version="$CI_VERSION"
+
+      # 构建各平台代表性产物
+      - name: Build ${{ matrix.name }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPDATE_CHANNEL: ${{ inputs.stable && 'latest' || 'ci' }}
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: |
+          case "${{ matrix.target }}" in
+            windows-x64)
+              pnpm build:win --x64 --publish never
+              ;;
+            linux-x64)
+              pnpm build:linux --x64 --publish never
+              ;;
+            *)
+              echo "Unsupported target: ${{ matrix.target }}"
+              exit 1
+              ;;
+          esac
+
+      # 上传当前平台的安装包产物
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: SPlayer-Next-${{ matrix.target }}
+          path: |
+            dist/*.exe
+            dist/*.dmg
+            dist/*.zip
+            dist/*.AppImage
+            dist/*.deb
+            dist/*.rpm
+            dist/*.tar.gz
+            dist/*.pacman
+            dist/*.blockmap
+            dist/*.yml
+          compression-level: 0
+          if-no-files-found: error
+
+  release:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: SPlayer-Next-*
+          path: packages
+          merge-multiple: true
+      - name: Publish packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+          STABLE: ${{ inputs.stable }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          title="${TAG/-/ }"
+          flags=(--latest)
+          {
+            printf '**版本**: `%s`\n\n' "${TAG#v}"
+            if [[ $STABLE == true ]]; then
+              printf '### 本次更新\n\n- 待填写更新内容\n'
+            else
+              flags=(--prerelease --latest=false)
+              printf '> **CI 构建版**，可能不稳定，仅建议用于测试。\n\n### 本次更新\n\n'
+              previous=$(git describe --tags --match 'v*-CI.*' --abbrev=0 HEAD^ 2>/dev/null || true)
+              if [[ -z $previous && -n $BEFORE ]] && git merge-base --is-ancestor "$BEFORE" HEAD; then
+                previous="$BEFORE"
+              fi
+              range=HEAD^!
+              if [[ -n $previous ]]; then range="$previous..HEAD"; fi
+              git log --format="- %s ([%h]($repo/commit/%H))" "$range"
+              if [[ -n $previous ]]; then
+                printf '\n[完整变更](%s/compare/%s...%s)\n' "$repo" "$previous" "$GITHUB_SHA"
+              fi
+            fi
+          } > notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::版本 $TAG 已发布，禁止覆盖已有版本"
+            exit 1
+          fi
+          gh release create "$TAG" packages/* --target "$GITHUB_SHA" "${flags[@]}" --title "$title" --notes-file notes.md
+      # 独立运行，macOS 排队或构建失败不会阻塞主流程
+      - name: Dispatch macOS build
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+          VERSION: ${{ needs.version.outputs.package }}
+        run: gh workflow run mac.yml --ref "$GITHUB_REF_NAME" -f tag="$TAG" -f version="$VERSION"

@@ -45,38 +45,43 @@ const lyricTimeMs = (): number =>
   getPresentationTime(getCurrentTime(), status.lyricOffsetMs, status.deviceLatencyMs, status.speed);
 
 const pendingTrackLocate = ref(false);
-let delayedTrackLocateTimer: ReturnType<typeof setTimeout> | null = null;
-let secondDelayedTrackLocateTimer: ReturnType<typeof setTimeout> | null = null;
+const trackLocateTimers: ReturnType<typeof setTimeout>[] = [];
 let pendingTrackKey = "";
 
+/** 切歌或卸载时取消旧曲目的补定位 */
 const clearDelayedTrackLocate = (): void => {
-  if (delayedTrackLocateTimer !== null) {
-    clearTimeout(delayedTrackLocateTimer);
-    delayedTrackLocateTimer = null;
-  }
-  if (secondDelayedTrackLocateTimer !== null) {
-    clearTimeout(secondDelayedTrackLocateTimer);
-    secondDelayedTrackLocateTimer = null;
-  }
+  for (const timer of trackLocateTimers) clearTimeout(timer);
+  trackLocateTimers.length = 0;
 };
 
+/** 在 AMLL 测量行高期间短间隔纠偏 */
 const scheduleDelayedTrackLocate = (trackKey: string): void => {
   clearDelayedTrackLocate();
-  if (!trackKey) return;
-  delayedTrackLocateTimer = setTimeout(() => {
-    delayedTrackLocateTimer = null;
-    if (pendingTrackKey !== trackKey || media.parsedLyric.length === 0 || !lyricRef.value) return;
-    lyricRef.value.scrollToTime(lyricTimeMs());
-  }, 250);
-  secondDelayedTrackLocateTimer = setTimeout(() => {
-    secondDelayedTrackLocateTimer = null;
-    if (pendingTrackKey !== trackKey || media.parsedLyric.length === 0 || !lyricRef.value) return;
-    lyricRef.value.scrollToTime(lyricTimeMs());
-  }, 500);
+  if (!trackKey || settings.lyric.engine !== "amll") return;
+  for (const delay of [80, 160, 250])
+    trackLocateTimers.push(
+      setTimeout(() => {
+        if (
+          pendingTrackKey !== trackKey ||
+          !media.parsedLyric.length ||
+          !contentActive.value ||
+          !props.visible
+        )
+          return;
+        lyricRef.value?.scrollToTime(lyricTimeMs());
+      }, delay),
+    );
 };
 
 const locatePendingTrack = (): void => {
-  if (!pendingTrackLocate.value || media.parsedLyric.length === 0 || !lyricRef.value) return;
+  if (
+    status.trackLoading ||
+    media.lyricLoading ||
+    !pendingTrackLocate.value ||
+    media.parsedLyric.length === 0 ||
+    !lyricRef.value
+  )
+    return;
   pendingTrackLocate.value = false;
   lyricRef.value.scrollToTime(lyricTimeMs());
   scheduleDelayedTrackLocate(pendingTrackKey);
@@ -90,18 +95,26 @@ const minimizeLyricSpring = computed(
   () => settings.player.followLyricOnProgressDrag && progressLyricPreviewTime.value !== null,
 );
 
+let lyricSeekTarget: number | null = null;
 const { start: startTick, stop: stopTick } = usePlaybackTime((currentMs) => {
   if (!status.trackLoading && !media.lyricLoading) {
     if (settings.player.followLyricOnProgressDrag && progressLyricPreviewTime.value !== null) {
       lyricRef.value?.setCurrentTime(
-        getPresentationTime(progressLyricPreviewTime.value, status.lyricOffsetMs, status.deviceLatencyMs, status.speed),
+        getPresentationTime(
+          progressLyricPreviewTime.value,
+          status.lyricOffsetMs,
+          status.deviceLatencyMs,
+          status.speed,
+        ),
         true,
       );
       return;
     }
+    const seeking = player.isSeeking();
+    if (!seeking || currentMs !== lyricSeekTarget) lyricSeekTarget = null;
     lyricRef.value?.setCurrentTime(
       getPresentationTime(currentMs, status.lyricOffsetMs, status.deviceLatencyMs, status.speed),
-      player.isSeeking(),
+      seeking && lyricSeekTarget === null,
     );
   }
 });
@@ -151,14 +164,19 @@ watch(hasLyric, (value) => {
 watch(
   () => media.parsedLyric,
   () => {
-    const currentTime = lyricTimeMs();
-    lyricRef.value?.setCurrentTime(currentTime);
+    // 切歌期间播放时钟可能仍是上一曲的尾部，避免把这个时间送入新时间线
+    const currentTime = pendingTrackLocate.value && status.trackLoading ? 0 : lyricTimeMs();
+    initialLyricTimeMs.value = currentTime;
+    lyricRef.value?.setCurrentTime(currentTime, true);
     nextTick(() => {
-      locatePendingTrack();
-      if (!pendingTrackLocate.value) lyricRef.value?.scrollToTime(currentTime);
+      if (pendingTrackLocate.value) locatePendingTrack();
+      else locateCurrentLyric();
     });
   },
 );
+watch([() => status.trackLoading, () => media.lyricLoading], () => locatePendingTrack(), {
+  flush: "post",
+});
 
 watch(lyricLocateTick, () => locateCurrentLyric());
 
@@ -193,7 +211,12 @@ watch(
   },
 );
 
+/**
+ * 点击歌词时保留滚动动画，避免进度同步将行瞬移到终点
+ * @param timeMs - 目标播放时间（毫秒）
+ */
 const handleLyricSeek = async (timeMs: number): Promise<void> => {
+  lyricSeekTarget = timeMs;
   await player.seek(timeMs);
   if (!status.isPlaying) await player.play();
 };
@@ -239,7 +262,7 @@ const onLyricContextMenu = (event: MouseEvent): void => {
   const transEl = lineEl.querySelector("[data-amll-role='translation'], .lp-trans");
   const mainText = extractCleanLyricText(
     mainEl,
-    ".FmKaba_romanWord, .FmKaba_rubyWord, .amll-roman-mask, .lp-word-roman, .lp-ruby, rt",
+    ".FmKaba_romanWord, .FmKaba_rubyWord, .amll-roman-mask, .lp-roman-word, .lp-ruby, rt",
   );
   const transText = transEl?.textContent?.trim() ?? "";
   contextLyricLineText.value = [mainText, transText].filter(Boolean).join("\n");
@@ -309,6 +332,10 @@ const onLyricContextSelect = (key: string): void => {
           '--lyric-font-ko': settings.lyric.fontFamilyKorean || undefined,
           '--lyric-font-latin': settings.lyric.fontFamilyLatin || undefined,
           mixBlendMode: settings.lyric.lyricBlendMode,
+          '--amll-boost-filter':
+            settings.lyric.lyricBlendMode === 'plus-lighter'
+              ? 'drop-shadow(0 0 0 rgb(255 255 255 / 32%))'
+              : 'none',
         }"
         @contextmenu.capture="onLyricContextMenu"
       >

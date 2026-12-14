@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { dialog } from "@/composables/useDialog";
+import LyricCoverPicker from "@/components/lyrics/LyricCoverPicker.vue";
+import { clearInstrumental, isCachedInstrumental } from "@/services/lyric/instrumental";
 import { useLyricTrackManagerDialog } from "@/composables/useLyricTrackManagerDialog";
 import { useLyricOptimizeDialog } from "@/composables/useLyricOptimizeDialog";
 import { toast } from "@/composables/useToast";
@@ -226,11 +228,23 @@ const isCandidateExplicitlySelected = (candidate: LyricMatchCandidate): boolean 
   return selected.source === "local" && candidate.local && selected.versionId === candidate.id;
 };
 
+const instrumental = computed(() => {
+  const track = currentTrack();
+  const selected = preference.value;
+  return (
+    selected.instrumental ??
+    Boolean(
+      track &&
+      selected.source === "auto" &&
+      !selected.pinned &&
+      !selected.confirmed?.length &&
+      !(isCurrentTrack.value && media.activeLyric) &&
+      isCachedInstrumental(track),
+    )
+  );
+});
 const smartSelection = computed(
-  () =>
-    preference.value.source === "auto" &&
-    !preference.value.pinned &&
-    !preference.value.instrumental,
+  () => preference.value.source === "auto" && !preference.value.pinned && !instrumental.value,
 );
 /** Apple Music 只展示已取得并含正文的 TTML，避免失败状态成为可选来源。 */
 const visibleCandidates = computed(() => {
@@ -297,11 +311,17 @@ const playManagedTrack = (): void => {
 
 /** 将运行时实际歌词映射回匹配候选，仅用于展示智能选择结果。 */
 const usedCandidate = computed((): LyricMatchCandidate | null => {
-  if (preference.value.instrumental) return null;
+  if (instrumental.value) return null;
   const active = media.activeLyric;
   const content = media.lyricContent?.content;
   if (isCurrentTrack.value) {
     if (active && content) {
+      // 优先按实际版本身份匹配，避免同源同正文但翻译或分词不同的候选抢占标记
+      const actualId = active.versionId ?? preference.value.pinned;
+      const actual = visibleCandidates.value.find(
+        (item) => item.id === actualId && item.content === content && item.format === active.format,
+      );
+      if (actual) return actual;
       const exact = visibleCandidates.value.find((candidate) => {
         if (candidate.content !== content || candidate.format !== active.format) return false;
         if (active.source === "managed") {
@@ -371,7 +391,7 @@ const openOptimize = (candidate: LyricMatchCandidate): void => {
 };
 
 const currentLyricDescription = computed(() => {
-  if (preference.value.instrumental) return t("lyricManager.instrumental");
+  if (instrumental.value) return t("lyricManager.instrumental");
   const candidate = usedCandidate.value;
   if (candidate) {
     return `${candidateSourceLabel(candidate)} · ${candidate.filename} · ${candidate.format.toUpperCase()}`;
@@ -425,7 +445,8 @@ const changeSelection = async (
     next.pinned = previous.pinned ?? (previous.source === "local" ? previous.versionId : undefined);
   }
   if (action === "pin" && candidate) next.pinned = candidate.id;
-  if (action === "instrumental") next.instrumental = !previous.instrumental;
+  if (action === "instrumental") next.instrumental = !instrumental.value;
+  if (!next.instrumental) clearInstrumental(track);
   candidateActionId.value = candidate?.id ?? "instrumental";
   try {
     await setEffectiveTrackLyricPreference(track, next);
@@ -643,6 +664,7 @@ const applyToTargets = async (): Promise<void> => {
 const refreshCurrentLyric = async (): Promise<void> => {
   const track = currentTrack();
   if (!track) return;
+  clearInstrumental(track);
   await window.api.lyrics.refreshManaged(track);
   if (media.track?.source === track.source && media.track.id === track.id) {
     await loadForTrack(media.detail);
@@ -981,12 +1003,7 @@ const onMoreMenuSelect = (key: string): void => {
           v-if="lyricManager.track.value"
           class="flex shrink-0 items-center gap-3 border-x-0 border-t-0 border-b border-solid border-outline-variant/15 pb-3"
         >
-          <SImg
-            v-if="lyricManager.track.value.cover"
-            :src="lyricManager.track.value.cover"
-            class="size-12 shrink-0 rounded-lg"
-          />
-          <IconLucideDisc3 v-else class="size-10 shrink-0 text-on-surface-variant/40" />
+          <LyricCoverPicker :track="lyricManager.track.value" :candidates="visibleCandidates" />
           <div class="min-w-0 flex-1">
             <div class="truncate font-semibold">{{ lyricManager.track.value.title }}</div>
             <div class="mt-1 truncate text-xs text-on-surface-variant/65">{{ artistNames }}</div>
@@ -1135,11 +1152,7 @@ const onMoreMenuSelect = (key: string): void => {
           >
             <template #icon><IconLucideMusic2 /></template>
             {{
-              t(
-                preference.instrumental
-                  ? "lyricManager.unmarkInstrumental"
-                  : "lyricManager.markInstrumental",
-              )
+              t(instrumental ? "lyricManager.unmarkInstrumental" : "lyricManager.markInstrumental")
             }}
           </SButton>
           <div class="flex gap-2">

@@ -23,6 +23,13 @@ vi.mock("./layouts/apple/AppleLayout.vue", () => ({
   default: {
     setup: () => {
       const context = inject(fullPlayerContextKey)!;
+      watch(
+        context.lyricMounted,
+        (mounted) => {
+          if (mounted) context.onLyricReady();
+        },
+        { immediate: true },
+      );
       return () => (context.lyricMounted.value && context.contentActive.value ? "lyrics" : "");
     },
   },
@@ -32,7 +39,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("共享过渡未结束时并行准备歌词和背景，收起取消未执行的初始化", async () => {
+it("启用共享过渡仍等滑入后准备歌词，收起取消未执行的初始化", async () => {
   const idle = vi.fn(() => 12);
   const cancel = vi.fn();
   vi.stubGlobal("requestIdleCallback", idle);
@@ -50,13 +57,15 @@ it("共享过渡未结束时并行准备歌词和背景，收起取消未执行�
   try {
     expanded.value = true;
     await nextTick();
-    expect(wrapper.text()).toContain("lyrics");
+    expect(wrapper.text()).not.toContain("lyrics");
+    await vi.waitFor(() => expect(wrapper.text()).toContain("lyrics"));
     expect(idle).toHaveBeenCalledTimes(1);
     expanded.value = false;
     await nextTick();
     expect(cancel).toHaveBeenCalledWith(12);
     expanded.value = true;
     await nextTick();
+    await vi.waitFor(() => expect(idle).toHaveBeenCalledTimes(2));
     const callback = vi.mocked(requestIdleCallback).mock.calls.at(-1)![0];
     callback({ didTimeout: true, timeRemaining: () => 0 });
     await nextTick();

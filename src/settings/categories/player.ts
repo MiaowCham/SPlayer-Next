@@ -109,6 +109,7 @@ const playerCategory: SettingCategory = {
             {
               value: "automix",
               labelKey: "settings.transitionMode.automix",
+              visible: () => useSettingsStore().player.automixEnabled,
             },
           ],
           defaultValue: "none",
@@ -120,7 +121,6 @@ const playerCategory: SettingCategory = {
           },
           action: async (mode) => {
             const settings = useSettingsStore();
-            if (mode === "automix") settings.player.automixEverEnabled = true;
             if (mode === "none") return;
             settings.player.preloadNextTrack = true;
             if (!settings.system.cache.songCache.enabled) {
@@ -130,22 +130,34 @@ const playerCategory: SettingCategory = {
               await settings.setSystem("cache.songCache.cacheStreaming", true);
             }
           },
+        },
+        {
+          key: "automixEnabled",
+          type: "switch",
+          binding: { store: "settings", path: "player.automixEnabled" },
+          defaultValue: false,
+          action: (enabled) => {
+            const player = useSettingsStore().player;
+            if (!enabled && player.transitionMode === "automix") player.transitionMode = "none";
+          },
+          hideChildren: true,
           children: [
             {
               key: "automixComponents",
               type: "custom",
               component: AutoMixComponents,
-              visible: () => useSettingsStore().player.transitionMode === "automix",
+              visible: () => useSettingsStore().player.automixEnabled,
             },
             {
               key: "automixCrossfadeFallback",
               type: "switch",
               binding: { store: "settings", path: "player.automixCrossfadeFallback" },
               defaultValue: true,
-              visible: () => useSettingsStore().player.transitionMode === "automix",
+              visible: () => useSettingsStore().player.automixEnabled,
             },
             {
               key: "transitionPreference",
+              visible: () => useSettingsStore().player.transitionMode !== "none",
               type: "select",
               binding: { store: "settings", path: "player.transitionPreference" },
               options: [
@@ -156,7 +168,9 @@ const playerCategory: SettingCategory = {
               defaultValue: "standard",
             },
           ],
-          childrenCondition: () => useSettingsStore().player.transitionMode !== "none",
+          childrenCondition: () =>
+            useSettingsStore().player.automixEnabled ||
+            useSettingsStore().player.transitionMode !== "none",
         },
       ],
     },

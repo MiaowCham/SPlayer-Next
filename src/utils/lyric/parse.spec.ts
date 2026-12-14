@@ -5,6 +5,17 @@ import { bestExternalIndex, detectFormat, parseLyric } from "./parse";
 import { promoteDefaultPronunciation } from "@/components/player/Lyrics/romanization";
 
 describe("lyric parse", () => {
+  it("兼容 NCM 28322473 缓存中误标为 YRC 的逐行翻译", () => {
+    const lines = parseLyric(
+      {
+        content: "[33820,2000](33820,2000,0)example",
+        translation: "[00:33.820]示例",
+        translationFormat: "yrc",
+      },
+      "yrc",
+    );
+    expect(lines[0].translatedLyric).toBe("示例");
+  });
   it("LRCN 同文件中只有本句内部空格会标记为手工发音", () => {
     const lines = parseLyric(
       {
@@ -586,9 +597,9 @@ describe("TTML 与 LRCN 的统一对唱规则", () => {
       expected: [false, true, false],
     },
     {
-      name: "缺省 Agent 参与比较",
+      name: "缺省 Agent 靠左且不参与比较",
       agents: ["v1", undefined, undefined, "v1"],
-      expected: [false, true, true, false],
+      expected: [false, false, false, false],
     },
     { name: "group 不建立普通声部状态", agents: ["g", "v1", "v2"], expected: [false, false, true] },
     { name: "other 不建立普通声部状态", agents: ["o", "v1", "v2"], expected: [true, false, true] },

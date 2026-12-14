@@ -742,6 +742,12 @@
     "effectPreview": "效果预览",
     "confirmVersion": "确认版本",
     "confirmedVersions": "已确认",
+    "previewSpacing": "发音分词",
+    "chooseCover": "选择封面",
+    "staticCover": "封面",
+    "dynamicCover": "动态封面",
+    "coverDefault": "默认",
+    "coverNone": "无",
     "pinVersion": "固定使用",
     "unpinVersion": "取消固定",
     "unconfirmVersion": "取消确认",
@@ -928,11 +934,11 @@
     "mixMode": {
       "none": "混合模式",
       "crossfade": "交叉过渡",
-      "automix": "自动混音",
+      "automix": "智能混音",
       "hint": {
         "none": "点击关闭混合模式",
         "crossfade": "点击启用交叉过渡",
-        "automix": "点击启用自动混音"
+        "automix": "点击启用智能混音"
       }
     }
   },
@@ -1182,8 +1188,9 @@
       "newVersion": "发现新版本",
       "openLogs": "打开日志",
       "originalAuthor": "项目的原作者",
-      "forkAuthor": "Fork Author",
-      "contributor": "贡献者",
+      "pinyin": "中文发音识别",
+      "kuromoji": "日语分词",
+      "wana": "假名转换",
       "forkRepo": "分支仓库",
       "officialSite": "官方网站",
       "showMore": "更多贡献者",
@@ -2822,6 +2829,10 @@
       "openDirectory": "自定义歌词目录",
       "openDirectoryDescription": "在文件管理器中查看和管理手动导入的歌词文件。",
       "openDirectoryButton": "打开目录"
+    },
+    "automixEnabled": {
+      "label": "启用自动过渡",
+      "description": "启用后可选择智能混音，模型下载完成后也可从播放列表切换"
     },
     "automixCrossfadeFallback": {
       "label": "无法混音时交叉过渡",

@@ -57,6 +57,7 @@ const mockWindowApi = {
     onManagedChanged: vi.fn(() => () => {}),
     getTrackPreference: vi.fn().mockResolvedValue(null),
     getManaged: vi.fn().mockResolvedValue(null),
+    getTrackCandidatesLocal: vi.fn().mockResolvedValue([]),
     getCachedAppleMusicTTML: vi.fn().mockResolvedValue({ ok: false }),
     fetchAppleMusicTTML: vi.fn().mockResolvedValue({ ok: false }),
   },
@@ -156,6 +157,28 @@ describe("lyric loader", () => {
     expect(media.activeLyric?.provider).toBe("appleMusic");
   });
 
+  it("旧版本固定的本地文件按精确 UUID 加载，忽略其他活跃文件", async () => {
+    const media = useMediaStore();
+    media.track = createTrack("old");
+    mockWindowApi.lyrics.getTrackPreference.mockResolvedValueOnce({
+      source: "local",
+      versionId: "chosen",
+    });
+    mockWindowApi.lyrics.getTrackCandidatesLocal.mockResolvedValueOnce(
+      ["other", "chosen"].map((id) => ({
+        id,
+        local: true,
+        origin: "manual",
+        active: id === "other",
+        format: "lrc",
+        content: "[00:01.00]" + id,
+      })),
+    );
+    await loadForTrack(null);
+    expect(media.activeLyric?.versionId).toBe("chosen");
+    expect(media.lyricContent?.content).toContain("chosen");
+  });
+
   it("确认列表按来源排序，固定优先，纯音乐禁止回退", async () => {
     const media = useMediaStore();
     media.track = createTrack("confirmed");
@@ -177,6 +200,7 @@ describe("lyric loader", () => {
     expect(media.activeLyric?.platform).toBe("qqmusic");
     await loadForTrack(null);
     expect(media.activeLyric?.platform).toBe("netease");
+    expect(media.activeLyric?.versionId).toBe("n");
     await loadForTrack(null);
     expect(media.activeLyric).toBeNull();
     expect(mockResolveOnlineByPreference).not.toHaveBeenCalled();

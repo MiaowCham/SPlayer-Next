@@ -31,7 +31,7 @@ watch(
 <style scoped>
 @media (prefers-reduced-motion: no-preference) {
   .favorite-pulse {
-    animation: favorite-pulse 1s cubic-bezier(0.22, 0.7, 0.32, 1);
+    animation: favorite-pulse 1.3s cubic-bezier(0.22, 0.7, 0.32, 1);
   }
 }
 

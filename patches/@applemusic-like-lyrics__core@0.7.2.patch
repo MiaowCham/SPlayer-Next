@@ -1,5 +1,5 @@
 diff --git a/dist/amll-core.cjs b/dist/amll-core.cjs
-index bd8e38c..2daae80 100644
+index bd8e38c6cfa8cef4f6fc947f14153501f4c21781..bd688afc27478c9d79d471fa84d81cab987d0a55 100644
 --- a/dist/amll-core.cjs
 +++ b/dist/amll-core.cjs
 @@ -39,7 +39,7 @@ let _pixi_filter_bulge_pinch = require("@pixi/filter-bulge-pinch");
@@ -134,11 +134,13 @@ index bd8e38c..2daae80 100644
  		main.innerHTML = "";
  		for (const chunk of chunkedWords) this.buildWord(chunk, main);
  		this.setSubLinesText(trans, roman);
-@@ -8339,7 +8360,14 @@ var LyricLineEl = class extends LyricLineBase {
+@@ -8338,8 +8359,15 @@ var LyricLineEl = class extends LyricLineBase {
+ 	createWord(word, shouldEmphasize, floatWord = word) {
  		const mainWordEl = document.createElement("span");
  		const subElements = [];
- 		const romanWord = word.romanWord?.trim() ?? "";
+-		const romanWord = word.romanWord?.trim() ?? "";
 -		const wordContainer = this.lineHasRubyWords ? document.createElement("span") : mainWordEl;
++		const romanWord = word.romanWord ?? "";
 +		// 独立模式使用兄弟遮罩，词容器仍负责布局、上浮和强调
 +		const separateMasks = this.lyricLine.__amllIndependentMainWordMask === true || this.lyricLine.__amllIndependentRomanWordMask === true;
 +		const mainMaskElement = separateMasks ? document.createElement("span") : mainWordEl;
@@ -248,7 +250,7 @@ index bd8e38c..2daae80 100644
  		this.setRenderMode(mode);
  		this.top = 0;
 diff --git a/dist/amll-core.d.cts b/dist/amll-core.d.cts
-index 9e70fa6..11d4034 100644
+index 9e70fa6c8ad593c64768a5fa9d7dc8e939cf52e3..11d4034707d29f52c8d56b9b22d2cb21f23e892b 100644
 --- a/dist/amll-core.d.cts
 +++ b/dist/amll-core.d.cts
 @@ -1832,6 +1832,8 @@ interface TimelineDiff {
@@ -261,7 +263,7 @@ index 9e70fa6..11d4034 100644
    /**
     * 全部歌词行中最晚的结束时间，用于判定歌曲是否播放完毕
 diff --git a/dist/amll-core.d.mts b/dist/amll-core.d.mts
-index 61e67b0..ee8bc89 100644
+index 61e67b08154f2f2eb4322ffdfeee491542e4c0b3..ee8bc89362b27ad8cfe745b1b65f9eb775870e32 100644
 --- a/dist/amll-core.d.mts
 +++ b/dist/amll-core.d.mts
 @@ -1831,6 +1831,8 @@ interface TimelineDiff {
@@ -274,7 +276,7 @@ index 61e67b0..ee8bc89 100644
    /**
     * 全部歌词行中最晚的结束时间，用于判定歌曲是否播放完毕
 diff --git a/dist/amll-core.mjs b/dist/amll-core.mjs
-index 952d88a..e6f9eb2 100644
+index 952d88ab34be027661fdb7515aab91476c382617..a02832804c6d0f3bd7555a99bdd04046e68acc34 100644
 --- a/dist/amll-core.mjs
 +++ b/dist/amll-core.mjs
 @@ -3721,7 +3721,10 @@ const DEFAULT_OPTIMIZE_OPTIONS = {
@@ -400,11 +402,13 @@ index 952d88a..e6f9eb2 100644
  		main.innerHTML = "";
  		for (const chunk of chunkedWords) this.buildWord(chunk, main);
  		this.setSubLinesText(trans, roman);
-@@ -8306,7 +8327,14 @@ var LyricLineEl = class extends LyricLineBase {
+@@ -8305,8 +8326,15 @@ var LyricLineEl = class extends LyricLineBase {
+ 	createWord(word, shouldEmphasize, floatWord = word) {
  		const mainWordEl = document.createElement("span");
  		const subElements = [];
- 		const romanWord = word.romanWord?.trim() ?? "";
+-		const romanWord = word.romanWord?.trim() ?? "";
 -		const wordContainer = this.lineHasRubyWords ? document.createElement("span") : mainWordEl;
++		const romanWord = word.romanWord ?? "";
 +		// 独立模式使用兄弟遮罩，词容器仍负责布局、上浮和强调
 +		const separateMasks = this.lyricLine.__amllIndependentMainWordMask === true || this.lyricLine.__amllIndependentRomanWordMask === true;
 +		const mainMaskElement = separateMasks ? document.createElement("span") : mainWordEl;
@@ -514,7 +518,7 @@ index 952d88a..e6f9eb2 100644
  		this.setRenderMode(mode);
  		this.top = 0;
 diff --git a/dist/style.css b/dist/style.css
-index 0ac89ca..717584a 100644
+index 0ac89ca613687f7ff9b291a55441a57e4b25a3a6..76454113e1b1cec887e8d24df2a2966a00ea4be9 100644
 --- a/dist/style.css
 +++ b/dist/style.css
 @@ -58,8 +58,8 @@
@@ -528,7 +532,7 @@ index 0ac89ca..717584a 100644
    contain-intrinsic-size: auto 40px;
    backface-visibility: hidden;
    transform-origin: 0;
-@@ -341,3 +341,16 @@
+@@ -341,3 +341,23 @@
      }
    }
  }
@@ -544,4 +548,11 @@ index 0ac89ca..717584a 100644
 +
 +.amll-lyric-player .FmKaba_lyricMainLine {
 +  white-space: pre-wrap;
++}
++
++/* 发音副行不继承强调字符的绘制留白，所有词采用相同的层间距 */
++.amll-lyric-player .FmKaba_lyricMainLine span.FmKaba_romanWord {
++  padding: 0;
++  margin: .2em 0 0;
++  white-space: pre;
 +}

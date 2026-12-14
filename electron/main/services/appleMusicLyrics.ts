@@ -144,6 +144,7 @@ const toAppleSongs = (payload: any, storefront: string): AppleMusicSong[] =>
     .map((item: any) => ({
       id: String(item.id),
       title: String(item.attributes?.name ?? ""),
+      artwork: item.attributes?.artwork?.url,
       artist: String(item.attributes?.artistName ?? ""),
       duration: Number(item.attributes?.durationInMillis ?? 0),
       isrc: String(item.attributes?.isrc ?? ""),
@@ -535,6 +536,8 @@ export const searchAppleMusicLyricVersions = async (
       id: song.id,
       title: song.title,
       artists: [song.artist],
+      cover: song.artwork?.replace("{w}", "300").replace("{h}", "300"),
+      coverOriginal: song.artwork?.replace("{w}", "1200").replace("{h}", "1200"),
       duration: song.duration ?? 0,
     })),
     hasMore: !!payload?.results?.songs?.next,

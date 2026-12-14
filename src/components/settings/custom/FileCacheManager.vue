@@ -73,6 +73,7 @@ const handleOpenDir = (): void => {
   if (cacheDir.value) void window.api.system.showInExplorer(cacheDir.value);
 };
 
+/** 清理指定缓存类别，同步失效由歌词响应推导的纯音乐判断 */
 const requestClear = async (id: string): Promise<void> => {
   const confirmed = await dialog.confirm({
     title: t("settings.cacheCategoryClear.confirmTitle", {
@@ -85,6 +86,9 @@ const requestClear = async (id: string): Promise<void> => {
   clearingId.value = id;
   try {
     await window.api.cache.clear(id);
+    if (id === "lyric" || id === "lyricMatch") {
+      (await import("@/services/lyric/instrumental")).clearInstrumental();
+    }
     await refresh();
   } finally {
     clearingId.value = null;
@@ -106,6 +110,7 @@ const requestClearAll = async (kind: CacheKind): Promise<void> => {
   clearingKind.value = kind;
   try {
     await window.api.cache.clearAllByKind(kind);
+    if (kind === "db") (await import("@/services/lyric/instrumental")).clearInstrumental();
     await refresh();
   } finally {
     clearingKind.value = null;

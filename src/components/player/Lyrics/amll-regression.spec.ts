@@ -308,6 +308,19 @@ describe("AMLL 发音空格 hook", () => {
     expect(source.words[0].romanWord).toBe("ni  ");
   });
 
+  it("原文主显示时逐词副行保留无空格的发音及词间分隔", () => {
+    player = new LyricPlayer();
+    const source = makeLine();
+    source.words[0].word = "作";
+    source.words[0].romanWord = "tsuku";
+    source.words[1].word = "る";
+    source.words[1].romanWord = "ru ";
+    player.setLyricLines([{ ...source, __amllSkipWhitespaceSplit: true } as typeof source]);
+    const line = mountFirstLine(player);
+    const parts = line.getElement().querySelectorAll('[class*="romanWord"]');
+    expect(Array.from(parts, (part) => part.textContent).join("")).toBe("tsukuru ");
+  });
+
   it("开启上游空格标准化后仍保留作者分隔与音节完整时间", () => {
     player = new LyricPlayer();
     const source = makeLine();

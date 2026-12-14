@@ -9,7 +9,8 @@ export const createDuetResolver = (
   let previousAgentId: string | undefined;
   let previousIsDuet: boolean | undefined;
   return (agentId?: string): boolean => {
-    const agentType = agentId ? agentTypes.get(agentId) : undefined;
+    if (!agentId) return false;
+    const agentType = agentTypes.get(agentId);
     if (agentType === "group") return false;
     if (agentType === "other") return true;
     if (previousIsDuet === undefined) {

@@ -1,4 +1,5 @@
 import type { Ref } from "vue";
+import { useTrackArtwork } from "./useTrackArtwork";
 import { useMediaStore } from "@/stores/media";
 import { useSettingsStore } from "@/stores/settings";
 import { useStatusStore } from "@/stores/status";
@@ -28,6 +29,7 @@ export const useCoverArtwork = (active: Readonly<Ref<boolean>>) => {
   const settings = useSettingsStore();
   const status = useStatusStore();
   const track = computed(() => media.track ?? status.currentTrack);
+  const choice = useTrackArtwork(() => track.value);
   const trackKey = computed(() => {
     const current = track.value;
     return current
@@ -37,6 +39,8 @@ export const useCoverArtwork = (active: Readonly<Ref<boolean>>) => {
   const poster = computed<CoverArtwork>(() => ({
     trackKey: trackKey.value,
     src:
+      choice.value.coverOriginal ??
+      choice.value.cover ??
       (originalCover.value?.key === trackKey.value ? originalCover.value.src : undefined) ??
       (track.value?.coverOriginal || track.value?.cover),
     fallback: track.value?.cover,
@@ -65,7 +69,9 @@ export const useCoverArtwork = (active: Readonly<Ref<boolean>>) => {
 
   const videoKey = computed(() => {
     const source = settings.player.motionCoverSource;
-    return source === "off" || !trackKey.value ? "" : JSON.stringify([trackKey.value, source]);
+    return choice.value.disableMotion || source === "off" || !trackKey.value
+      ? ""
+      : JSON.stringify([trackKey.value, source]);
   });
   const resolvedVideo = shallowRef<{ key: string; src: string | null } | null>(null);
   const video = computed<CoverVideo | undefined>(() => {

@@ -17,7 +17,11 @@ const prereleaseChannel = /-(CI|dev)(?:\.|$)/.exec(packageVersion)?.[1];
 const inferredUpdateChannel = prereleaseChannel ? "ci" : "latest";
 const updateChannel = process.env.UPDATE_CHANNEL ?? inferredUpdateChannel;
 
-if (packageVersion.includes("-") && !prereleaseChannel) {
+if (
+  packageVersion.includes("-") &&
+  !prereleaseChannel &&
+  !/-Release\.d?\d{4}$/.test(packageVersion)
+) {
   throw new Error(`不支持的预发布版本格式: ${packageVersion}`);
 }
 if (updateChannel !== inferredUpdateChannel) {

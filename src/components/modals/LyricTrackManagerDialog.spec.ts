@@ -70,6 +70,7 @@ const dialogStubs = {
   SPopover: { template: '<div><slot name="trigger"/><slot/></div>' },
   STag: { template: "<span><slot/></span>" },
   LyricOptimizeDialog: true,
+  LyricCoverPicker: true,
   LyricCandidateDetails: {
     name: "LyricCandidateDetails",
     emits: ["search", "confirm", "pin", "unpin", "unconfirm"],
@@ -110,6 +111,7 @@ const mountDialog = () =>
 
 beforeEach(() => {
   manager.setOpen(false);
+  localStorage.removeItem("lyricManager.lrcnConversionAttempted");
   state.scan.mockReset().mockResolvedValue(0);
   state.migrate.mockReset();
   state.confirm.mockReset();
@@ -193,7 +195,11 @@ describe("旧版 LRCN 歌词迁移", () => {
   it("切歌不重复扫描，取消后重新打开仍可确认转换并查看结果", async () => {
     state.scan.mockResolvedValue(3);
     state.confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
-    state.migrate.mockResolvedValue({ migrated: 2, failed: 1 });
+    state.migrate.mockResolvedValue({
+      migrated: 2,
+      failed: 1,
+      failures: [{ file: "bad.lrcn", reason: "无法推导时间" }],
+    });
     const wrapper = mountDialog();
     try {
       manager.showDatabase();
@@ -208,7 +214,9 @@ describe("旧版 LRCN 歌词迁移", () => {
       manager.showDatabase();
       await flushPromises();
       expect(state.migrate).toHaveBeenCalledOnce();
-      expect(state.alert).toHaveBeenCalledWith(expect.objectContaining({ type: "warning" }));
+      expect(wrapper.text()).toContain("bad.lrcn");
+      expect(wrapper.text()).toContain("无法推导时间");
+      expect(localStorage.getItem("lyricManager.lrcnConversionAttempted")).toBe("1");
     } finally {
       wrapper.unmount();
     }

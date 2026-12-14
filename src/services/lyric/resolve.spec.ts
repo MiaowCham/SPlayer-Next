@@ -87,6 +87,32 @@ const plainTTML = (): string => {
   return `<tt xmlns="http://www.w3.org/ns/ttml"><body><div>${lines.join("")}</div></body></tt>`;
 };
 
+it("三平台均明确返回占位才缓存纯音乐，缺少响应时允许下次重试", async () => {
+  setActivePinia(createPinia());
+  const track: Track = {
+    source: "local",
+    id: "instrumental-test",
+    artists: [],
+    title: "Instrumental",
+    duration: 5000,
+  };
+  const settings = useSettingsStore();
+  settings.lyric.lyricSourceOrder = ["netease", "qqmusic", "kugou"];
+  settings.lyric.lyricSourcePreference = "auto";
+  let failed = true;
+  mockRequestPlatformLyric.mockImplementation(async (platform) =>
+    failed && platform === "qqmusic"
+      ? null
+      : { platform, format: "lrc", content: "[00:01.00]纯音乐，请欣赏" },
+  );
+  expect(await resolveOnlineByPreference(track)).toBeNull();
+  failed = false;
+  expect(await resolveOnlineByPreference(track)).toBeNull();
+  expect(mockRequestPlatformLyric).toHaveBeenCalledTimes(6);
+  expect(await resolveOnlineByPreference(track)).toBeNull();
+  expect(mockRequestPlatformLyric).toHaveBeenCalledTimes(6);
+});
+
 describe("resolveUserLyric 手动选择优先", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
@@ -382,13 +408,23 @@ describe("resolveOnlineByPreference 候选验证", () => {
 
   it("基准不足以判断时保留基准", async () => {
     mockPlatforms({
+      netease: { format: "lrc", content: "[00:01.00]Only one line" },
+      qqmusic: { format: "qrc", content: timedLyric() },
+    });
+    const result = await resolveOnlineByPreference(createTrack("short-song"));
+    expect(result?.source.platform).toBe("netease");
+    expect(mockForgetMatch).not.toHaveBeenCalled();
+  });
+
+  it("本平台只返回纯音乐占位时允许使用其他来源的实质歌词", async () => {
+    mockPlatforms({
       netease: { format: "lrc", content: "[00:01.00]纯音乐，请欣赏" },
       qqmusic: { format: "qrc", content: timedLyric() },
     });
 
     const result = await resolveOnlineByPreference(createTrack("song"));
 
-    expect(result?.source.platform).toBe("netease");
+    expect(result?.source.platform).toBe("qqmusic");
     expect(mockForgetMatch).not.toHaveBeenCalled();
   });
 

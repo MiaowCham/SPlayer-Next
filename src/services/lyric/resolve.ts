@@ -21,6 +21,7 @@ import {
   requestTTMLSearch,
 } from "./request";
 import { hasWordTiming, parseMainLines, verifyCandidate } from "./verify";
+import { cacheInstrumental, isCachedInstrumental, isInstrumentalResponse } from "./instrumental";
 
 /** 渲染进程歌词日志：经 IPC 落到主进程文件日志 */
 const logLyric = (level: "info" | "warn" | "error", message: string): void => {
@@ -81,13 +82,18 @@ const toOnlineResult = (data: LyricMatchResult): OnlineResult => ({
   },
 });
 
-/** 请求并转换指定平台歌词 */
+/** 仅收集同次解析中有明确返回的纯音乐证据，跳过无实质歌词的候选 */
 const resolvePlatformLyric = async (
   platform: Platform,
   track: Track,
   forceQuery = false,
+  evidence?: Set<Platform>,
 ): Promise<OnlineResult | null> => {
   const result = await requestPlatformLyric(platform, track, forceQuery);
+  if (result && isInstrumentalResponse(result)) {
+    evidence?.add(platform);
+    return null;
+  }
   return result ? toOnlineResult(result) : null;
 };
 
@@ -227,6 +233,7 @@ const resolveVerifiedOnline = async (
   track: Track,
   platforms: Platform[],
   options: OnlinePreferenceOptions,
+  evidence: Set<Platform>,
 ): Promise<OnlineResult | null> => {
   const isCurrent = options.shouldContinue ?? (() => true);
   const formatOrder = useSettingsStore().lyric.lyricFormatOrder ?? DEFAULT_LYRIC_FORMAT_ORDER;
@@ -242,11 +249,14 @@ const resolveVerifiedOnline = async (
       ? []
       : others.map(
           (platform) =>
-            [platform, resolvePlatformLyric(platform, track, options.forceQuery)] as const,
+            [
+              platform,
+              resolvePlatformLyric(platform, track, options.forceQuery, evidence),
+            ] as const,
         ),
   );
   const own = ownPlatform
-    ? await resolvePlatformLyric(ownPlatform, track, options.forceQuery)
+    ? await resolvePlatformLyric(ownPlatform, track, options.forceQuery, evidence)
     : null;
   if (!isCurrent()) return null;
   if (own) options.onCandidate?.(own);
@@ -269,7 +279,7 @@ const resolveVerifiedOnline = async (
 
   const evaluate = async (platform: Platform): Promise<void> => {
     const result = await (requests.get(platform) ??
-      resolvePlatformLyric(platform, track, options.forceQuery));
+      resolvePlatformLyric(platform, track, options.forceQuery, evidence));
     if (!isCurrent()) return;
     if (result) {
       const lines = parseMainLines(result.source.format, result.input.content);
@@ -374,17 +384,25 @@ export const resolveOnlineByPreference = async (
     `resolveOnlineByPreference: preference=${preference}, smartPreferOnline=${settings.lyric.smartPreferOnline}, candidates=${candidates.join(",")}`,
   );
 
-  if (settings.lyric.smartPreferOnline) return resolveVerifiedOnline(track, candidates, options);
+  if (!hasLocal && !options.forceQuery && isCachedInstrumental(track)) return null;
+  const evidence = new Set<Platform>();
+  if (settings.lyric.smartPreferOnline) {
+    const best = await resolveVerifiedOnline(track, candidates, options, evidence);
+    if (!best && isCurrent() && !hasLocal && !options.forceQuery)
+      cacheInstrumental(track, evidence);
+    return best;
+  }
 
   // 自身平台的歌词最可靠，优先于音源排序
   const ownFirst = [...candidates].sort(
     (left, right) => Number(right === track.source) - Number(left === track.source),
   );
   for (const platform of ownFirst) {
-    const result = await resolvePlatformLyric(platform, track, options.forceQuery);
+    const result = await resolvePlatformLyric(platform, track, options.forceQuery, evidence);
     if (!isCurrent()) return null;
     if (result) return result;
   }
+  if (!hasLocal && !options.forceQuery) cacheInstrumental(track, evidence);
   return null;
 };
 

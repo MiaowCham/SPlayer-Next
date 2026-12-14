@@ -106,13 +106,17 @@ const parseWords = (body: string, lineStart: number, isLnt = false): LyricWord[]
 };
 
 /** 背景歌词常以括号包裹，逐字标签可能将首尾括号拆到不同单词中。 */
-const stripBackgroundBrackets = (words: LyricWord[]): void => {
+export const stripBackgroundBrackets = (words: LyricWord[]): void => {
+  while (words.length && !words[0].word.trim()) words.shift();
+  while (words.length && !words.at(-1)!.word.trim()) words.pop();
   const first = words[0];
+  if (first && /^\s*[（(]/.test(first.word)) first.word = first.word.trimStart();
   if (first?.word.startsWith("(") || first?.word.startsWith("（")) {
     first.word = first.word.slice(1);
     if (!first.word) words.shift();
   }
   const last = words.at(-1);
+  if (last && /[）)]\s*$/.test(last.word)) last.word = last.word.trimEnd();
   if (last?.word.endsWith(")") || last?.word.endsWith("）")) {
     last.word = last.word.slice(0, -1);
     if (!last.word) words.pop();

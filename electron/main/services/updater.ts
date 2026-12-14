@@ -82,43 +82,65 @@ const publish = (
   } satisfies UpdateEvent);
 };
 
-/** 按发布时间定位最新 CI，避免按日期或提交哈希的字典顺序比较版本 */
-const latestCi = async (): Promise<string> => {
+type Release = {
+  draft: boolean;
+  prerelease: boolean;
+  tag_name: string;
+  published_at: string;
+  body?: string;
+  assets?: { name: string }[];
+};
+
+/** 读取分支发布信息，保留服务端的精确发布时间和更新说明 */
+const readRelease = async <T>(suffix: string): Promise<T> => {
   const response = await fetch(
-    "https://api.github.com/repos/MiaowCham/SPlayer-Next/releases?per_page=100",
+    "https://api.github.com/repos/MiaowCham/SPlayer-Next/releases" + suffix,
     { signal: AbortSignal.timeout(15000) },
   );
-  if (!response.ok) throw new Error(`GitHub Releases HTTP ${response.status}`);
-  const releases = (await response.json()) as {
-    draft: boolean;
-    prerelease: boolean;
-    tag_name: string;
-    published_at: string;
-  }[];
-  const latest = releases
-    .filter(
-      (item) =>
-        !item.draft &&
-        item.prerelease &&
-        /^v\d+\.\d+\.\d+-CI\.\d{4}\.[a-f0-9]{7}$/.test(item.tag_name),
-    )
-    .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))[0];
-  if (!latest) throw new Error("未找到 CI 构建版");
-  return latest.tag_name;
+  if (!response.ok) throw new Error("GitHub Releases HTTP " + response.status);
+  return response.json() as Promise<T>;
+};
+
+/** 使用 GitHub 的发布时间选版，避免跨年或同日的哈希排序错误 */
+const latestRelease = async (ci: boolean): Promise<Release> => {
+  const releases = await readRelease<Release[]>("?per_page=100");
+  const pattern = ci
+    ? /^v\d+\.\d+\.\d+-CI\.\d{4}\.[a-f0-9]{7}$/
+    : /^v\d+\.\d+\.\d+(?:-Release\.\d{4})?$/;
+  const eligible = (item: Release) =>
+    !item.draft &&
+    item.prerelease === ci &&
+    pattern.test(item.tag_name) &&
+    Number.isFinite(Date.parse(item.published_at));
+  const candidates = releases
+    .filter(eligible)
+    .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
+  // 独立的 macOS 任务可能仍在排队，保留最近一次可安装的版本
+  const latest =
+    (isMac
+      ? candidates.find((item) => item.assets?.some((asset) => asset.name.endsWith(".dmg")))
+      : undefined) ??
+    candidates[0] ??
+    (!ci ? await readRelease<Release>("/latest") : undefined);
+  if (!latest || !eligible(latest)) throw new Error("未找到对应通道的发布版本");
+  return latest;
 };
 
 /** 仅在更新器空闲时配置通道，允许跨通道安装旧版本和同日不同提交 */
 const applyChannel = (tag: string | null): void => {
   const ci = state.channel === "ci";
   autoUpdater.channel = ci ? "ci" : "latest";
-  autoUpdater.allowPrerelease = ci;
-  autoUpdater.allowDowngrade = state.channel !== "stable" || app.getVersion().includes("-CI.");
+  autoUpdater.allowPrerelease = tag !== null;
+  autoUpdater.allowDowngrade =
+    state.channel !== "stable" ||
+    /-(CI|Release)\./.test(app.getVersion()) ||
+    tag?.startsWith("v" + app.getVersion() + "-Release.") === true;
   autoUpdater.setFeedURL(
-    ci
+    tag
       ? { provider: "generic", url: `${releasesUrl()}/download/${tag}` }
       : {
           provider: "github",
-          owner: state.channel === "upstream" ? "SPlayer-Dev" : "MiaowCham",
+          owner: "SPlayer-Dev",
           repo: "SPlayer-Next",
         },
   );
@@ -161,8 +183,17 @@ const runCheck = (manual: boolean): void => {
   publish({ phase: "checking", meta: null, percent: 0, error: null });
   void (async () => {
     try {
-      const tag = state.channel === "ci" ? await latestCi() : null;
+      const release =
+        state.channel === "upstream" ? null : await latestRelease(state.channel === "ci");
+      const tag = release?.tag_name ?? null;
       if (disposed || current.generation !== generation) return;
+      if (
+        tag === "v" + releaseVersion(app.getVersion()) ||
+        (isMac && release?.assets && !release.assets.some((asset) => asset.name.endsWith(".dmg")))
+      ) {
+        publish({ phase: "upToDate", meta: null }, "upToDate", current.manual);
+        return;
+      }
       applyChannel(tag);
       const result = await autoUpdater.checkForUpdates();
       if (disposed || current.generation !== generation) return;
@@ -171,12 +202,16 @@ const runCheck = (manual: boolean): void => {
       const sameUpstream =
         state.channel === "upstream" && result.updateInfo.version === app.getVersion();
       if (tag && tag !== `v${releaseVersion(result.updateInfo.version)}`)
-        throw new Error("CI 版本信息与发布标签不匹配");
+        throw new Error("版本信息与发布标签不匹配");
       if (result.isUpdateAvailable || sameUpstream) {
         publish(
           {
             phase: "available",
-            meta: toMeta(result.updateInfo),
+            meta: toMeta({
+              ...result.updateInfo,
+              releaseNotes: release?.body ?? result.updateInfo.releaseNotes,
+              releaseDate: release?.published_at ?? result.updateInfo.releaseDate,
+            }),
             mode: sameUpstream ? "external" : getMode(),
           },
           "available",

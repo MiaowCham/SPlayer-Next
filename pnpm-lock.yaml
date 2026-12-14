@@ -191,8 +191,8 @@ overrides:
   node-abi: ^4.33.0
 
 patchedDependencies:
-  '@applemusic-like-lyrics/core@0.7.2': b9e6b8e7abccfb0658e8bc9efdb71fe6bf2b2bb7dce0dcada11e0fb949b8fa9a
-  lyric-dom@0.3.1: 5c3bd794f0ff53918093a8673ab63f6cae3b624da134de9936a27e5a25bb7f97
+  '@applemusic-like-lyrics/core@0.7.2': 966c50f3bd567a7d067cdf175a1802c9df763623e2ea28c58a40187cb7bdfbb4
+  lyric-dom@0.3.1: 0dc4d650cee835544dc74b36559bd6aae5a4ea37b0e67716655aa648a192edf3
   lyric-kit@0.7.0: 111a795c28a688461ba6b2d287080a1634b78c2b810a349691e448a3e8b819e6
 
 importers:
@@ -256,7 +256,7 @@ importers:
     devDependencies:
       '@applemusic-like-lyrics/core':
         specifier: ^0.7.2
-        version: 0.7.2(patch_hash=b9e6b8e7abccfb0658e8bc9efdb71fe6bf2b2bb7dce0dcada11e0fb949b8fa9a)(@pixi/app@7.4.3(@pixi/core@7.4.3)(@pixi/display@7.4.3(@pixi/core@7.4.3)))(@pixi/core@7.4.3)(@pixi/display@7.4.3(@pixi/core@7.4.3))(@pixi/filter-blur@7.4.3(@pixi/core@7.4.3))(@pixi/filter-bulge-pinch@5.1.1(@pixi/core@7.4.3))(@pixi/filter-color-matrix@7.4.3(@pixi/core@7.4.3))(@pixi/sprite@7.4.3(@pixi/core@7.4.3)(@pixi/display@7.4.3(@pixi/core@7.4.3)))
+        version: 0.7.2(patch_hash=966c50f3bd567a7d067cdf175a1802c9df763623e2ea28c58a40187cb7bdfbb4)(@pixi/app@7.4.3(@pixi/core@7.4.3)(@pixi/display@7.4.3(@pixi/core@7.4.3)))(@pixi/core@7.4.3)(@pixi/display@7.4.3(@pixi/core@7.4.3))(@pixi/filter-blur@7.4.3(@pixi/core@7.4.3))(@pixi/filter-bulge-pinch@5.1.1(@pixi/core@7.4.3))(@pixi/filter-color-matrix@7.4.3(@pixi/core@7.4.3))(@pixi/sprite@7.4.3(@pixi/core@7.4.3)(@pixi/display@7.4.3(@pixi/core@7.4.3)))
       '@electron-toolkit/eslint-config-ts':
         specifier: ^3.1.0
         version: 3.1.0(eslint@10.14.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
@@ -367,7 +367,7 @@ importers:
         version: 1.10.0
       lyric-dom:
         specifier: ^0.3.1
-        version: 0.3.1(patch_hash=5c3bd794f0ff53918093a8673ab63f6cae3b624da134de9936a27e5a25bb7f97)
+        version: 0.3.1(patch_hash=0dc4d650cee835544dc74b36559bd6aae5a4ea37b0e67716655aa648a192edf3)
       markdown-it-mathjax3:
         specifier: ^4.3.2
         version: 4.3.2
@@ -5791,7 +5791,7 @@ snapshots:
       package-manager-detector: 1.9.0
       tinyexec: 1.3.1
 
-  '@applemusic-like-lyrics/core@0.7.2(patch_hash=b9e6b8e7abccfb0658e8bc9efdb71fe6bf2b2bb7dce0dcada11e0fb949b8fa9a)(@pixi/app@7.4.3(@pixi/core@7.4.3)(@pixi/display@7.4.3(@pixi/core@7.4.3)))(@pixi/core@7.4.3)(@pixi/display@7.4.3(@pixi/core@7.4.3))(@pixi/filter-blur@7.4.3(@pixi/core@7.4.3))(@pixi/filter-bulge-pinch@5.1.1(@pixi/core@7.4.3))(@pixi/filter-color-matrix@7.4.3(@pixi/core@7.4.3))(@pixi/sprite@7.4.3(@pixi/core@7.4.3)(@pixi/display@7.4.3(@pixi/core@7.4.3)))':
+  '@applemusic-like-lyrics/core@0.7.2(patch_hash=966c50f3bd567a7d067cdf175a1802c9df763623e2ea28c58a40187cb7bdfbb4)(@pixi/app@7.4.3(@pixi/core@7.4.3)(@pixi/display@7.4.3(@pixi/core@7.4.3)))(@pixi/core@7.4.3)(@pixi/display@7.4.3(@pixi/core@7.4.3))(@pixi/filter-blur@7.4.3(@pixi/core@7.4.3))(@pixi/filter-bulge-pinch@5.1.1(@pixi/core@7.4.3))(@pixi/filter-color-matrix@7.4.3(@pixi/core@7.4.3))(@pixi/sprite@7.4.3(@pixi/core@7.4.3)(@pixi/display@7.4.3(@pixi/core@7.4.3)))':
     dependencies:
       '@pixi/app': 7.4.3(@pixi/core@7.4.3)(@pixi/display@7.4.3(@pixi/core@7.4.3))
       '@pixi/core': 7.4.3
@@ -9319,7 +9319,7 @@ snapshots:
     dependencies:
       yallist: 4.0.0
 
-  lyric-dom@0.3.1(patch_hash=5c3bd794f0ff53918093a8673ab63f6cae3b624da134de9936a27e5a25bb7f97): {}
+  lyric-dom@0.3.1(patch_hash=0dc4d650cee835544dc74b36559bd6aae5a4ea37b0e67716655aa648a192edf3): {}
 
   lyric-kit@0.7.0(patch_hash=111a795c28a688461ba6b2d287080a1634b78c2b810a349691e448a3e8b819e6): {}
 

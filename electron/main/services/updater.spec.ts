@@ -98,6 +98,13 @@ describe.each(["win32", "linux"])("统一更新任务（%s）", (platform) => {
       portable: false,
       appx: false,
     });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => [{ prerelease: false, tag_name: "v1.3.0", published_at: "2026-09-30" }],
+      }),
+    );
     mocks.check.mockReset().mockResolvedValue(available);
     mocks.download.mockReset().mockResolvedValue([]);
     mocks.install.mockReset();
@@ -110,6 +117,42 @@ describe.each(["win32", "linux"])("统一更新任务（%s）", (platform) => {
       vi.unstubAllEnvs();
       vi.unstubAllGlobals();
     }
+  });
+
+  it("正式版按精确发布时间处理跨年版本和更新说明", async () => {
+    const published_at = "2027-01-02T11:32:14Z";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => [
+          {
+            prerelease: false,
+            tag_name: "v1.3.0-Release.1231",
+            published_at: "2026-12-31T23:59:59Z",
+          },
+          { prerelease: false, tag_name: "v1.3.0-Release.0102", published_at, body: "新版本说明" },
+          {
+            prerelease: true,
+            tag_name: "v1.3.0-CI.0102.fffffff",
+            published_at: "2027-01-02T11:32:15Z",
+          },
+        ],
+      }),
+    );
+    mocks.check.mockResolvedValueOnce({
+      ...available,
+      updateInfo: { ...info, version: "1.3.0-Release.d0102" },
+    });
+    const service = await import("./updater");
+    service.initUpdater();
+    service.checkForUpdates(true);
+    await flushPromises();
+    expect(service.getUpdateState().meta).toMatchObject({
+      version: "1.3.0-Release.0102",
+      releaseNotes: "新版本说明",
+      releaseDate: published_at,
+    });
   });
 
   it("CI 按发布时间选择分支预发布，并还原带前导零的标签", async () => {
@@ -148,9 +191,8 @@ describe.each(["win32", "linux"])("统一更新任务（%s）", (platform) => {
     await flushPromises();
     const updater = (await import("electron-updater")).default.autoUpdater;
     expect(mocks.feed).toHaveBeenCalledWith({
-      provider: "github",
-      owner: "MiaowCham",
-      repo: "SPlayer-Next",
+      provider: "generic",
+      url: "https://github.com/MiaowCham/SPlayer-Next/releases/download/v1.3.0",
     });
     expect(updater.channel).toBe("latest");
     expect(updater.allowDowngrade).toBe(false);
@@ -168,6 +210,7 @@ describe.each(["win32", "linux"])("统一更新任务（%s）", (platform) => {
     const service = await import("./updater");
     service.initUpdater();
     service.checkForUpdates(false);
+    await flushPromises();
     mocks.channel = "upstream";
     service.syncUpdateChannel();
     mocks.channel = "stable";
@@ -250,6 +293,13 @@ describe.each(["win32", "linux"])("统一更新任务（%s）", (platform) => {
     await flushPromises();
     service.checkForUpdates(false);
     expect(mocks.check).toHaveBeenCalledTimes(1);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => [{ prerelease: false, tag_name: "v1.4.0", published_at: "2026-10-01" }],
+      }),
+    );
     mocks.check.mockResolvedValueOnce({ ...available, updateInfo: { ...info, version: "1.4.0" } });
     service.checkForUpdates(true);
     expect(service.getUpdateState()).toMatchObject({ phase: "checking", meta: null });
@@ -297,6 +347,7 @@ describe.each(["win32", "linux"])("统一更新任务（%s）", (platform) => {
     service.checkForUpdates(false);
     service.checkForUpdates(true);
     service.downloadUpdate();
+    await flushPromises();
     expect(mocks.check).toHaveBeenCalledOnce();
     expect(mocks.download).not.toHaveBeenCalled();
     pending.resolve(none);

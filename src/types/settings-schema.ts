@@ -6,9 +6,10 @@ export type SettingWidgetType =
 
 /** 选择项 */
 export interface SettingOption {
+  visible?: () => boolean;
   value: string | number | boolean;
   /** i18n key */
-  labelKey?: string;
+  labelKey?: string; // 选项文案
   /** 字面 label */
   label?: string;
 }

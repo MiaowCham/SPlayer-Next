@@ -48,18 +48,25 @@ const originName = computed(
 /** 当前混合模式：gapless 与未就绪的 automix 都视为关闭 */
 const mixMode = computed<MixMode>(() => {
   if (settings.player.transitionMode === "crossfade") return "crossfade";
-  if (settings.player.transitionMode === "automix" && isAutoMixReady()) return "automix";
+  if (
+    settings.player.transitionMode === "automix" &&
+    settings.player.automixEnabled &&
+    isAutoMixReady()
+  )
+    return "automix";
   return "none";
 });
 
 /** 自动过渡曾启用且模型就绪后，播放列表才允许切换 AutoMix */
 const mixSequence = computed<MixMode[]>(() =>
   MIX_SEQUENCE.filter(
-    (mode) => mode !== "automix" || (settings.player.automixEverEnabled && isAutoMixReady()),
+    (mode) => mode !== "automix" || (settings.player.automixEnabled && isAutoMixReady()),
   ),
 );
 
 /** 过渡按钮文案，关闭态只保留图标 */
+const mixText = ref<HTMLElement>();
+const { width: mixWidth } = useElementSize(mixText);
 const mixLabel = computed(() => t(`playlist.mixMode.${mixMode.value}`));
 
 /** 当前曲目唯一键，用于从历史记录里排除正在播放的歌 */
@@ -284,7 +291,6 @@ const cycleMixMode = async (): Promise<void> => {
   const sequence = mixSequence.value;
   const next = sequence[(sequence.indexOf(mixMode.value) + 1) % sequence.length] ?? "none";
   settings.player.transitionMode = next;
-  if (next === "automix") settings.player.automixEverEnabled = true;
   if (next === "none") return;
   settings.player.preloadNextTrack = true;
   if (!settings.system.cache.songCache.enabled) {
@@ -351,7 +357,7 @@ const scrollToUpcoming = (): void => {
           round
           :size="40"
           class="pointer-events-auto"
-          :style="{ gap: mixMode === 'none' ? '0px' : '6px' }"
+          style="gap: 0"
           :class="mixMode === 'none' ? '' : '!bg-cover/90 !text-black hover:!bg-cover/100'"
           :aria-pressed="mixMode !== 'none'"
           :aria-label="mixLabel"
@@ -359,13 +365,13 @@ const scrollToUpcoming = (): void => {
         >
           <template #icon><IconLucideBlend /></template>
           <span
-            class="grid overflow-hidden transition-[grid-template-columns,opacity] duration-300 ease-out"
+            class="overflow-hidden transition-[width,opacity] duration-300 ease-out"
             :style="{
-              gridTemplateColumns: mixMode === 'none' ? '0fr' : '1fr',
+              width: mixMode === 'none' ? '0px' : mixWidth + 6 + 'px',
               opacity: mixMode === 'none' ? 0 : 1,
             }"
           >
-            <span class="min-w-0 overflow-hidden whitespace-nowrap">{{ mixLabel }}</span>
+            <span ref="mixText" class="block w-max whitespace-nowrap pl-1.5">{{ mixLabel }}</span>
           </span>
         </SButton>
       </div>

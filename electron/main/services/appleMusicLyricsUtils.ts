@@ -2,6 +2,7 @@ import type { Track } from "@shared/types/player";
 
 /** Apple Music 搜索候选。 */
 export interface AppleMusicSong {
+  artwork?: string;
   id: string;
   title: string;
   artist: string;

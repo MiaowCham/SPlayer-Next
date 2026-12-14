@@ -73,28 +73,32 @@ const canSeek = computed(() => (followsMain.value || ready.value) && !busy.value
 const lyricTime = computed(() =>
   getPresentationTime(position.value, offset.value, status.deviceLatencyMs, speed.value),
 );
-const displayLines = computed(() => {
-  const lyric = settings.lyric;
-  const spacing = getLyricSpacing(lyric, props.track, {
+const previewPronunciation = ref(false);
+const previewSpacing = ref<"auto" | "original" | "spaces">("auto");
+const initialSpacing = computed(() =>
+  getLyricSpacing(settings.lyric, props.track, {
     source: props.candidate.local ? "managed" : "online",
     versionId: props.candidate.id,
     format: props.candidate.format,
     provider: props.candidate.origin === "appleMusic" ? "appleMusic" : undefined,
-  });
+  }),
+);
+const displayLines = computed(() => {
+  const lyric = settings.lyric;
+  const spacing = previewSpacing.value;
   const lines =
     spacing === "original"
       ? props.lines.map((line) => ({ ...line, preserveRomanizationSpacing: true }))
       : props.lines;
-  const pronounced =
-    lyric.largerLyricText === "pronunciation"
-      ? promoteDefaultPronunciation(
-          lines,
-          lyric.forceLinePronunciationAsMain,
-          spacing === "spaces",
-          lyric.showRomanization,
-          lyric.showRomanization,
-        )
-      : lines;
+  const pronounced = previewPronunciation.value
+    ? promoteDefaultPronunciation(
+        lines,
+        lyric.forceLinePronunciationAsMain,
+        spacing === "spaces",
+        lyric.showRomanization,
+        lyric.showRomanization,
+      )
+    : lines;
   return pronounced.map((line, index) => {
     const original = lines[index];
     const originalText = original.words.map((word) => word.word).join("");
@@ -308,8 +312,11 @@ const scrollToLine = (index: number | undefined, behavior: ScrollBehavior = "smo
   }
 };
 
-/** 空档按距歌词区间的距离定位，不改变高亮和播放进度 */
-const locateActiveLine = (): void => {
+/**
+ * 空档按距歌词区间的距离定位，不改变高亮和播放进度
+ * @param behavior - 首次打开时直接定位，手动操作时平滑滚动
+ */
+const locateActiveLine = (behavior: ScrollBehavior = "smooth"): void => {
   manualScrollUntil = 0;
   let target = primaryActiveIndex.value;
   if (target === undefined) {
@@ -326,7 +333,7 @@ const locateActiveLine = (): void => {
       }
     }
   }
-  scrollToLine(target, "smooth");
+  scrollToLine(target, behavior);
 };
 
 /** 保存当前版本的独立偏移，留在预览中继续查看效果 */
@@ -359,7 +366,8 @@ watch(
     offset.value = savedOffset.value = 0;
     manualScrollUntil = 0;
     syncPosition();
-    void nextTick(() => scrollToLine(primaryActiveIndex.value, "instant"));
+    previewPronunciation.value = settings.lyric.largerLyricText === "pronunciation";
+    previewSpacing.value = initialSpacing.value;
     try {
       const saved = await window.api.lyrics.getVersionOffset(
         toRaw(props.track),
@@ -369,7 +377,11 @@ watch(
     } catch {
       if (valid) toast.error(t("lyricManager.offsetLoadFailed"));
     } finally {
-      if (valid) offsetLoading.value = false;
+      if (valid) {
+        offsetLoading.value = false;
+        await nextTick();
+        if (valid && !manualScrollUntil) locateActiveLine("instant");
+      }
     }
   },
   { immediate: true },
@@ -401,10 +413,17 @@ watch(primaryActiveIndex, (nextIndex) => {
   if (performance.now() < manualScrollUntil) return;
   scrollToLine(nextIndex, "smooth");
 });
+watch(
+  [lineList, previewPronunciation, previewSpacing],
+  () => {
+    if (props.open && lineList.value) void nextTick(() => locateActiveLine("instant"));
+  },
+  { flush: "post" },
+);
 watch(ready, (isReady) => {
   if (isReady && props.open) {
     manualScrollUntil = 0;
-    void nextTick(() => scrollToLine(primaryActiveIndex.value, "instant"));
+    void nextTick(() => locateActiveLine("instant"));
   }
 });
 watch(visibility, (value) => {
@@ -463,7 +482,7 @@ onBeforeUnmount(closePreview);
           circle
           :title="t('player.locateCurrentLyric')"
           :disabled="!lines.length"
-          @click="locateActiveLine"
+          @click="locateActiveLine()"
         >
           <template #icon><IconLucideLocateFixed /></template>
         </SButton>
@@ -588,6 +607,28 @@ onBeforeUnmount(closePreview);
         </label>
         <SButton variant="ghost" :disabled="offsetLoading" @click="offset = 0">
           {{ t("common.reset") }}
+        </SButton>
+        <SButton
+          variant="secondary"
+          :aria-pressed="previewPronunciation"
+          @click="previewPronunciation = !previewPronunciation"
+        >
+          {{ t("settings.largerLyricText.label") }} ·
+          {{
+            t(
+              previewPronunciation
+                ? "settings.largerLyricText.pronunciation"
+                : "settings.largerLyricText.lyrics",
+            )
+          }}
+        </SButton>
+        <SButton
+          variant="secondary"
+          :aria-pressed="previewSpacing === 'spaces'"
+          @click="previewSpacing = previewSpacing === 'spaces' ? 'original' : 'spaces'"
+        >
+          {{ t("lyricManager.previewSpacing") }} ·
+          {{ t("settings.lyricVersionSpacing." + previewSpacing) }}
         </SButton>
         <SButton
           class="ml-auto"

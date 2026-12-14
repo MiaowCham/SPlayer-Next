@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useSettingsStore } from "@/stores/settings";
 import { useMediaStore } from "@/stores/media";
+import { useTrackArtwork } from "@/composables/useTrackArtwork";
 import { useStatusStore } from "@/stores/status";
 import DEFAULT_COVER from "@/assets/images/song.jpg";
 import type { TitaniumRendererOptions } from "@applemusic-like-lyrics/core";
@@ -71,7 +72,9 @@ const bgPlaying = computed(() => {
 });
 
 // 模糊模式：双缓冲层，切歌时交叉淡入淡出
-const initialCover = media.track?.cover || DEFAULT_COVER;
+const choice = useTrackArtwork(() => media.track);
+const cover = computed(() => choice.value.cover || media.track?.cover || DEFAULT_COVER);
+const initialCover = cover.value;
 const blurLayers = reactive([
   { src: initialCover, active: true },
   { src: "", active: false },
@@ -80,7 +83,7 @@ let currentLayerIndex = 0;
 let preloadImg: HTMLImageElement | null = null;
 let switchToken = 0;
 
-watch([() => media.track?.cover, () => status.isPlayerExpanded], ([newCover, expanded]) => {
+watch([cover, () => status.isPlayerExpanded], ([newCover, expanded]) => {
   const targetCover = newCover || DEFAULT_COVER;
   // 相同不切换
   if (blurLayers[currentLayerIndex].src === targetCover) return;
@@ -158,7 +161,7 @@ onBeforeUnmount(() => {
     @transitionend="onFluidTransitionEnd"
   >
     <BackgroundRender
-      :album="media.track?.cover || DEFAULT_COVER"
+      :album="cover"
       :playing="bgPlaying"
       :fps="settings.player.playerBgFps"
       :flow-speed="settings.player.playerBgFlowSpeed"
@@ -179,7 +182,7 @@ onBeforeUnmount(() => {
   >
     <AppleMusicBackground
       :variant="bgType === 'apple-music-classic' ? 'classic' : 'modern'"
-      :album="media.track?.cover || DEFAULT_COVER"
+      :album="cover"
       :visible="props.visible"
       :playing="bgPlaying"
       :audio-playing="status.isPlaying"

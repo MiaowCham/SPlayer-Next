@@ -70,10 +70,12 @@ const commitPreview = async (value: number | string): Promise<void> => {
 };
 
 const selectOptions = computed(() =>
-  (props.item.options ?? []).map((o) => ({
-    value: o.value,
-    label: o.label ?? (o.labelKey ? t(o.labelKey) : String(o.value)),
-  })),
+  (props.item.options ?? [])
+    .filter((o) => o.visible?.() ?? true)
+    .map((o) => ({
+      value: o.value,
+      label: o.label ?? (o.labelKey ? t(o.labelKey) : String(o.value)),
+    })),
 );
 
 const isChildrenActive = computed(() => {

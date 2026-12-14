@@ -28,6 +28,8 @@ import "@applemusic-like-lyrics/core/style.css";
  * 消费位置、未迁移字段和验证步骤见根目录 amll-hooks.md。
  */
 type AmlLyricLine = LyricLine & {
+  /** 避免 Core 在拆分正文时重排副行发音的边界空格 */
+  __amllSkipWhitespaceSplit?: true;
   /** 关闭逐字高亮，由 Core 重建遮罩时消费 */
   __amllDisableWordHighlight?: true;
   /** 关闭强调，由 Core 构建单词时消费 */
@@ -168,7 +170,7 @@ const syncAlignPosition = (): void => {
           props.alignPosition,
           wrapperRef.value?.clientHeight ?? 0,
           overlap.firstHeight,
-          overlap.secondHeight,
+          props.alignPosition > 0.4 ? overlap.secondHeight : overlap.firstHeight,
           overlap.gap,
           overlap.overlapDuration,
         )
@@ -245,6 +247,13 @@ const processedLyrics = computed(() => {
       }
     }
     if (displayLine.words) {
+      if (
+        displayLine === line &&
+        wordPronunciationVisible &&
+        (line.preserveRomanizationSpacing || props.forceSyllableSpacing)
+      ) {
+        newLine.__amllSkipWhitespaceSplit = true;
+      }
       const spacedRomanization =
         displayLine === line && props.forceSyllableSpacing && wordPronunciationVisible
           ? promotePronunciation(line, "word", true).words
@@ -400,7 +409,7 @@ onMounted(async () => {
   await nextFrame();
   if (playerRef.value !== player) return;
 
-  const currentTime = Math.round(props.initialTime);
+  const currentTime = Math.round(timelineTime);
   if (props.playing) player.resume();
   else player.pause();
   // 等待期间可能更新歌词，使用此时的最新数据避免再次重建视图
@@ -592,6 +601,7 @@ defineExpose({
 }
 
 :deep(.amll-lyric-player) {
+  filter: var(--amll-boost-filter, none);
   --amll-lp-font-size: 1em;
   --amll-lp-color: var(--lp-color, #fff);
   width: 100%;
@@ -607,10 +617,6 @@ defineExpose({
 /* 发音副行与正文之间留出呼吸空间，避免过于拥挤 */
 :deep([data-amll-role="romanization"]:not(:empty)) {
   margin-top: 0.18em;
-}
-
-:deep(.amll-lyric-player [class*="romanWord"]) {
-  margin-top: 0.2em;
 }
 
 :deep(:lang(zh)),

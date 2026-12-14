@@ -133,6 +133,8 @@ export interface LyricSearchSource {
 
 /** 搜索结果仅携带曲目元数据，正文在选中后按需获取 */
 export interface LyricSearchSong {
+  cover?: string;
+  coverOriginal?: string;
   id: string;
   mid?: string;
   title: string;
@@ -264,6 +266,8 @@ export interface LyricMatchExtra {
 
 /** 歌词匹配结果 */
 export interface LyricMatchResult extends LyricInput {
+  /** 服务端明确标记为纯音乐 */
+  instrumental?: boolean;
   platform: Platform;
   /** 主歌词格式 */
   format: LyricFormat;

@@ -111,6 +111,21 @@ const dependencies: Dependency[] = [
     url: "https://github.com/kid141252010/am-ttml-fetch",
   },
   {
+    name: "pinyin-pro",
+    url: "https://github.com/zh-lx/pinyin-pro",
+    descriptionKey: "settings.about.pinyin",
+  },
+  {
+    name: "kuromoji.js",
+    url: "https://github.com/takuyaa/kuromoji.js",
+    descriptionKey: "settings.about.kuromoji",
+  },
+  {
+    name: "WanaKana",
+    url: "https://github.com/WaniKani/WanaKana",
+    descriptionKey: "settings.about.wana",
+  },
+  {
     name: "Codex",
     descriptionKey: "settings.about.dependencies.codex",
     url: "https://openai.com/codex/",
@@ -132,14 +147,16 @@ const developers = ref<Contributor[]>([]);
 const showAllDevelopers = ref(false);
 
 /** 默认仅展示前 6 位，其余折叠 */
-const visibleDevelopers = computed(() =>
-  showAllDevelopers.value ? developers.value : developers.value.slice(0, 6),
-);
-const hasMoreDevelopers = computed(() => developers.value.length > 6);
+const visibleDevelopers = computed(() => {
+  return showAllDevelopers.value ? developers.value : developers.value.slice(0, 5);
+});
+const hasMoreDevelopers = computed(() => developers.value.length > 5);
 
 onMounted(async () => {
   try {
-    developers.value = await getContributors();
+    developers.value = (await getContributors())
+      .filter((dev) => dev.login.toLowerCase() !== "miaowcham")
+      .sort((a, b) => Number(b.login === "imsyy") - Number(a.login === "imsyy"));
   } catch (error) {
     console.error("获取贡献者失败:", error);
   }
@@ -261,9 +278,7 @@ onMounted(async () => {
           <SImg src="https://github.com/MiaowCham.png" class="size-9 rounded-full shrink-0" />
           <div class="min-w-0">
             <div class="text-sm font-medium text-on-surface truncate">MiaowCham</div>
-            <div class="text-xs text-on-surface-variant/60 truncate">
-              {{ t("settings.about.forkAuthor") }}
-            </div>
+            <div class="text-xs text-on-surface-variant/60 truncate">Fork Author</div>
           </div>
         </SCard>
         <SCard
@@ -284,11 +299,7 @@ onMounted(async () => {
           <div class="min-w-0">
             <div class="text-sm font-medium text-on-surface truncate">{{ dev.login }}</div>
             <div class="text-xs text-on-surface-variant/60 truncate">
-              {{
-                dev.login === "MiaowCham"
-                  ? t("settings.about.forkAuthor")
-                  : t("settings.about.contributor")
-              }}
+              {{ dev.login === "imsyy" ? "Original Author" : "Contributor" }}
             </div>
           </div>
         </SCard>

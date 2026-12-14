@@ -17,7 +17,7 @@ describe("Lyrics Next v3.0", () => {
 [lyrics: format@Lyrics Next]
 [00:12,00:18,Verse]
 [00:12,00:14,L1,v1]<00:12,00:13>沿着<00:13,00:14>海岸
-[x-bg]<00:11.500,00:13.500>啊
+[x-bg]<00:11.500,00:13.500>（啊）
 [00:16,00:18,L2]等你
 
 [translate: format@LRCN Trans]
@@ -40,6 +40,7 @@ describe("Lyrics Next v3.0", () => {
     ]);
     expect(lines[0].words.map((word) => word.romanWord)).toEqual(["yánzhe ", "hǎi’àn"]);
     expect(lines[1]).toMatchObject({ startTime: 11500, endTime: 13500, isBG: true });
+    expect(lines[1].words[0].word).toBe("啊");
     expect(lines[2].romanLyric).toBe("děng nǐ");
   });
 

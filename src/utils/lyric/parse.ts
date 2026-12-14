@@ -12,7 +12,7 @@ import type { LyricFormat, LyricInput, LyricLine } from "@shared/types/lyrics";
 import { DEFAULT_LYRIC_FORMAT_ORDER } from "@shared/types/lyrics";
 import { parseTTML } from "./parseTTML";
 import { parseLQEInput } from "./parseLQE";
-import { parseLNT, parseLRCN } from "./parseLRCN";
+import { parseLNT, parseLRCN, stripBackgroundBrackets } from "./parseLRCN";
 import { parseLrcnV3, parseLrcnSidecar } from "@shared/utils/lrcnV3";
 import { PLATFORM_SHORT_NAME } from "@shared/types/platform";
 import { createDuetResolver } from "./duet";
@@ -120,6 +120,9 @@ const parseContent = (
     case "krc":
       return parseKRC(text, { detectBackground }).lines;
     case "yrc":
+      // NCM 旧缓存的逐行翻译可能沿用主歌词的 YRC 标签
+      if (/^\s*\[\d+:\d+/m.test(text) && !/\[\d+,\d+\]\(/.test(text))
+        return parseLRC(text, { detectBackground }).lines;
       return parseYRC(text, { detectBackground }).lines;
     case "lrc":
       return parseLRC(text, { detectBackground }).lines;
@@ -326,6 +329,14 @@ function renderLrcnV3(
         line.preserveRomanizationSpacing = /\s/u.test(text.trim());
       }
     }
+  }
+  // 等发音时间配对完成后再移除独立的括号词，保留实际演唱起点
+  for (const line of lines) {
+    if (!line.isBG) continue;
+    stripBackgroundBrackets(line.words);
+    if (line.words.length) line.startTime = Math.min(...line.words.map((word) => word.startTime));
+    line.translatedLyric = line.translatedLyric.replace(/^\s*[（(]|[）)]\s*$/gu, "");
+    line.romanLyric = line.romanLyric.replace(/^\s*[（(]|[）)]\s*$/gu, "");
   }
   if (offset) {
     for (const line of lines) {

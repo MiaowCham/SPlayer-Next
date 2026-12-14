@@ -4,7 +4,7 @@ import type { PlayerLayout } from "@/types/settings";
 import { useStatusStore } from "@/stores/status";
 import { useSettingsStore } from "@/stores/settings";
 import { useImmersiveMode } from "@/composables/useImmersiveMode";
-import { playerTransitionActive, switchPlayerLayout } from "@/services/playerTransition";
+import { switchPlayerLayout } from "@/services/playerTransition";
 import { fullPlayerContextKey } from "./context";
 import ClassicLayout from "./layouts/standard/ClassicLayout.vue";
 import FullCoverLayout from "./layouts/standard/FullCoverLayout.vue";
@@ -62,8 +62,7 @@ const scheduleVisualizers = (): void => {
         visualizerMounted.value = true;
       }
     },
-    // 共享过渡期间等真正的空闲帧，避免超时强行初始化 WebGL
-    playerTransitionActive.value ? undefined : { timeout: 500 },
+    { timeout: 500 },
   );
 };
 
@@ -88,17 +87,13 @@ const preparePlayerContent = (): void => {
   });
 };
 
-/** 共享过渡在目标视图挂载时就准备歌词，背景独立调度，不阻塞封面快照 */
+/** 滑入前显示播放页容器 */
 const onBeforeEnter = (): void => {
   playerVisible.value = true;
   contentPrepared.value = false;
-  if (playerTransitionActive.value) {
-    preparePlayerContent();
-    scheduleVisualizers();
-  }
 };
 
-/** 普通滑入完成后再挂载歌词，共享过渡复用已准备的内容 */
+/** 滑入完成后挂载歌词 */
 const onAfterEnter = (): void => {
   if (isPlayerExpanded.value) preparePlayerContent();
 };
@@ -151,7 +146,6 @@ provide(fullPlayerContextKey, {
   <Teleport to="body">
     <Transition
       appear
-      :css="!playerTransitionActive"
       enter-active-class="transition-transform duration-500 ease-[cubic-bezier(0.7,0,0.3,1)]"
       leave-active-class="transition-transform duration-500 ease-[cubic-bezier(0.7,0,0.3,1)]"
       enter-from-class="translate-y-full"

@@ -151,6 +151,35 @@ describe("默认歌词引擎配置同步", () => {
     }
   });
 
+  it("原文主显示保留连续发音，切换强制空格不改变原时间和词源", async () => {
+    const source = makeLine("作");
+    source.preserveRomanizationSpacing = true;
+    source.words[0].romanWord = "tsuku";
+    source.words[0].endTime = 1500;
+    source.words.push({ word: "る", romanWord: "ru", startTime: 1500, endTime: 2000 });
+    const wrapper = mount(DefaultLyrics, {
+      props: { lyricLines: [source], largerLyricText: "lyrics", showWordRomanization: true },
+      global: lyricGlobals,
+    });
+    try {
+      /** 直接读取节点以保留音节边界的空格 */
+      const readRoman = () =>
+        wrapper
+          .findAll(".lp-roman-word")
+          .map((el) => el.element.textContent)
+          .join("");
+      expect(readRoman()).toBe("tsukuru");
+      await wrapper.setProps({ forceSyllableSpacing: true });
+      expect(readRoman()).toBe("tsuku ru");
+      await wrapper.setProps({ forceSyllableSpacing: false });
+      expect(readRoman()).toBe("tsukuru");
+      expect(source.words[0].romanWord).toBe("tsuku");
+      expect(source.words[0].endTime).toBe(1500);
+    } finally {
+      wrapper.unmount();
+    }
+  });
+
   it("发音提升后仍给主发音和原文分别建立遮罩，关闭后可还原", async () => {
     const source = makeLine("窓");
     source.words[0].romanWord = "mado  ";

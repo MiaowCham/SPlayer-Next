@@ -127,14 +127,14 @@ describe("歌词引擎 seek 后布局", () => {
     };
     renderer.setCurrentTime(3500);
     runToSettle(renderer);
-    expect(engine.positionSprings[0].getCurrentPosition()).toBeCloseTo(220, 0);
+    expect(engine.positionSprings[0].getCurrentPosition()).toBeCloseTo(240, 0);
     renderer.setConfig({ raiseAlignPositionOnOverlap: false });
     runToSettle(renderer);
-    expect(engine.positionSprings[0].getCurrentPosition()).toBeCloseTo(800 * 0.35 - 20, 0);
+    expect(engine.positionSprings[0].getCurrentPosition()).toBeCloseTo(800 * 0.35, 0);
     renderer.setConfig({ raiseAlignPositionOnOverlap: true });
     renderer.setCurrentTime(4600);
     runToSettle(renderer);
-    expect(engine.positionSprings[1].getCurrentPosition()).toBeCloseTo(800 * 0.35 - 20, 0);
+    expect(engine.positionSprings[1].getCurrentPosition()).toBeCloseTo(800 * 0.35, 0);
     renderer.dispose();
     container.remove();
   });
@@ -154,17 +154,58 @@ describe("歌词引擎 seek 后布局", () => {
     const engine = renderer as unknown as { positionSprings: { getCurrentPosition(): number }[] };
     renderer.setCurrentTime(3500);
     runToSettle(renderer);
-    expect(engine.positionSprings[0].getCurrentPosition()).toBeCloseTo(220, 0);
+    expect(engine.positionSprings[0].getCurrentPosition()).toBeCloseTo(240, 0);
     renderer.setCurrentTime(5000);
     renderer.setCurrentTime(6500);
     runToSettle(renderer);
-    expect(engine.positionSprings[0].getCurrentPosition()).toBeCloseTo(220, 0);
+    expect(engine.positionSprings[0].getCurrentPosition()).toBeCloseTo(240, 0);
     renderer.setCurrentTime(8100);
     runToSettle(renderer);
-    expect(engine.positionSprings[1].getCurrentPosition()).toBeCloseTo(220, 0);
+    expect(engine.positionSprings[1].getCurrentPosition()).toBeCloseTo(240, 0);
     renderer.setCurrentTime(8600);
     runToSettle(renderer);
-    expect(engine.positionSprings[2].getCurrentPosition()).toBeCloseTo(260, 0);
+    expect(engine.positionSprings[2].getCurrentPosition()).toBeCloseTo(280, 0);
+    renderer.dispose();
+    container.remove();
+  });
+
+  it("点击跳转保留中间帧，强制定位立即到达", () => {
+    const container = createContainer();
+    const renderer = new LyricRenderer(container, {
+      enableFloatAnimation: false,
+      playing: true,
+      alignPosition: 0.35,
+    });
+    renderer.setLyrics(makeLines(5));
+    renderer.scrollToTime(0);
+    const engine = renderer as unknown as { positionSprings: { getCurrentPosition(): number }[] };
+    const target = engine.positionSprings[3];
+    const start = target.getCurrentPosition();
+    renderer.scrollToTime(9000, false);
+    stepFrame();
+    stepFrame();
+    expect(target.getCurrentPosition()).toBeLessThan(start);
+    expect(target.getCurrentPosition()).toBeGreaterThan(280);
+    renderer.scrollToTime(9000);
+    expect(target.getCurrentPosition()).toBeCloseTo(280);
+    renderer.dispose();
+    container.remove();
+  });
+
+  it("两主行之间展开背景行时第二主行仍按中心定位", () => {
+    const container = createContainer();
+    const renderer = new LyricRenderer(container, {
+      enableFloatAnimation: false,
+      alignPosition: 0.5,
+      raiseAlignPositionOnOverlap: true,
+    });
+    const lines = makeLines(3);
+    lines[0].endTime = 8000;
+    lines[1].isBG = true;
+    renderer.setLyrics(lines);
+    renderer.scrollToTime(6500);
+    const engine = renderer as unknown as { positionSprings: { getCurrentPosition(): number }[] };
+    expect(engine.positionSprings[2].getCurrentPosition()).toBeCloseTo(380);
     renderer.dispose();
     container.remove();
   });
@@ -185,7 +226,7 @@ describe("歌词引擎 seek 后布局", () => {
     const engine = renderer as unknown as {
       positionSprings: { getCurrentPosition(): number }[];
     };
-    expect(engine.positionSprings[0].getCurrentPosition()).toBeCloseTo(800 * 0.35 - 20, 0);
+    expect(engine.positionSprings[0].getCurrentPosition()).toBeCloseTo(800 * 0.35, 0);
     renderer.dispose();
     container.remove();
   });

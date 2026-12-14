@@ -626,8 +626,10 @@ const tryConfirmed = async (
     commit(token, null, null);
     return true;
   }
-  const ids = choice.pinned ? [choice.pinned] : choice.confirmed;
-  if (!ids?.length || (!choice.pinned && choice.source !== "auto")) return false;
+  // 兼容旧版保存的本地固定 UUID，避免读取另一个当前激活的文件
+  const pinned = choice.pinned ?? (choice.source === "local" ? choice.versionId : undefined);
+  const ids = pinned ? [pinned] : choice.confirmed;
+  if (!ids?.length || (!pinned && choice.source !== "auto")) return false;
   const saved = choice.confirmedVersions ?? [];
   const candidates = ids.every((id) => saved.some((item) => item.id === id))
     ? saved
@@ -649,14 +651,14 @@ const tryConfirmed = async (
     const source: NonNullable<LyricData> = {
       source: item.local ? "managed" : origin === "localTtml" ? "external" : "online",
       format,
-      versionId: item.local ? item.id : undefined,
+      versionId: item.id,
       platform: isPlatform(origin) ? origin : platform,
       provider:
         origin === "appleMusic" || origin === "amll" || origin === "localTtml" ? origin : undefined,
     };
     if (commitAndHasParsed(token, source, item)) return true;
   }
-  if (!choice.pinned) return false;
+  if (!pinned) return false;
   commit(token, null, null);
   return true;
 };

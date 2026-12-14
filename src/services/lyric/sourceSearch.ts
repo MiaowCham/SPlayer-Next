@@ -34,6 +34,8 @@ export const searchLyricVersions = async (
       title: track.title,
       artists: track.artists.map((artist) => artist.name),
       album: track.album?.name,
+      cover: track.cover ?? track.album?.cover,
+      coverOriginal: track.coverOriginal,
       duration: track.duration,
     })),
     hasMore: page.hasMore,

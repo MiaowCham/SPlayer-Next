@@ -1,11 +1,25 @@
 <script setup lang="ts">
-import { marked } from "marked";
+import { Marked } from "marked";
 import { useUpdateStore } from "@/stores/update";
 import { APP_VERSION, IS_APPX } from "@/utils/config";
 import { formatFileSize } from "@/utils/format";
 
 const { t } = useI18n();
 const update = useUpdateStore();
+
+/** 发布说明来自远端，禁用原始 HTML、图片和非 HTTPS 链接 */
+const marked = new Marked({
+  renderer: {
+    html: () => "",
+    image: () => "",
+    link({ href, tokens }) {
+      const label = this.parser.parseInline(tokens);
+      return href.startsWith("https://")
+        ? '<a href="' + encodeURI(href) + '">' + label + "</a>"
+        : label;
+    },
+  },
+});
 
 /** release notes 渲染为 HTML */
 const notesHtml = computed(() =>
@@ -19,7 +33,7 @@ const releaseDateText = computed(() => {
   const raw = update.meta?.releaseDate;
   if (!raw) return "";
   const date = new Date(raw);
-  return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString();
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleString();
 });
 </script>
 

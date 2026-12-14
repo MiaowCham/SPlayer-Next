@@ -178,16 +178,14 @@ describe("默认引擎独立发音遮罩 Hook", () => {
     renderer.setConfig({ wordFadeWidth: 0.5 });
     const target = independent ? (words[1].firstElementChild as HTMLElement) : words[1];
     const position = target.style.maskPosition;
-    expect(position).not.toContain(" - 3000)");
+    expect(position).toContain(" - 1000)");
     if (independent)
-      expect((words[1].lastElementChild as HTMLElement).style.maskPosition).not.toContain(
-        " - 3000)",
-      );
+      expect((words[1].lastElementChild as HTMLElement).style.maskPosition).toContain(" - 1000)");
     secondRect.mockReturnValue(rect(0, 110));
     renderer.setConfig({ wordFadeWidth: 0.6 });
-    expect(target.style.maskPosition).toContain(" - 3000)");
+    expect(target.style.maskPosition).not.toContain(" - 1000)");
     secondRect.mockReturnValue(rect(96, 0));
     renderer.setConfig({ wordFadeWidth: 0 });
-    expect(target.style.maskPosition).toContain(" - 3000)");
+    expect(target.style.maskPosition).not.toContain(" - 1000)");
   });
 });

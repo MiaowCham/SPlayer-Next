@@ -168,7 +168,7 @@ const stepBy = (direction: 1 | -1, event: MouseEvent): void => {
     :model-value="innerValue"
     :min="min"
     :max="max"
-    :step="step ?? 1"
+    :step="hasModifierStep ? 1 : (step ?? 1)"
     :disabled="disabled"
     :format-options="{ useGrouping: false }"
     class="inline-flex items-center border border-solid overflow-hidden transition-[border-color,box-shadow,background-color,width,opacity] duration-250"

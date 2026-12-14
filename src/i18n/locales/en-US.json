@@ -742,6 +742,12 @@
     "effectPreview": "Playback preview",
     "confirmVersion": "Confirm version",
     "confirmedVersions": "Confirmed",
+    "previewSpacing": "Pronunciation spacing",
+    "chooseCover": "Choose artwork",
+    "staticCover": "Cover",
+    "dynamicCover": "Motion artwork",
+    "coverDefault": "Default",
+    "coverNone": "None",
     "pinVersion": "Pin version",
     "unpinVersion": "Unpin version",
     "unconfirmVersion": "Remove confirmation",
@@ -1182,8 +1188,9 @@
       "newVersion": "Update Available",
       "openLogs": "Open Logs",
       "originalAuthor": "Original Author",
-      "forkAuthor": "Fork Author",
-      "contributor": "Contributor",
+      "pinyin": "Chinese pronunciation detection",
+      "kuromoji": "Japanese tokenization",
+      "wana": "Kana conversion",
       "forkRepo": "Fork repository",
       "officialSite": "Official Site",
       "showMore": "More Contributors",
@@ -2822,6 +2829,10 @@
       "openDirectory": "Custom Lyric Folder",
       "openDirectoryDescription": "View and manage manually imported lyric files in File Explorer.",
       "openDirectoryButton": "Open Folder"
+    },
+    "automixEnabled": {
+      "label": "Enable automatic transitions",
+      "description": "Allow AutoMix and enable queue switching once the models are ready"
     },
     "automixCrossfadeFallback": {
       "label": "Crossfade when mixing fails",

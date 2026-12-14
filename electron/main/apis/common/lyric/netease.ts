@@ -43,7 +43,11 @@ const pickSub = (
   plain?: string,
 ): { content: string; format: "yrc" | "lrc" } | undefined => {
   const preferred = yPaired?.trim();
-  if (preferred) return { content: preferred, format: "yrc" };
+  if (preferred)
+    return {
+      content: preferred,
+      format: /^\s*\[\d+:\d+/m.test(preferred) && !/\[\d+,\d+\]\(/.test(preferred) ? "lrc" : "yrc",
+    };
   const fallback = plain?.trim();
   if (fallback) return { content: fallback, format: "lrc" };
   return undefined;
@@ -70,6 +74,9 @@ export const getByPlatformId = async (
       }
       // 主歌词：yrc > lrc
       const main = pickMain(body.yrc?.lyric, body.lrc?.lyric);
+      if (!main && body.nolyric === true && !body.uncollected) {
+        return { platform: "netease", format: "lrc", content: "", instrumental: true };
+      }
       if (!main) {
         coreLog.info(
           `[lyric:netease] getByPlatformId(${id}) 无主歌词: yrc=${!!body.yrc?.lyric}, lrc=${!!body.lrc?.lyric}`,

@@ -4,7 +4,11 @@ import type { LyricLine } from "@shared/types/lyrics";
 import { DEFAULTS, type LyricAlignment, type SpringParams, LyricRenderer } from "lyric-dom";
 import "lyric-dom/renderer.css";
 import type { LargerLyricText, LyricFloatAnimationIntensity } from "@/types/settings";
-import { promoteDefaultPronunciation, resolveDefaultRomanization } from "./romanization";
+import {
+  promoteDefaultPronunciation,
+  promotePronunciation,
+  resolveDefaultRomanization,
+} from "./romanization";
 
 const props = withDefaults(
   defineProps<{
@@ -223,8 +227,21 @@ const prepareLyrics = (): LyricLine[] => {
   return lines.map((line, index) => {
     const promoted = !!promotedLines && line !== props.lyricLines[index];
     const hideOriginal = promoted && !props.showOriginal;
+    const spacedRomanization =
+      !promoted && props.forceSyllableSpacing && props.showWordRomanization
+        ? promotePronunciation(line, "word", true).words
+        : undefined;
     return {
       ...line,
+      ...(spacedRomanization
+        ? {
+            words: line.words.map((word, index) =>
+              word.romanWord?.trim()
+                ? { ...word, romanWord: spacedRomanization[index].word }
+                : word,
+            ),
+          }
+        : {}),
       romanLyric:
         props.showRomanization && !hideOriginal
           ? resolveDefaultRomanization(line, props.forceSyllableSpacing)
@@ -242,7 +259,12 @@ const prepareLyrics = (): LyricLine[] => {
   });
 };
 
+/**
+ * 恢复跟随并通过弹簧滚动到点击行
+ * @param timeMs - 点击行起始时间（毫秒）
+ */
 const handleLineClick = (timeMs: number) => {
+  renderer?.scrollToTime(timeMs, false);
   emit("seek", timeMs);
 };
 
