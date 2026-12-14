@@ -170,9 +170,10 @@ const syncAlignPosition = (): void => {
           props.alignPosition,
           wrapperRef.value?.clientHeight ?? 0,
           overlap.firstHeight,
-          props.alignPosition > 0.4 ? overlap.secondHeight : overlap.firstHeight,
+          overlap.secondHeight,
           overlap.gap,
           overlap.overlapDuration,
+          props.alignPosition <= 0.4,
         )
       : props.alignPosition;
   const alignAnchor = props.alignPosition > 0.4 ? LayoutAlignAnchor.Center : LayoutAlignAnchor.Top;

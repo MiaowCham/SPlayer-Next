@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
       songLevel: "hq",
       allowTrialPlay: false,
       transitionMode: "crossfade",
+      automixEnabled: false,
       transitionPreference: "standard",
     },
     system: {
@@ -65,6 +66,7 @@ describe("下一曲真实预载", () => {
     mocks.settings = reactive(mocks.settings);
     mocks.settings.player.preloadNextTrack = true;
     mocks.settings.player.transitionMode = "crossfade";
+    mocks.settings.player.automixEnabled = false;
     mocks.settings.player.transitionPreference = "standard";
     mocks.settings.system.cache.songCache = { enabled: true, cacheStreaming: true };
     mocks.candidate.track = { id: "next", source: "netease" };
@@ -86,6 +88,19 @@ describe("下一曲真实预载", () => {
   afterEach(async () => {
     const preloader = await import("./nextTrackPreloader");
     preloader.disposeNextTrackPreload();
+  });
+
+  it("交叉过渡下恢复模型状态，关闭自动过渡时解除监听", async () => {
+    mocks.settings.player.automixEnabled = true;
+    mocks.componentStatus.mockResolvedValue({ state: "ready", models: [] });
+    const preloader = await import("./nextTrackPreloader");
+    preloader.installNextTrackPreloadWatchers();
+    await flushPromises();
+    expect((await import("./automix")).isAutoMixReady()).toBe(true);
+    expect(mocks.componentSubscribe).toHaveBeenCalledOnce();
+    mocks.settings.player.automixEnabled = false;
+    await flushPromises();
+    expect(mocks.componentUnsubscribe).toHaveBeenCalledOnce();
   });
 
   it("已下载歌曲直接准备原生预载槽位", async () => {

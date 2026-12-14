@@ -342,14 +342,15 @@ export const scheduleNextTrackPreload = (): void => {
 export const installNextTrackPreloadWatchers = (): void => {
   if (stopContextWatch) return;
   const settings = useSettingsStore();
-  if (settings.player.transitionMode === "automix")
-    stopAutoMixComponents = connectAutoMixComponents();
+  // 交叉过渡下队列也需要知道模型是否已就绪
+  if (settings.player.automixEnabled) stopAutoMixComponents = connectAutoMixComponents();
   const status = useStatusStore();
   const streaming = useStreamingStore();
   const plugins = usePluginsStore();
   stopContextWatch = watch(
     () => [
       settings.player.preloadNextTrack,
+      settings.player.automixEnabled,
       settings.player.transitionMode,
       settings.player.transitionPreference,
       ...(settings.player.transitionMode === "automix"
@@ -393,7 +394,7 @@ export const installNextTrackPreloadWatchers = (): void => {
         .join(";"),
     ],
     () => {
-      if (settings.player.transitionMode === "automix") {
+      if (settings.player.automixEnabled) {
         stopAutoMixComponents ??= connectAutoMixComponents();
       } else {
         stopAutoMixComponents?.();

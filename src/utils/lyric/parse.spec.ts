@@ -5,6 +5,17 @@ import { bestExternalIndex, detectFormat, parseLyric } from "./parse";
 import { promoteDefaultPronunciation } from "@/components/player/Lyrics/romanization";
 
 describe("lyric parse", () => {
+  it("按 YRC 主句时间匹配括号包裹的逐行翻译", () => {
+    const lines = parseLyric(
+      {
+        content: "[1000,900](1000,900,0)one\n[2000,900](2000,900,0)two",
+        translation: "[00:01.000]甲\n[00:02.000]（乙）",
+        translationFormat: "lrc",
+      },
+      "yrc",
+    );
+    expect(lines[1].translatedLyric).toContain("乙");
+  });
   it("兼容 NCM 28322473 缓存中误标为 YRC 的逐行翻译", () => {
     const lines = parseLyric(
       {

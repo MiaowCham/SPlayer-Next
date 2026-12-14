@@ -191,7 +191,12 @@ describe("预览来源与版本校准", () => {
       expect(wrapper.get('[data-line="1"]').classes()).toContain("text-right");
       expect(wrapper.get('[data-line="2"]').attributes("data-active")).toBe("false");
 
-      await wrapper.get('[data-line="2"]').trigger("click");
+      const line = wrapper.get('[data-line="2"]');
+      const scrollTo = vi.fn();
+      line.element.parentElement!.scrollTo = scrollTo;
+      await line.trigger("wheel");
+      await line.trigger("click");
+      expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ behavior: "smooth" }));
       expect(state.seekMain).toHaveBeenCalledExactlyOnceWith(1850);
       expect(state.control).not.toHaveBeenCalled();
     } finally {

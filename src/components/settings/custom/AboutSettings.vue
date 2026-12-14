@@ -143,7 +143,13 @@ const community = computed(() => [
   { name: t("settings.about.officialSite"), url: HOMEPAGE_URL, icon: IconLucideRss },
 ]);
 
-const developers = ref<Contributor[]>([]);
+// 请求失败或贡献者分页变化时，仍保留原作者卡片
+const originalAuthor: Contributor = {
+  login: "imsyy",
+  htmlUrl: "https://github.com/imsyy",
+  avatar: "https://github.com/imsyy.png",
+};
+const developers = ref<Contributor[]>([originalAuthor]);
 const showAllDevelopers = ref(false);
 
 /** 默认仅展示前 6 位，其余折叠 */
@@ -154,9 +160,11 @@ const hasMoreDevelopers = computed(() => developers.value.length > 5);
 
 onMounted(async () => {
   try {
-    developers.value = (await getContributors())
-      .filter((dev) => dev.login.toLowerCase() !== "miaowcham")
-      .sort((a, b) => Number(b.login === "imsyy") - Number(a.login === "imsyy"));
+    const contributors = await getContributors();
+    developers.value = [
+      contributors.find((dev) => dev.login === originalAuthor.login) ?? originalAuthor,
+      ...contributors.filter((dev) => !["miaowcham", "imsyy"].includes(dev.login.toLowerCase())),
+    ];
   } catch (error) {
     console.error("获取贡献者失败:", error);
   }

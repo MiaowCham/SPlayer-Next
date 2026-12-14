@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 import { getOverlapAlignPosition } from "./overlapAlign";
 
 describe("getOverlapAlignPosition", () => {
+  it("顶部锚点按第一行实际高度和间距定位，贴顶时不留半行空白", () => {
+    expect(getOverlapAlignPosition(0.35, 800, 120, 60, 20, 1000, true)).toBeCloseTo(0.175);
+    expect(getOverlapAlignPosition(0.2, 800, 180, 60, 20, 1000, true)).toBe(0);
+    expect(getOverlapAlignPosition(0.35, 800, 120, 660, 0, 1000, true)).toBeCloseTo(0.025);
+  });
+
   it("让第二行尽量位于默认对齐位置", () => {
     expect(getOverlapAlignPosition(0.35, 800, 80, 80, 0, 1000)).toBeCloseTo(0.25);
   });

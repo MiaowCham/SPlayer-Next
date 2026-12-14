@@ -4,6 +4,7 @@ import type { LyricLine } from "@shared/types/lyrics";
 
 import { nextTick } from "vue";
 import { useSettingsStore } from "@/stores/settings";
+import { parseLyric } from "@/utils/lyric/parse";
 import DefaultLyrics from "./DefaultLyrics.vue";
 import Lyrics from "./index.vue";
 
@@ -52,6 +53,23 @@ describe("默认歌词引擎配置同步", () => {
   });
 
   afterEach(() => vi.unstubAllGlobals());
+
+  it("提前演唱的 LRCN 背景声去除括号并跟随强制靠下开关", async () => {
+    const content =
+      "[Lyrics Next]\n[version:3.0]\n[lyrics: format@LRCN]\n[2,4,A,]<2,4>主句\n[x-bg]<1,1.2>（<1.2,3>和声<3,3.1>）";
+    const wrapper = mount(DefaultLyrics, {
+      props: { lyricLines: parseLyric({ content }, "lrcn"), bgAlwaysBelow: false },
+      global: lyricGlobals,
+    });
+    try {
+      expect(wrapper.get(".lp-line-bg .lp-main").text()).toBe("和声");
+      expect(wrapper.get(".lp-line-bg").classes()).toContain("above");
+      await wrapper.setProps({ bgAlwaysBelow: true });
+      expect(wrapper.get(".lp-line-bg").classes()).not.toContain("above");
+    } finally {
+      wrapper.unmount();
+    }
+  });
 
   it("开关注音只改变展示，逐词发音和原始 ruby 可恢复", async () => {
     const source = makeLine("寂しい");

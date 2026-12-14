@@ -8,6 +8,7 @@ const MIN_OVERLAP_DURATION_MS = 500;
  * @param secondHeight - 第二行高度
  * @param gap - 两行中心之间的额外间距
  * @param overlapDuration - 两行重叠时长
+ * @param alignTop - 使用行顶作为定位点，否则使用行中心
  * @returns 应用后的对齐位置
  */
 export const getOverlapAlignPosition = (
@@ -17,6 +18,7 @@ export const getOverlapAlignPosition = (
   secondHeight: number,
   gap: number,
   overlapDuration: number,
+  alignTop = false,
 ): number => {
   if (
     containerHeight <= 0 ||
@@ -27,10 +29,11 @@ export const getOverlapAlignPosition = (
     return alignPosition;
   }
 
-  const separation = (firstHeight + secondHeight) / 2 + gap;
-  const desiredFirstCenter = alignPosition * containerHeight - separation;
-  const minFirstCenter = firstHeight / 2;
-  const maxFirstCenter = containerHeight - secondHeight / 2 - separation;
-  const firstCenter = Math.min(Math.max(desiredFirstCenter, minFirstCenter), maxFirstCenter);
-  return firstCenter / containerHeight;
+  const secondAnchor = alignTop ? 0 : secondHeight / 2;
+  const desiredTop = alignPosition * containerHeight - firstHeight - gap - secondAnchor;
+  const maxTop = containerHeight - firstHeight - gap - secondHeight;
+  // 两行放不下时，优先让第二行进入可见区域
+  const top = maxTop < 0 ? desiredTop : Math.min(desiredTop, maxTop);
+  const position = (Math.max(0, top) + (alignTop ? 0 : firstHeight / 2)) / containerHeight;
+  return Math.min(alignPosition, position);
 };

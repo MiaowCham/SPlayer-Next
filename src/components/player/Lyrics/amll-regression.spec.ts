@@ -134,6 +134,21 @@ const mountFirstLine = (player: LyricPlayer) => {
 };
 
 describe("AMLL 独立发音遮罩", () => {
+  it.each([false, true])("提前的 LRCN 和声按强制靠下设置排列（%s）", (below) => {
+    const content =
+      "[Lyrics Next]\n[version:3.0]\n[lyrics: format@LRCN]\n[2,4,A,]<2,4>主句\n[x-bg]<1,1.2>（<1.2,3>和声<3,3.1>）";
+    player = new LyricPlayer();
+    player.setAlwaysPostpositionBackground(below);
+    player.setLyricLines(parseLyric({ content }, "lrcn"));
+    const main = mountFirstLine(player).getElement();
+    const bg = player.currentLyricGroups[0].bgLine!.getElement();
+    expect(bg.textContent).toContain("和声");
+    expect(bg.textContent).not.toMatch(/[（）]/);
+    expect(Boolean(main.compareDocumentPosition(bg) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(
+      below,
+    );
+  });
+
   it("暂停时开关注音不改原数据，重建歌词沿用父组件的展示时间", async () => {
     const source = makeLine();
     source.words[0].ruby = [{ word: "に", startTime: 0, endTime: 1000 }];

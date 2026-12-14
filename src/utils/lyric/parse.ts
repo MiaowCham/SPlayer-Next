@@ -188,11 +188,18 @@ export const parseLyric = (
         parsedLrcn.offset,
       );
     } else {
-      pairTranslation(
-        lines,
-        parseContent(normalizeHan(translation), translationFormat, "", options),
-        "translatedLyric",
-      );
+      const translated = parseContent(normalizeHan(translation), translationFormat, "", options);
+      // NCM 括号译文可能对应独立主句，优先信任 YRC 中唯一的同时间戳声部
+      if (format === "yrc" && (translationFormat === "lrc" || translationFormat === "yrc")) {
+        const main = new Set(lines.filter((line) => !line.isBG).map((line) => line.startTime));
+        const background = new Set(lines.filter((line) => line.isBG).map((line) => line.startTime));
+        for (const line of translated) {
+          if (line.isBG && main.has(line.startTime) && !background.has(line.startTime)) {
+            line.isBG = false;
+          }
+        }
+      }
+      pairTranslation(lines, translated, "translatedLyric");
     }
   }
   const externalWordRomaji = input.romajiFormat === "lnt" ? input.romaji : undefined;

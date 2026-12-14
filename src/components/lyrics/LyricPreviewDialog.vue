@@ -120,7 +120,9 @@ const displayLines = computed(() => {
               ? ""
               : promotedToPronunciation
                 ? (original.words[wordIndex]?.word ?? "")
-                : (word.romanWord?.trim() ?? ""),
+                : spacing === "original"
+                  ? (word.romanWord ?? "")
+                  : (word.romanWord?.trim() ?? ""),
           }))
         : [];
     return {
@@ -285,8 +287,12 @@ const seek = (time: number): void => {
 /**
  * 将歌词行时间换算为音源时间后定位
  * @param time - 歌词行的起始时间
+ * @param index - 点击行在预览中的索引
  */
-const seekLine = (time: number): void => {
+const seekLine = (time: number, index: number): void => {
+  if (!canSeek.value) return;
+  manualScrollUntil = 0;
+  scrollToLine(index);
   seek(Math.max(0, time - offset.value + status.deviceLatencyMs * speed.value));
 };
 
@@ -517,7 +523,7 @@ onBeforeUnmount(closePreview);
               : 'text-on-surface-variant/55',
             canSeek && 'cursor-pointer hover:bg-on-surface/5 hover:text-on-surface',
           ]"
-          @click="seekLine(line.startTime)"
+          @click="seekLine(line.startTime, index)"
         >
           <span
             v-if="line.wordItems.length"
@@ -534,7 +540,7 @@ onBeforeUnmount(closePreview);
             >
               <span
                 v-if="line.showPairedSub && line.subPosition === 'top' && word.subText"
-                class="text-[11px] font-normal leading-tight transition-colors duration-75"
+                class="whitespace-pre-wrap text-[11px] font-normal leading-tight transition-colors duration-75"
                 :data-sub-lit="isWordLit(index, word.startTime)"
                 :class="
                   isWordLit(index, word.startTime)

@@ -38,11 +38,18 @@ const copyLyricOpen = ref(false);
 const contextLyricLineText = ref("");
 
 /**
- * 读取叠加单曲偏移后的歌词时间
+ * 切歌加载期间不读取上一曲残留的时钟，避免首次布局落到歌词底部
  * @returns 歌词时间（毫秒）
  */
 const lyricTimeMs = (): number =>
-  getPresentationTime(getCurrentTime(), status.lyricOffsetMs, status.deviceLatencyMs, status.speed);
+  status.trackLoading
+    ? 0
+    : getPresentationTime(
+        getCurrentTime(),
+        status.lyricOffsetMs,
+        status.deviceLatencyMs,
+        status.speed,
+      );
 
 const pendingTrackLocate = ref(false);
 const trackLocateTimers: ReturnType<typeof setTimeout>[] = [];
@@ -63,6 +70,9 @@ const scheduleDelayedTrackLocate = (trackKey: string): void => {
       setTimeout(() => {
         if (
           pendingTrackKey !== trackKey ||
+          status.trackLoading ||
+          media.lyricLoading ||
+          settings.lyric.engine !== "amll" ||
           !media.parsedLyric.length ||
           !contentActive.value ||
           !props.visible
@@ -73,8 +83,11 @@ const scheduleDelayedTrackLocate = (trackKey: string): void => {
     );
 };
 
+/** 等新曲时钟、歌词数据与可见视图都就绪后再消耗定位请求 */
 const locatePendingTrack = (): void => {
   if (
+    !contentActive.value ||
+    !props.visible ||
     status.trackLoading ||
     media.lyricLoading ||
     !pendingTrackLocate.value ||
@@ -164,14 +177,11 @@ watch(hasLyric, (value) => {
 watch(
   () => media.parsedLyric,
   () => {
-    // 切歌期间播放时钟可能仍是上一曲的尾部，避免把这个时间送入新时间线
-    const currentTime = pendingTrackLocate.value && status.trackLoading ? 0 : lyricTimeMs();
+    const currentTime = lyricTimeMs();
     initialLyricTimeMs.value = currentTime;
     lyricRef.value?.setCurrentTime(currentTime, true);
-    nextTick(() => {
-      if (pendingTrackLocate.value) locatePendingTrack();
-      else locateCurrentLyric();
-    });
+    if (pendingTrackLocate.value) void nextTick(locatePendingTrack);
+    else void nextTick(locateCurrentLyric);
   },
 );
 watch([() => status.trackLoading, () => media.lyricLoading], () => locatePendingTrack(), {
@@ -253,13 +263,15 @@ const extractCleanLyricText = (root: Element | null, excludeSelector: string): s
  */
 const onLyricContextMenu = (event: MouseEvent): void => {
   const target = event.target as Element | null;
-  const lineEl = target?.closest("[data-amll-role='line'], .lp-line");
+  const lineEl = target?.closest("[data-amll-role='line'], .lp-line-bg, .lp-line");
   if (!lineEl) {
     contextLyricLineText.value = "";
     return;
   }
-  const mainEl = lineEl.querySelector("[data-amll-role='main'], .lp-main");
-  const transEl = lineEl.querySelector("[data-amll-role='translation'], .lp-trans");
+  // 原版背景人声嵌在主行内，分别限定查询范围以免复制到另一声部
+  const content = lineEl.querySelector(":scope > .lp-content") ?? lineEl;
+  const mainEl = content.querySelector("[data-amll-role='main'], .lp-main");
+  const transEl = content.querySelector("[data-amll-role='translation'], .lp-trans");
   const mainText = extractCleanLyricText(
     mainEl,
     ".FmKaba_romanWord, .FmKaba_rubyWord, .amll-roman-mask, .lp-roman-word, .lp-ruby, rt",
