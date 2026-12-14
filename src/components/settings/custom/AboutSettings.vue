@@ -97,6 +97,11 @@ const dependencies: Dependency[] = [
     url: "https://github.com/neteasecloudmusicapienhanced/api-enhanced",
   },
   {
+    name: "ims",
+    descriptionKey: "settings.about.originalAuthor",
+    url: "https://github.com/ims-y",
+  },
+  {
     name: "Lyricify-Backgrounds",
     descriptionKey: "settings.about.dependencies.lyricifyBackgrounds",
     url: "https://github.com/WXRIW/Lyricify-Backgrounds",
@@ -234,7 +239,7 @@ onMounted(async () => {
     </section>
 
     <!-- 开发人员 -->
-    <section v-if="developers.length > 0">
+    <section>
       <h3
         class="animate-slide-in-item flex items-center gap-2 text-lg font-semibold text-on-surface mb-3 px-1"
         :style="itemStyle(7)"
@@ -246,6 +251,42 @@ onMounted(async () => {
         class="animate-slide-in-item grid grid-cols-2 sm:grid-cols-3 gap-2.5"
         :style="itemStyle(8)"
       >
+        <SCard
+          variant="settings"
+          hoverable
+          :bordered="false"
+          size="small"
+          class="flex items-center gap-2.5"
+          @click="openExternal('https://github.com/ims-y')"
+        >
+          <div
+            class="size-9 rounded-full shrink-0 bg-surface-variant grid place-items-center text-xs"
+          >
+            ims
+          </div>
+          <div class="min-w-0">
+            <div class="text-sm font-medium text-on-surface truncate">ims</div>
+            <div class="text-xs text-on-surface-variant/60 truncate">
+              {{ t("settings.about.originalAuthor") }}
+            </div>
+          </div>
+        </SCard>
+        <SCard
+          variant="settings"
+          hoverable
+          :bordered="false"
+          size="small"
+          class="flex items-center gap-2.5"
+          @click="openExternal('https://github.com/MiaowCham')"
+        >
+          <SImg src="https://github.com/MiaowCham.png" class="size-9 rounded-full shrink-0" />
+          <div class="min-w-0">
+            <div class="text-sm font-medium text-on-surface truncate">MiaowCham</div>
+            <div class="text-xs text-on-surface-variant/60 truncate">
+              {{ t("settings.about.forkAuthor") }}
+            </div>
+          </div>
+        </SCard>
         <SCard
           v-for="dev in visibleDevelopers"
           :key="dev.login"
@@ -264,7 +305,11 @@ onMounted(async () => {
           <div class="min-w-0">
             <div class="text-sm font-medium text-on-surface truncate">{{ dev.login }}</div>
             <div class="text-xs text-on-surface-variant/60 truncate">
-              {{ dev.login === COPYRIGHT_HOLDER ? "Author" : "Contributor" }}
+              {{
+                dev.login === COPYRIGHT_HOLDER
+                  ? t("settings.about.forkAuthor")
+                  : t("settings.about.contributor")
+              }}
             </div>
           </div>
         </SCard>
