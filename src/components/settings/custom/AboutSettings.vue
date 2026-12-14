@@ -9,7 +9,6 @@ import {
   REPO_URL,
   REPO_NAME,
   HOMEPAGE_URL,
-  COPYRIGHT_HOLDER,
   IS_APPX,
   COMMIT_HASH,
   COMMIT_DATE,
@@ -87,6 +86,11 @@ interface Dependency {
 /** 依赖的开源项目 */
 const dependencies: Dependency[] = [
   {
+    name: "imsyy",
+    descriptionKey: "settings.about.originalAuthor",
+    url: "https://github.com/imsyy",
+  },
+  {
     name: "applemusic-like-lyrics",
     descriptionKey: "settings.about.dependencies.lyrics",
     url: "https://github.com/Steve-xmh/applemusic-like-lyrics",
@@ -95,11 +99,6 @@ const dependencies: Dependency[] = [
     name: "NeteaseCloudMusicApiEnhanced",
     descriptionKey: "settings.about.dependencies.neteaseApi",
     url: "https://github.com/neteasecloudmusicapienhanced/api-enhanced",
-  },
-  {
-    name: "ims",
-    descriptionKey: "settings.about.originalAuthor",
-    url: "https://github.com/ims-y",
   },
   {
     name: "Lyricify-Backgrounds",
@@ -257,26 +256,6 @@ onMounted(async () => {
           :bordered="false"
           size="small"
           class="flex items-center gap-2.5"
-          @click="openExternal('https://github.com/ims-y')"
-        >
-          <div
-            class="size-9 rounded-full shrink-0 bg-surface-variant grid place-items-center text-xs"
-          >
-            ims
-          </div>
-          <div class="min-w-0">
-            <div class="text-sm font-medium text-on-surface truncate">ims</div>
-            <div class="text-xs text-on-surface-variant/60 truncate">
-              {{ t("settings.about.originalAuthor") }}
-            </div>
-          </div>
-        </SCard>
-        <SCard
-          variant="settings"
-          hoverable
-          :bordered="false"
-          size="small"
-          class="flex items-center gap-2.5"
           @click="openExternal('https://github.com/MiaowCham')"
         >
           <SImg src="https://github.com/MiaowCham.png" class="size-9 rounded-full shrink-0" />
@@ -306,7 +285,7 @@ onMounted(async () => {
             <div class="text-sm font-medium text-on-surface truncate">{{ dev.login }}</div>
             <div class="text-xs text-on-surface-variant/60 truncate">
               {{
-                dev.login === COPYRIGHT_HOLDER
+                dev.login === "MiaowCham"
                   ? t("settings.about.forkAuthor")
                   : t("settings.about.contributor")
               }}
