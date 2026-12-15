@@ -60,6 +60,10 @@ vi.mock("electron-updater", () => ({
   },
 }));
 
+const assets = ["ci", "latest"].flatMap((channel) => [
+  { name: channel + ".yml" },
+  { name: channel + "-linux" + (process.arch === "x64" ? "" : "-" + process.arch) + ".yml" },
+]);
 const info = {
   version: "1.3.0",
   releaseDate: "2026-09-30",
@@ -102,7 +106,9 @@ describe.each(["win32", "linux"])("统一更新任务（%s）", (platform) => {
       "fetch",
       vi.fn().mockResolvedValue({
         ok: true,
-        json: async () => [{ prerelease: false, tag_name: "v1.3.0", published_at: "2026-09-30" }],
+        json: async () => [
+          { assets, prerelease: false, tag_name: "v1.3.0", published_at: "2026-09-30" },
+        ],
       }),
     );
     mocks.check.mockReset().mockResolvedValue(available);
@@ -123,6 +129,7 @@ describe.each(["win32", "linux"])("统一更新任务（%s）", (platform) => {
     vi.mocked(fetch).mockResolvedValueOnce(
       Response.json([
         {
+          assets,
           prerelease: true,
           tag_name: "v1.2.1-CI.1215.bfda37f",
           published_at: "2026-12-14T20:07:52Z",
@@ -138,7 +145,11 @@ describe.each(["win32", "linux"])("统一更新任务（%s）", (platform) => {
     expect(mocks.check).not.toHaveBeenCalled();
   });
 
-  it("正式版按精确发布时间处理跨年版本和更新说明", async () => {
+  it.each([
+    ["1.3.0-Release.0102", "1.3.0-Release.d0102"],
+    ["1.3.0.0", "1.3.0-Release.r.0"],
+    ["1.3.0.12", "1.3.0-Release.r.12"],
+  ])("正式版按精确发布时间处理跨年版本和更新说明 %s", async (version, packageVersion) => {
     const published_at = "2027-01-02T11:32:14Z";
     vi.stubGlobal(
       "fetch",
@@ -146,12 +157,14 @@ describe.each(["win32", "linux"])("统一更新任务（%s）", (platform) => {
         ok: true,
         json: async () => [
           {
+            assets,
             prerelease: false,
             tag_name: "v1.3.0-Release.1231",
             published_at: "2026-12-31T23:59:59Z",
           },
-          { prerelease: false, tag_name: "v1.3.0-Release.0102", published_at, body: "新版本说明" },
+          { assets, prerelease: false, tag_name: "v" + version, published_at, body: "新版本说明" },
           {
+            assets,
             prerelease: true,
             tag_name: "v1.3.0-CI.0102.fffffff",
             published_at: "2027-01-02T11:32:15Z",
@@ -161,17 +174,49 @@ describe.each(["win32", "linux"])("统一更新任务（%s）", (platform) => {
     );
     mocks.check.mockResolvedValueOnce({
       ...available,
-      updateInfo: { ...info, version: "1.3.0-Release.d0102" },
+      updateInfo: { ...info, version: packageVersion },
     });
     const service = await import("./updater");
     service.initUpdater();
     service.checkForUpdates(true);
     await flushPromises();
     expect(service.getUpdateState().meta).toMatchObject({
-      version: "1.3.0-Release.0102",
+      version,
       releaseNotes: "新版本说明",
       releaseDate: published_at,
     });
+  });
+
+  it.each(["stable", "ci"])("%s 接收正式发布，跳过正式候选和无包版本", async (channel) => {
+    mocks.channel = channel;
+    vi.mocked(fetch).mockResolvedValueOnce(
+      Response.json([
+        { assets, prerelease: true, tag_name: "v1.3.1.0", published_at: "2027-01-05" },
+        {
+          assets: [],
+          prerelease: true,
+          tag_name: "v1.3.0-CI.0104.fffffff",
+          published_at: "2027-01-04",
+        },
+        { assets, prerelease: false, tag_name: "v1.3.0.0", published_at: "2027-01-03" },
+        {
+          assets,
+          prerelease: true,
+          tag_name: "v1.3.0-CI.0102.fffffff",
+          published_at: "2027-01-02",
+        },
+      ]),
+    );
+    mocks.check.mockResolvedValueOnce({
+      ...available,
+      updateInfo: { ...info, version: "1.3.0-Release.r.0" },
+    });
+    const service = await import("./updater");
+    service.initUpdater();
+    service.checkForUpdates(true);
+    await flushPromises();
+    expect(service.getUpdateState().meta?.version).toBe("1.3.0.0");
+    expect((await import("electron-updater")).default.autoUpdater.channel).toBe("latest");
   });
 
   it("CI 按发布时间选择分支预发布，并还原带前导零的标签", async () => {
@@ -182,9 +227,14 @@ describe.each(["win32", "linux"])("统一更新任务（%s）", (platform) => {
       vi.fn().mockResolvedValue({
         ok: true,
         json: async () => [
-          { prerelease: true, tag_name: "v1.2.1-CI.1231.fffffff", published_at: "2026-12-31" },
-          { prerelease: true, tag_name: tag, published_at: "2027-01-02" },
-          { prerelease: false, tag_name: "v1.2.1", published_at: "2027-01-03" },
+          {
+            assets,
+            prerelease: true,
+            tag_name: "v1.2.1-CI.1231.fffffff",
+            published_at: "2026-12-31",
+          },
+          { assets, prerelease: true, tag_name: tag, published_at: "2027-01-02" },
+          { assets, prerelease: false, tag_name: "v1.2.1", published_at: "2026-12-30" },
         ],
       }),
     );
@@ -316,7 +366,9 @@ describe.each(["win32", "linux"])("统一更新任务（%s）", (platform) => {
       "fetch",
       vi.fn().mockResolvedValue({
         ok: true,
-        json: async () => [{ prerelease: false, tag_name: "v1.4.0", published_at: "2026-10-01" }],
+        json: async () => [
+          { assets, prerelease: false, tag_name: "v1.4.0", published_at: "2026-10-01" },
+        ],
       }),
     );
     mocks.check.mockResolvedValueOnce({ ...available, updateInfo: { ...info, version: "1.4.0" } });

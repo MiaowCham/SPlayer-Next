@@ -1,6 +1,27 @@
 name: Release
 on:
   workflow_dispatch:
+    inputs:
+      build_artifacts:
+        description: 构建安装包和更新清单（关闭时仅发布版本说明）
+        type: boolean
+        default: true
+      advance:
+        description: 自动递增第四段版本号（关闭时沿用最大修订号，首次为 0）
+        type: boolean
+        default: true
+      manual_version:
+        description: 手动指定版本号（优先于自动递增）
+        type: boolean
+        default: false
+      version:
+        description: 手动版本号，如 v1.2.1.0
+        type: string
+        required: false
+      build_only:
+        description: 仅构建，不创建标签或发布（需开启构建安装包）
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -20,3 +41,8 @@ jobs:
     uses: ./.github/workflows/packages.yml
     with:
       stable: true
+      build_artifacts: ${{ inputs.build_artifacts }}
+      advance: ${{ inputs.advance }}
+      manual_version: ${{ inputs.manual_version }}
+      version: ${{ inputs.version }}
+      build_only: ${{ inputs.build_only }}

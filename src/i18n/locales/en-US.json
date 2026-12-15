@@ -19,7 +19,7 @@
     "footer": "You can adjust anything skipped here anytime in Settings",
     "welcome": {
       "title": "Welcome to SPlayer-Next",
-      "subtitle": "A modern desktop music player — a few quick steps and you're ready",
+      "subtitle": "MiaowCham Fork Edition · A few quick steps and you're ready to listen",
       "start": "Get Started",
       "features": {
         "local": {
@@ -1289,7 +1289,7 @@
       "automix": "AutoMix"
     },
     "transitionPreference": {
-      "label": "Mix handoff preference",
+      "label": "Transition intensity",
       "description": "Adjust when the transition starts and how long songs overlap; Eager starts earlier and lasts longer",
       "conservative": "Conservative",
       "standard": "Standard",
@@ -2389,7 +2389,7 @@
     },
     "updateChannel": {
       "label": "Update Channel",
-      "description": "Choose stable or CI builds of this fork, or upstream stable releases",
+      "description": "The CI channel includes stable releases and CI builds of this fork. The stable channel excludes prereleases.",
       "stable": "Stable",
       "ci": "CI Build",
       "upstream": "Upstream Stable"

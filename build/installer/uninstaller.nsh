@@ -6,8 +6,8 @@ Var SPlayerUnFinishResult
 
 LangString SPlayerUnWelcomeTitle 2052 "卸载 SPlayer Next"
 LangString SPlayerUnWelcomeTitle 1033 "Uninstall SPlayer Next"
-LangString SPlayerUnWelcomeText 2052 "此向导将从电脑中卸载 SPlayer Next$\r$\n$\r$\n请先关闭正在运行的播放器$\r$\n点击“下一步”确认卸载"
-LangString SPlayerUnWelcomeText 1033 "This wizard will remove SPlayer Next from your computer.$\r$\n$\r$\nPlease close the player before continuing.$\r$\nClick Next to confirm uninstallation."
+LangString SPlayerUnWelcomeText 2052 "MiaowCham Fork Edition$\r$\n$\r$\n此向导将从电脑中卸载 SPlayer Next$\r$\n$\r$\n请先关闭正在运行的播放器$\r$\n点击“下一步”确认卸载"
+LangString SPlayerUnWelcomeText 1033 "MiaowCham Fork Edition$\r$\n$\r$\nThis wizard will remove SPlayer Next from your computer.$\r$\n$\r$\nPlease close the player before continuing.$\r$\nClick Next to confirm uninstallation."
 LangString SPlayerUnConfirmTitle 2052 "确认卸载 SPlayer Next"
 LangString SPlayerUnConfirmTitle 1033 "Confirm uninstalling SPlayer Next"
 LangString SPlayerUnConfirmSubtitle 2052 "确认后将卸载软件，可选择同时清理应用数据"

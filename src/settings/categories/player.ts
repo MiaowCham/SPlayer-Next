@@ -130,6 +130,22 @@ const playerCategory: SettingCategory = {
               await settings.setSystem("cache.songCache.cacheStreaming", true);
             }
           },
+          hideChildren: true,
+          childrenCondition: () => useSettingsStore().player.transitionMode !== "none",
+          children: [
+            {
+              key: "transitionPreference",
+              visible: () => useSettingsStore().player.transitionMode !== "none",
+              type: "select",
+              binding: { store: "settings", path: "player.transitionPreference" },
+              options: [
+                { value: "conservative", labelKey: "settings.transitionPreference.conservative" },
+                { value: "standard", labelKey: "settings.transitionPreference.standard" },
+                { value: "eager", labelKey: "settings.transitionPreference.eager" },
+              ],
+              defaultValue: "standard",
+            },
+          ],
         },
         {
           key: "automixEnabled",
@@ -155,22 +171,7 @@ const playerCategory: SettingCategory = {
               defaultValue: true,
               visible: () => useSettingsStore().player.automixEnabled,
             },
-            {
-              key: "transitionPreference",
-              visible: () => useSettingsStore().player.transitionMode !== "none",
-              type: "select",
-              binding: { store: "settings", path: "player.transitionPreference" },
-              options: [
-                { value: "conservative", labelKey: "settings.transitionPreference.conservative" },
-                { value: "standard", labelKey: "settings.transitionPreference.standard" },
-                { value: "eager", labelKey: "settings.transitionPreference.eager" },
-              ],
-              defaultValue: "standard",
-            },
           ],
-          childrenCondition: () =>
-            useSettingsStore().player.automixEnabled ||
-            useSettingsStore().player.transitionMode !== "none",
         },
       ],
     },

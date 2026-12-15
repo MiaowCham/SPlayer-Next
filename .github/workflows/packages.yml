@@ -5,6 +5,18 @@ on:
       stable:
         required: true
         type: boolean
+      build_artifacts:
+        type: boolean
+        default: true
+      advance:
+        type: boolean
+        default: true
+      manual_version:
+        type: boolean
+      version:
+        type: string
+      build_only:
+        type: boolean
 
 env:
   NODE_VERSION: 24.x
@@ -21,22 +33,50 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - id: version
+        shell: bash
+        env:
+          CUSTOM_VERSION: ${{ inputs.version }}
         run: |
           base=$(node -p "require('./package.json').version.split('-')[0]")
+          if [[ "${{ inputs.stable }}" == true ]]; then
+            if [[ "${{ inputs.build_only }}" == true && "${{ inputs.build_artifacts }}" != true ]]; then
+              echo "::error::仅构建时必须启用安装包构建"
+              exit 1
+            fi
+            if [[ "${{ inputs.manual_version }}" == true ]]; then
+              number='(0|[1-9][0-9]*)'
+              if ! [[ "$CUSTOM_VERSION" =~ ^v?$number\.$number\.$number\.$number$ ]]; then
+                echo "::error::请填写四段版本号，如 v1.2.1.0"
+                exit 1
+              fi
+              version=${CUSTOM_VERSION#v}
+              base=${version%.*}
+              revision=${version##*.}
+            else
+              revision=$(git ls-remote --tags --refs origin "refs/tags/v$base.*" |
+                awk -F. 'BEGIN { max = -1 } NF == 4 && $4 ~ /^[0-9]+$/ && $4 + 0 > max { max = $4 + 0 } END { print max }')
+              if [[ "$revision" == -1 || "${{ inputs.advance }}" == true ]]; then
+                revision=$((revision + 1))
+              fi
+            fi
+            echo "tag=v$base.$revision" >> "$GITHUB_OUTPUT"
+            # Electron 及更新清单使用兼容 SemVer 的内部版本
+            echo "package=$base-Release.r.$revision" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           stamp=$(TZ=Asia/Hong_Kong date +%m%d)
           short=${GITHUB_SHA:0:7}
           suffix=CI.$stamp.$short
-          if [[ "${{ inputs.stable }}" == true ]]; then suffix=Release.$stamp; fi
           echo "tag=v$base-$suffix" >> "$GITHUB_OUTPUT"
           # SemVer 的纯数字预发布标识不能含前导零
           if [[ $stamp == 0* ]]; then stamp=d$stamp; fi
           if [[ $short =~ ^0[0-9]+$ ]]; then short=g$short; fi
           suffix=CI.$stamp.$short
-          if [[ "${{ inputs.stable }}" == true ]]; then suffix=Release.$stamp; fi
           echo "package=$base-$suffix" >> "$GITHUB_OUTPUT"
 
   build:
     needs: version
+    if: inputs.build_artifacts
     name: Build on ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -143,6 +183,7 @@ jobs:
 
   release:
     needs: [version, build]
+    if: ${{ !cancelled() && needs.version.result == 'success' && (needs.build.result == 'success' || (!inputs.build_artifacts && needs.build.result == 'skipped')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -152,11 +193,13 @@ jobs:
         with:
           fetch-depth: 0
       - uses: actions/download-artifact@v5
+        if: inputs.build_artifacts && !inputs.build_only
         with:
           pattern: SPlayer-Next-*
           path: packages
           merge-multiple: true
       - name: Publish packages
+        if: ${{ !inputs.build_only }}
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.version.outputs.tag }}
@@ -165,13 +208,13 @@ jobs:
         run: |
           repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
           title="${TAG/-/ }"
-          flags=(--latest)
+          files=()
+          if [[ "${{ inputs.build_artifacts }}" == true ]]; then files=(packages/*); fi
           {
             printf '**版本**: `%s`\n\n' "${TAG#v}"
             if [[ $STABLE == true ]]; then
               printf '### 本次更新\n\n- 待填写更新内容\n'
             else
-              flags=(--prerelease --latest=false)
               printf '> **CI 构建版**，可能不稳定，仅建议用于测试。\n\n### 本次更新\n\n'
               previous=$(git describe --tags --match 'v*-CI.*' --abbrev=0 HEAD^ 2>/dev/null || true)
               if [[ -z $previous && -n $BEFORE ]] && git merge-base --is-ancestor "$BEFORE" HEAD; then
@@ -189,12 +232,15 @@ jobs:
             echo "::error::版本 $TAG 已发布，禁止覆盖已有版本"
             exit 1
           fi
-          gh release create "$TAG" packages/* --target "$GITHUB_SHA" "${flags[@]}" --title "$title" --notes-file notes.md
+          gh release create "$TAG" "${files[@]}" --target "$GITHUB_SHA" --prerelease --latest=false --title "$title" --notes-file notes.md
       # 独立运行，macOS 排队或构建失败不会阻塞主流程
       - name: Dispatch macOS build
+        if: inputs.build_artifacts
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.version.outputs.tag }}
           VERSION: ${{ needs.version.outputs.package }}
-        run: gh workflow run mac.yml --ref "$GITHUB_REF_NAME" -f tag="$TAG" -f version="$VERSION"
+        run: |
+          if [[ "${{ inputs.build_only }}" == true ]]; then TAG="$GITHUB_SHA"; fi
+          gh workflow run mac.yml --ref "$GITHUB_REF_NAME" -f tag="$TAG" -f version="$VERSION" -f build_only="${{ inputs.build_only }}"

@@ -2,6 +2,10 @@ name: macOS packages
 on:
   workflow_dispatch:
     inputs:
+      build_only:
+        description: 仅构建，不上传至 Release，此时 tag 填写提交 SHA
+        type: boolean
+        default: false
       tag:
         required: true
         type: string
@@ -21,7 +25,7 @@ jobs:
       - name: Check out git repository
         uses: actions/checkout@v5
         with:
-          ref: refs/tags/${{ inputs.tag }}
+          ref: ${{ inputs.build_only && inputs.tag || format('refs/tags/{0}', inputs.tag) }}
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
@@ -74,6 +78,7 @@ jobs:
             dist/*.blockmap
             dist/*.yml
   upload:
+    if: ${{ !inputs.build_only }}
     needs: mac
     runs-on: ubuntu-latest
     permissions:

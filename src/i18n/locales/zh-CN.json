@@ -19,7 +19,7 @@
     "footer": "可随时在「设置」中调整本次未配置的内容",
     "welcome": {
       "title": "欢迎使用 SPlayer-Next",
-      "subtitle": "一个现代化的桌面音乐播放器，完成几步设置即可开始享用",
+      "subtitle": "MiaowCham Fork Edition · 完成几步设置即可开始听歌",
       "start": "开始设置",
       "features": {
         "local": {
@@ -1289,7 +1289,7 @@
       "automix": "AutoMix 智能混音"
     },
     "transitionPreference": {
-      "label": "混音交接倾向",
+      "label": "过渡激进程度",
       "description": "调整曲尾交接时机和过渡长度，积极档更早、更长",
       "conservative": "保守",
       "standard": "标准",
@@ -2389,7 +2389,7 @@
     },
     "updateChannel": {
       "label": "更新通道",
-      "description": "选择本分支正式版、CI 构建版或原版正式版",
+      "description": "CI 通道同时接收本分支正式版和 CI 构建版，正式版通道不接收预发布版本",
       "stable": "正式版",
       "ci": "CI 构建版",
       "upstream": "原版正式版"

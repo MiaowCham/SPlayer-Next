@@ -101,37 +101,47 @@ const readRelease = async <T>(suffix: string): Promise<T> => {
   return response.json() as Promise<T>;
 };
 
+const ciTag = /^v\d+\.\d+\.\d+-CI\.\d{4}\.[a-f0-9]{7}$/;
+const stableTag = /^v\d+\.\d+\.\d+(?:\.\d+|-Release\.\d{4})?$/;
+
+/** 按目标标签和当前平台查找更新清单，跳过仅发布说明的版本 */
+const hasManifest = (item: Release): boolean => {
+  const channel = ciTag.test(item.tag_name) ? "ci" : "latest";
+  const arch = process.arch === "x64" ? "" : `-${process.arch}`;
+  const suffix = isMac ? "-mac" : process.platform === "linux" ? `-linux${arch}` : "";
+  return !!item.assets?.some((asset) => asset.name === `${channel}${suffix}.yml`);
+};
+
 /** 按发布时间选版，列表成功返回但通道尚无发布时返回空值 */
 const latestRelease = async (ci: boolean): Promise<Release | null> => {
-  const pattern = ci
-    ? /^v\d+\.\d+\.\d+-CI\.\d{4}\.[a-f0-9]{7}$/
-    : /^v\d+\.\d+\.\d+(?:-Release\.\d{4})?$/;
+  const installed = "v" + releaseVersion(app.getVersion());
   const eligible = (item: Release) =>
     !item.draft &&
-    item.prerelease === ci &&
-    pattern.test(item.tag_name) &&
+    (item.prerelease ? ci && ciTag.test(item.tag_name) : stableTag.test(item.tag_name)) &&
+    (item.tag_name === installed || hasManifest(item)) &&
     Number.isFinite(Date.parse(item.published_at));
-  // 仅有预发布时 /latest 会返回 404，整页都未命中才继续查找较早的发布
+  let latest: Release | null = null;
   for (let page = 1; ; page++) {
     const releases = await readRelease<Release[]>(`?per_page=100&page=${page}`);
-    const latest = releases
-      .filter(eligible)
-      .filter((item) => !isMac || item.assets?.some((asset) => asset.name.endsWith(".dmg")))
-      .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))[0];
-    if (latest) return latest;
-    if (releases.length < 100) return null;
+    for (const item of releases) {
+      if (!eligible(item)) continue;
+      const delta = latest ? Date.parse(item.published_at) - Date.parse(latest.published_at) : 1;
+      if (delta > 0 || (delta === 0 && item.tag_name === installed)) latest = item;
+    }
+    if (releases.length < 100) return latest;
   }
 };
 
 /** 仅在更新器空闲时配置通道，允许跨通道安装旧版本和同日不同提交 */
 const applyChannel = (tag: string | null): void => {
-  const ci = state.channel === "ci";
+  const ci = tag !== null && ciTag.test(tag);
   autoUpdater.channel = ci ? "ci" : "latest";
   autoUpdater.allowPrerelease = tag !== null;
   autoUpdater.allowDowngrade =
     state.channel !== "stable" ||
     /-(CI|Release)\./.test(app.getVersion()) ||
-    tag?.startsWith("v" + app.getVersion() + "-Release.") === true;
+    tag?.startsWith("v" + app.getVersion() + "-Release.") === true ||
+    tag?.startsWith("v" + app.getVersion() + ".") === true;
   autoUpdater.setFeedURL(
     tag
       ? { provider: "generic", url: `${releasesUrl()}/download/${tag}` }

@@ -66,6 +66,15 @@
         font-size: 36px;
         line-height: 1;
       }
+      .splash-edition {
+        display: block;
+        margin-top: 10px;
+        text-align: center;
+        font:
+          500 14px/1.4 system-ui,
+          sans-serif;
+        opacity: 0.72;
+      }
       #app-loading.started .splash-name {
         animation: splash-rise 0.6s cubic-bezier(0.33, 1, 0.68, 1) 0.26s both;
       }
@@ -200,7 +209,10 @@
     <div id="app-loading">
       <div class="splash">
         <img src="/icons/logo.svg" alt="SPlayer" class="splash-logo entrance" />
-        <div class="splash-name entrance">SPlayer Next</div>
+        <div class="splash-name entrance">
+          SPlayer Next
+          <span class="splash-edition">MiaowCham Fork Edition</span>
+        </div>
       </div>
       <div class="splash-dots entrance">
         <i></i>

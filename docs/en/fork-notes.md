@@ -32,7 +32,7 @@ The original terms about “SPlayer”, “SPlayer Next” and related visual as
 
 ### Section 11, Updates (11.1–11.2)
 
-- **11.1:** The fork app can check for and download this fork's stable builds, CI builds or upstream stable builds according to the update channel selected by the user. CI builds are pre-releases produced after tests and may be unstable; upstream stable builds do not include this fork's changes.
+- **11.1:** You can choose this fork’s stable releases, CI builds or upstream stable releases. CI builds have not been fully tested and may be unstable. Stable releases of this fork undergo basic hands-on testing, but may still contain bugs. Upstream releases do not include this fork’s changes.
 - **11.2:** The disclaimer about not guaranteeing continued maintenance or availability of a particular release continues to apply to this fork.
 
 ### Sections 13–14, Disclaimer and limitation of liability
@@ -45,7 +45,7 @@ The original publication method applies to upstream official channels. Fork revi
 
 ### Section 19, Contact
 
-The upstream repository, website and email listed in the original belong to upstream support channels. This fork provides no separate contact email; use [this fork's Issues](https://github.com/MiaowCham/SPlayer-Next/issues) for fork questions, privacy requests or agreement questions. For upstream project matters, use the upstream repository's support channels.
+This fork has no dedicated contact email. If Issues are enabled in the fork repository, you can use [Issues](https://github.com/MiaowCham/SPlayer-Next/issues) to report problems or ask about the agreement or privacy policy. Do not post personal information, credentials or unredacted logs publicly. The website, repository and email listed in the original document are for upstream support.
 
 ## Privacy Policy
 
@@ -58,7 +58,7 @@ The original describes credentials, preferences, local caches and diagnostic log
 
 ### Section 3, Purpose
 
-The original limits how information is used. This fork's lyric data is used only for local display, synchronisation and lyric source requests initiated by you; it is not used for advertising, profiling or reporting back to the fork maintainer.
+When the player automatically matches online lyrics during playback, or when you search for or retrieve lyrics, it may send the song title, artist names, platform track ID or search terms to the relevant providers, such as NCM, QM, KG or AM. The fields depend on the source and request. The player uses the results to match, cache, display and synchronise lyrics locally. This fork does not use lyric data for advertising or profiling, or send it to the fork maintainer.
 
 ### Section 4, Third-party services and extensions
 
@@ -78,6 +78,6 @@ The original statement about publishing updates on the “official documentation
 
 ### Section 9, Contact
 
-The upstream repository, website and email listed in the original belong to upstream support channels. This fork provides no separate contact email; use [this fork's Issues](https://github.com/MiaowCham/SPlayer-Next/issues). For upstream project matters, use the upstream repository's support channels.
+This fork has no dedicated contact email. If Issues are enabled in the fork repository, you can use [Issues](https://github.com/MiaowCham/SPlayer-Next/issues) to report problems or ask about the agreement or privacy policy. Do not post personal information, credentials or unredacted logs publicly. The website, repository and email listed in the original document are for upstream support.
 
 > These notes only explain how the original documents apply to this fork and are not legal advice. See the original [User Agreement and Disclaimer](/en/agreement) and [Privacy Policy](/en/privacy).

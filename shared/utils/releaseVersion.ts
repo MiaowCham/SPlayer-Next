@@ -5,5 +5,6 @@
  */
 export const releaseVersion = (version: string): string =>
   version
+    .replace(/-Release\.r\.(\d+)$/, ".$1")
     .replace(/-Release\.d?(\d{4})$/, "-Release.$1")
     .replace(/-CI\.d?(\d{4})\.g?([a-f0-9]{7})$/, "-CI.$1.$2");

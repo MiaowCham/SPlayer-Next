@@ -122,4 +122,4 @@ This branch is open-sourced under the upstream [GNU Affero General Public Licens
 
 ## Disclaimer
 
-This is an unofficial fork maintained personally and does not represent the official releases or positions of upstream SPlayer-Next. It is intended for personal learning and research only and must not be used for commercial or unlawful purposes. Some features rely on third-party APIs; users are solely responsible for ensuring their use complies with applicable laws, regulations and service agreements. The authors accept no liability for any direct or indirect consequences arising from the use of this project.
+This is an unofficial fork maintained personally and does not represent the official releases or positions of upstream SPlayer-Next. This project is intended for personal learning and research only, and must not be used for commercial or unlawful purposes. Some features rely on third-party APIs; users are solely responsible for ensuring their use complies with the relevant laws, regulations, and service agreements. The authors accept no liability for any direct or indirect consequences arising from the use of this project.

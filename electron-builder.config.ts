@@ -1,6 +1,7 @@
 import type { Configuration } from "electron-builder";
 import { readFileSync } from "node:fs";
 import { SUPPORTED_AUDIO_EXTENSIONS } from "./shared/utils/audioFile";
+import { releaseVersion } from "./shared/utils/releaseVersion";
 
 /** 音频后缀注册为文件关联 */
 const fileAssociations = [...SUPPORTED_AUDIO_EXTENSIONS].map((extension) => {
@@ -13,6 +14,9 @@ const fileAssociations = [...SUPPORTED_AUDIO_EXTENSIONS].map((extension) => {
 });
 
 const packageVersion = JSON.parse(readFileSync("package.json", "utf8")).version as string;
+const artifactVersion = packageVersion.includes("-Release.r.")
+  ? releaseVersion(packageVersion)
+  : "${version}";
 const prereleaseChannel = /-(CI|dev)(?:\.|$)/.exec(packageVersion)?.[1];
 const inferredUpdateChannel = prereleaseChannel ? "ci" : "latest";
 const updateChannel = process.env.UPDATE_CHANNEL ?? inferredUpdateChannel;
@@ -20,7 +24,7 @@ const updateChannel = process.env.UPDATE_CHANNEL ?? inferredUpdateChannel;
 if (
   packageVersion.includes("-") &&
   !prereleaseChannel &&
-  !/-Release\.d?\d{4}$/.test(packageVersion)
+  !/-Release\.(?:d?\d{4}|r\.\d+)$/.test(packageVersion)
 ) {
   throw new Error(`不支持的预发布版本格式: ${packageVersion}`);
 }
@@ -110,7 +114,7 @@ const config: Configuration = {
   win: {
     executableName: "SPlayer-Next",
     icon: "public/icons/logo.ico",
-    artifactName: "${productName}-${version}-${arch}-portable.${ext}",
+    artifactName: "${productName}-" + artifactVersion + "-${arch}-portable.${ext}",
     forceCodeSigning: false,
     target: ["nsis", "zip"],
     protocols: [{ name: "Orpheus Protocol", schemes: ["orpheus"] }],
@@ -125,7 +129,7 @@ const config: Configuration = {
     uninstallerSidebar: "build/installer/sidebar.bmp",
     include: "build/installer/installer.nsh",
     installerLanguages: ["en_US", "zh_CN"],
-    artifactName: "${productName}-${version}-${arch}-setup.${ext}",
+    artifactName: "${productName}-" + artifactVersion + "-${arch}-setup.${ext}",
     shortcutName: "SPlayer Next",
     uninstallDisplayName: "SPlayer Next",
     createDesktopShortcut: "always",
@@ -136,7 +140,7 @@ const config: Configuration = {
   mac: {
     executableName: "SPlayer-Next",
     icon: "public/icons/icon.icns",
-    artifactName: "${productName}-${version}-${arch}.${ext}",
+    artifactName: "${productName}-" + artifactVersion + "-${arch}.${ext}",
     identity: null,
     hardenedRuntime: false,
     notarize: false,
@@ -157,12 +161,12 @@ const config: Configuration = {
     target: ["dmg", "zip"],
   },
   dmg: {
-    artifactName: "${productName}-${version}-${arch}.${ext}",
+    artifactName: "${productName}-" + artifactVersion + "-${arch}.${ext}",
   },
   linux: {
     executableName: "SPlayer-Next",
     icon: "public/icons/favicon-512x512.png",
-    artifactName: "${name}-${version}-${arch}.${ext}",
+    artifactName: "${name}-" + artifactVersion + "-${arch}.${ext}",
     maintainer: "imsyy.top",
     category: "Audio;Music;AudioVideo;",
     target: ["AppImage", "deb", "rpm", "tar.gz", "pacman"],
@@ -170,7 +174,7 @@ const config: Configuration = {
     desktop: { entry: { MimeType: "x-scheme-handler/orpheus;" } },
   },
   appImage: {
-    artifactName: "${name}-${version}-${arch}.${ext}",
+    artifactName: "${name}-" + artifactVersion + "-${arch}.${ext}",
   },
   deb: {
     depends: [
@@ -190,7 +194,7 @@ const config: Configuration = {
     fpm: ["--depends", "libpipewire-0.3.so.0()(64bit)"],
   },
   pacman: {
-    artifactName: "${name}-${version}-${arch}.${ext}",
+    artifactName: "${name}-" + artifactVersion + "-${arch}.${ext}",
     depends: [
       "gtk3",
       "libnotify",
