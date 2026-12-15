@@ -39,7 +39,6 @@ const appleBackground = computed(
   () => bgType.value === "apple-music" || bgType.value === "apple-music-classic",
 );
 const fluidReady = ref(false);
-const showBlurPreview = ref(true);
 
 watch(
   [
@@ -49,20 +48,8 @@ watch(
   ],
   () => {
     fluidReady.value = false;
-    showBlurPreview.value = true;
   },
 );
-
-/** 淡入结束后隐藏预览，避免长期叠加两套背景合成层 */
-const onFluidTransitionEnd = (event: TransitionEvent): void => {
-  if (
-    event.target === event.currentTarget &&
-    event.propertyName === "opacity" &&
-    fluidReady.value
-  ) {
-    showBlurPreview.value = false;
-  }
-};
 
 // 流体背景播放态
 const bgPlaying = computed(() => {
@@ -83,44 +70,48 @@ let currentLayerIndex = 0;
 let preloadImg: HTMLImageElement | null = null;
 let switchToken = 0;
 
-watch([cover, () => status.isPlayerExpanded], ([newCover, expanded]) => {
-  const targetCover = newCover || DEFAULT_COVER;
-  // 相同不切换
-  if (blurLayers[currentLayerIndex].src === targetCover) return;
-  const token = ++switchToken;
+watch(
+  [() => (bgType.value === "blur" ? cover.value : null), () => status.isPlayerExpanded],
+  ([newCover, expanded]) => {
+    if (newCover === null) return;
+    const targetCover = newCover || DEFAULT_COVER;
+    // 相同不切换
+    if (blurLayers[currentLayerIndex].src === targetCover) return;
+    const token = ++switchToken;
 
-  if (preloadImg) {
-    preloadImg.src = "";
-    preloadImg = null;
-  }
-  const nextIndex = currentLayerIndex === 0 ? 1 : 0;
-  const switchLayer = (src: string) => {
-    if (token !== switchToken) return;
-    preloadImg = null;
-    // 收起时直接替换当前图层，避免下次展开残留旧封面
-    if (!expanded) {
-      blurLayers[currentLayerIndex].src = src;
-      return;
+    if (preloadImg) {
+      preloadImg.src = "";
+      preloadImg = null;
     }
-    blurLayers[nextIndex].src = src;
-    nextTick(() => {
+    const nextIndex = currentLayerIndex === 0 ? 1 : 0;
+    const switchLayer = (src: string) => {
       if (token !== switchToken) return;
-      requestAnimationFrame(() => {
+      preloadImg = null;
+      // 收起时直接替换当前图层，避免下次展开残留旧封面
+      if (!expanded) {
+        blurLayers[currentLayerIndex].src = src;
+        return;
+      }
+      blurLayers[nextIndex].src = src;
+      nextTick(() => {
         if (token !== switchToken) return;
-        blurLayers[nextIndex].active = true;
-        blurLayers[currentLayerIndex].active = false;
-        currentLayerIndex = nextIndex;
+        requestAnimationFrame(() => {
+          if (token !== switchToken) return;
+          blurLayers[nextIndex].active = true;
+          blurLayers[currentLayerIndex].active = false;
+          currentLayerIndex = nextIndex;
+        });
       });
-    });
-  };
-  const img = new Image();
-  preloadImg = img;
-  img.src = targetCover;
-  img
-    .decode()
-    .then(() => switchLayer(targetCover))
-    .catch(() => switchLayer(DEFAULT_COVER));
-});
+    };
+    const img = new Image();
+    preloadImg = img;
+    img.src = targetCover;
+    img
+      .decode()
+      .then(() => switchLayer(targetCover))
+      .catch(() => switchLayer(DEFAULT_COVER));
+  },
+);
 
 onBeforeUnmount(() => {
   switchToken++;
@@ -138,10 +129,8 @@ onBeforeUnmount(() => {
   <div class="absolute inset-0 overflow-hidden -z-1 bg-solid-wrap">
     <div class="color bg-cover-base" />
   </div>
-  <!-- 流体背景就绪前用缩略图铺底 -->
   <div
-    v-if="(bgType === 'blur' || bgType === 'animation' || appleBackground) && props.visible"
-    v-show="showBlurPreview"
+    v-if="bgType === 'blur' && props.visible"
     class="absolute inset-0 overflow-hidden -z-1 bg-blur-wrap"
   >
     <img
@@ -158,7 +147,6 @@ onBeforeUnmount(() => {
     v-if="bgType === 'animation' && props.active"
     class="absolute inset-0 overflow-hidden -z-1 bg-fluid-wrap"
     :class="{ ready: fluidReady }"
-    @transitionend="onFluidTransitionEnd"
   >
     <BackgroundRender
       :album="cover"
@@ -178,7 +166,6 @@ onBeforeUnmount(() => {
     :key="bgType"
     class="absolute inset-0 overflow-hidden -z-1 bg-fluid-wrap"
     :class="{ ready: fluidReady }"
-    @transitionend="onFluidTransitionEnd"
   >
     <AppleMusicBackground
       :variant="bgType === 'apple-music-classic' ? 'classic' : 'modern'"

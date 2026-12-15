@@ -213,6 +213,7 @@ export const useSettingsStore = defineStore(
       translationFontSize: 24,
       fontWeight: 700,
       lyricBlendMode: "normal",
+      plusLighterStrength: 70,
       swapTranslationPronunciation: true,
       largerLyricText: "lyrics",
       forceLinePronunciationAsMain: false,

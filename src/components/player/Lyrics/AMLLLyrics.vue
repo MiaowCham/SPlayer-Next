@@ -605,9 +605,8 @@ defineExpose({
 }
 
 :deep(.amll-lyric-player) {
-  filter: var(--amll-boost-filter, none);
   --amll-lp-font-size: 1em;
-  --amll-lp-color: var(--lp-color, #fff);
+  --amll-lp-color: var(--amll-foreground, var(--lp-color, #fff));
   width: 100%;
   height: 100%;
 }

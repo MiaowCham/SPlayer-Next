@@ -23,6 +23,20 @@ const LAYOUTS: Record<PlayerLayout, Component> = {
 
 const status = useStatusStore();
 const settings = useSettingsStore();
+/**
+ * 等比例调节加法混合的三个通道，保留控件各自的透明度
+ * @param boost - AMLL 额外补偿的百分点
+ */
+const blendForeground = (boost = 0) => {
+  if (settings.lyric?.lyricBlendMode !== "plus-lighter") return undefined;
+  const strength = Math.min(100, (settings.lyric.plusLighterStrength ?? 70) + boost);
+  const level = Math.round((strength * 255) / 100);
+  return `${level} ${level} ${level}`;
+};
+const amllForeground = computed(() => {
+  const channels = blendForeground(5);
+  return channels && `rgb(${channels})`;
+});
 const { isPlaying, isPlayerExpanded } = storeToRefs(status);
 
 const lyricMounted = ref(false);
@@ -87,6 +101,107 @@ const preparePlayerContent = (): void => {
   });
 };
 
+let slide: Animation | undefined;
+let restoreCover: (() => void) | undefined;
+
+/** 快速反向操作时取消动画，接收 finished 的取消通知 */
+const cancelEffect = (effect: Animation): void => {
+  void effect.finished.catch(() => {});
+  effect.cancel();
+};
+
+/** 滑动结束或中断时恢复真实封面 */
+const clearCover = (): void => {
+  if (slide) cancelEffect(slide);
+  slide = undefined;
+  restoreCover?.();
+  restoreCover = undefined;
+};
+
+/** 面板和封面在同一帧启动，收起时反向播放相同的关键帧 */
+const movePanel = (panel: Element, done: () => void, opening: boolean): void => {
+  clearCover();
+  if (settings.reducedMotion || !panel.animate) {
+    nextTick(done);
+    return;
+  }
+  const timing: KeyframeAnimationOptions = {
+    duration: 500,
+    easing: "cubic-bezier(0.45,0,0.55,1)",
+    direction: opening ? "normal" : "reverse",
+    fill: "both",
+  };
+  slide = panel.animate([{ transform: "translateY(100%)" }, { transform: "none" }], timing);
+  slide.onfinish = () => done();
+  animateCover(panel, timing);
+};
+
+/** 从底栏展开播放页 */
+const enterPanel = (panel: Element, done: () => void) => movePanel(panel, done, true);
+
+/** 将播放页收回底栏 */
+const leavePanel = (panel: Element, done: () => void) => movePanel(panel, done, false);
+
+/** 底栏独立于主界面缩放层，按实际尺寸插值以保持圆角的像素半径 */
+const animateCover = (panel: Element, timing: KeyframeAnimationOptions): void => {
+  if (!settings.appearance?.seamlessTransition || settings.reducedMotion) return;
+  const bar = document.querySelector<HTMLElement>('[data-player-cover="bar"]');
+  const image = bar?.querySelector<HTMLImageElement>("img[data-cover-image]");
+  const full = panel.querySelector<HTMLElement>('[data-player-cover="full"]');
+  if (!bar || !image?.naturalWidth || !full || !full.animate) return;
+  const from = bar.getBoundingClientRect();
+  const to = full.getBoundingClientRect();
+  if (!from.width || !from.height || !to.width || !to.height) return;
+  const top = to.top - panel.getBoundingClientRect().top;
+  const overlay = new Image();
+  const artwork = full.querySelector<HTMLImageElement>(
+    "[data-player-cover-current] img[data-cover-image]",
+  );
+  overlay.src = artwork?.naturalWidth ? artwork.currentSrc : image.currentSrc || image.src;
+  overlay.alt = "";
+  Object.assign(overlay.style, {
+    position: "fixed",
+    pointerEvents: "none",
+    zIndex: "201",
+    objectFit: "cover",
+    left: to.left + "px",
+    top: top + "px",
+    width: to.width + "px",
+    height: to.height + "px",
+    maxWidth: "none",
+    maxHeight: "none",
+    borderRadius: getComputedStyle(full).borderRadius,
+  });
+  document.body.append(overlay);
+  const animation = overlay.animate(
+    [
+      {
+        transform: `translate(${from.left - to.left}px,${from.top - top}px)`,
+        width: from.width + "px",
+        height: from.height + "px",
+        boxShadow: "none",
+        borderRadius: getComputedStyle(bar).borderRadius,
+      },
+      {
+        transform: "none",
+        width: to.width + "px",
+        height: to.height + "px",
+        boxShadow: getComputedStyle(full).boxShadow,
+        borderRadius: getComputedStyle(full).borderRadius,
+      },
+    ],
+    timing,
+  );
+  const hidden = [bar.parentElement ?? bar, full].map((el) =>
+    el.animate([{ opacity: 0 }, { opacity: 0 }], timing),
+  );
+  restoreCover = () => {
+    cancelEffect(animation);
+    overlay.remove();
+    hidden.forEach(cancelEffect);
+  };
+};
+
 /** 滑入前显示播放页容器 */
 const onBeforeEnter = (): void => {
   playerVisible.value = true;
@@ -95,6 +210,7 @@ const onBeforeEnter = (): void => {
 
 /** 滑入完成后挂载歌词 */
 const onAfterEnter = (): void => {
+  clearCover();
   if (isPlayerExpanded.value) preparePlayerContent();
 };
 
@@ -107,13 +223,17 @@ const onBeforeLeave = (): void => {
 
 /** 收起结束后卸载歌词与可视化 */
 const onAfterLeave = (): void => {
+  clearCover();
   playerVisible.value = false;
   lyricMounted.value = false;
   lyricReady.value = false;
   visualizerMounted.value = false;
 };
 
-onBeforeUnmount(() => cancelIdleCallback(visualizerIdle));
+onBeforeUnmount(() => {
+  clearCover();
+  cancelIdleCallback(visualizerIdle);
+});
 
 const lyricLocateTick = ref(0);
 const progressLyricPreviewTime = ref<number | null>(null);
@@ -146,10 +266,11 @@ provide(fullPlayerContextKey, {
   <Teleport to="body">
     <Transition
       appear
-      enter-active-class="transition-transform duration-500 ease-[cubic-bezier(0.7,0,0.3,1)]"
-      leave-active-class="transition-transform duration-500 ease-[cubic-bezier(0.7,0,0.3,1)]"
-      enter-from-class="translate-y-full"
-      leave-to-class="translate-y-full"
+      :css="false"
+      @enter="enterPanel"
+      @leave="leavePanel"
+      @leave-cancelled="clearCover"
+      @enter-cancelled="clearCover"
       @after-enter="onAfterEnter"
       @before-enter="onBeforeEnter"
       @before-leave="onBeforeLeave"
@@ -159,12 +280,17 @@ provide(fullPlayerContextKey, {
         v-show="isPlayerExpanded"
         class="player-panel fixed inset-0 z-200 overflow-hidden text-cover"
         :class="immersive ? 'cursor-none [&_*]:!cursor-none' : ''"
-        style="--lp-color: rgb(var(--s-cover))"
+        :style="{
+          '--s-cover': blendForeground(),
+          '--amll-foreground': amllForeground,
+          '--lp-color': 'rgb(var(--s-cover))',
+          '--player-blend': settings.lyric?.lyricBlendMode ?? 'normal',
+        }"
         @mouseenter="onPlayerMouseEnter"
         @mousemove="onMainMove"
         @mouseleave="onPlayerMouseLeave"
       >
-        <PlayerBackground :visible="playerVisible" :active="visualizerMounted" />
+        <PlayerBackground :visible="playerVisible" :active="playerVisible" />
         <BottomSpectrum
           v-if="isPlayerExpanded && visualizerMounted && settings.player.enableSpectrum"
           :show="isPlaying && immersive"
@@ -174,3 +300,28 @@ provide(fullPlayerContextKey, {
     </Transition>
   </Teleport>
 </template>
+
+<style scoped>
+/* 父层直接淡入会隔离顶栏与背景，改为把进度传给顶栏和列表分别合成 */
+@property --queue-opacity {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+.player-panel :deep(.queue-fade) {
+  transition-property: --queue-opacity;
+}
+
+.player-panel :deep(.queue-hidden) {
+  --queue-opacity: 0;
+}
+
+/* 在控件组与背景之间混合，保留封面、队列及弹出菜单的原色 */
+.player-panel :deep([data-player-blend]),
+.player-panel :deep([data-player-layout="top-bar"]),
+.player-panel :deep([data-player-layout="bottom-bar"]),
+.player-panel :deep([data-player-layout="lyric"]) {
+  mix-blend-mode: var(--player-blend);
+}
+</style>

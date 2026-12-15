@@ -81,6 +81,7 @@ const delayLyric = (event: MouseEvent): void =>
 
 <template>
   <div
+    data-player-blend
     class="absolute right-3 top-1/2 -translate-y-1/2 flex flex-col items-center gap-2 transition-opacity duration-300"
     :class="
       immersive

@@ -291,7 +291,7 @@ const select = (key: string): void => {
       <SButton
         type="cover"
         :variant="ghostTrigger ? 'ghost' : 'secondary'"
-        :icon-size="ghostTrigger ? 16 : 21"
+        :icon-size="ghostTrigger ? 20 : 21"
         :size="32"
         circle
         :disabled="!track"

@@ -57,6 +57,8 @@ it("启用共享过渡仍等滑入后准备歌词，收起取消未执行的初�
   try {
     expanded.value = true;
     await nextTick();
+    await nextTick();
+    expect(wrapper.text()).toContain("background");
     expect(wrapper.text()).not.toContain("lyrics");
     await vi.waitFor(() => expect(wrapper.text()).toContain("lyrics"));
     expect(idle).toHaveBeenCalledTimes(1);

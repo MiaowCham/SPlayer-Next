@@ -182,6 +182,8 @@ export interface LyricSettings {
   fontWeight: number;
   /** 歌词混合模式 */
   lyricBlendMode: LyricBlendMode;
+  /** Plus Lighter 前景强度百分比 */
+  plusLighterStrength: number;
   /** 是否将发音显示在翻译上方 */
   swapTranslationPronunciation: boolean;
   /** 歌词与发音同时显示时的大字体内容 */

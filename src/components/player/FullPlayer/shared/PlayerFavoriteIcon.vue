@@ -14,7 +14,7 @@ watch(
 <template>
   <SIconSwap
     :active="active"
-    :class="[heart ? 'size-[18px]' : 'size-4', { 'favorite-pulse': pulse }]"
+    :class="[heart ? 'size-[18px]' : 'size-5', { 'favorite-pulse': pulse }]"
     @animationend.self="pulse = false"
   >
     <template #on>

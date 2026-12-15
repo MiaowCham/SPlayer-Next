@@ -51,10 +51,10 @@ const lyricVisible = computed(() => hasLyric.value && !status.fullQueueOpen);
       :class="status.fullQueueOpen ? '' : 'pointer-events-none'"
     >
       <Transition
-        enter-active-class="transition-opacity duration-600 ease-[cubic-bezier(0.4,0,0.2,1)]"
-        enter-from-class="opacity-0"
-        leave-active-class="transition-opacity duration-600 ease-[cubic-bezier(0.4,0,0.2,1)]"
-        leave-to-class="opacity-0"
+        enter-active-class="queue-fade duration-600 ease-[cubic-bezier(0.4,0,0.2,1)]"
+        enter-from-class="queue-hidden"
+        leave-active-class="queue-fade duration-600 ease-[cubic-bezier(0.4,0,0.2,1)]"
+        leave-to-class="queue-hidden"
       >
         <div v-if="status.fullQueueOpen" class="w-full h-full">
           <QueuePanel />

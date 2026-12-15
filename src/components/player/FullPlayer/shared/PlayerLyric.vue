@@ -343,11 +343,6 @@ const onLyricContextSelect = (key: string): void => {
           '--lyric-font-ja': settings.lyric.fontFamilyJapanese || undefined,
           '--lyric-font-ko': settings.lyric.fontFamilyKorean || undefined,
           '--lyric-font-latin': settings.lyric.fontFamilyLatin || undefined,
-          mixBlendMode: settings.lyric.lyricBlendMode,
-          '--amll-boost-filter':
-            settings.lyric.lyricBlendMode === 'plus-lighter'
-              ? 'drop-shadow(0 0 0 rgb(255 255 255 / 32%))'
-              : 'none',
         }"
         @contextmenu.capture="onLyricContextMenu"
       >

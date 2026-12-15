@@ -66,6 +66,7 @@ const mixSequence = computed<MixMode[]>(() =>
 
 /** 过渡按钮文案，关闭态只保留图标 */
 const mixText = ref<HTMLElement>();
+const mixMaskId = useId();
 const { width: mixWidth } = useElementSize(mixText);
 const mixLabel = computed(() => t(`playlist.mixMode.${mixMode.value}`));
 
@@ -310,7 +311,11 @@ const scrollToUpcoming = (): void => {
 <template>
   <div class="relative flex flex-col h-full text-cover">
     <!-- 吸顶栏：分区标题与操作按钮固定在顶部，标题被下一个分区向上顶出 -->
-    <div class="pointer-events-none absolute inset-x-0 top-0 z-10 h-[76px] overflow-hidden">
+    <div
+      data-player-blend
+      style="opacity: var(--queue-opacity, 1)"
+      class="pointer-events-none absolute inset-x-0 top-0 z-10 h-[76px] overflow-hidden"
+    >
       <Transition :name="scrollDirection === 'down' ? 'sticky-title' : 'sticky-title-up'">
         <div :key="pinnedEntry?.key" class="absolute inset-x-0 top-0 h-[76px]">
           <QueueSectionHeader
@@ -358,17 +363,31 @@ const scrollToUpcoming = (): void => {
           :size="40"
           class="pointer-events-auto"
           style="gap: 0"
-          :class="mixMode === 'none' ? '' : '!bg-cover/90 !text-black hover:!bg-cover/100'"
+          :class="mixMode === 'none' ? '' : 'relative overflow-hidden !bg-transparent'"
           :aria-pressed="mixMode !== 'none'"
           :aria-label="mixLabel"
           @click="cycleMixMode"
         >
-          <template #icon><IconLucideBlend /></template>
+          <template #icon><IconLucideBlend :class="{ invisible: mixMode !== 'none' }" /></template>
+          <!-- 保留原有内容测宽，在同尺寸的圆角底色上挖出图标和文字 -->
+          <svg
+            v-if="mixMode !== 'none'"
+            aria-hidden="true"
+            class="pointer-events-none absolute inset-0 size-full text-cover"
+          >
+            <defs>
+              <mask :id="mixMaskId" mask-type="luminance">
+                <rect width="100%" height="100%" fill="white" />
+                <IconLucideBlend x="14" y="10" width="20" height="20" color="black" />
+                <text x="40" y="50%" dominant-baseline="central" fill="black">{{ mixLabel }}</text>
+              </mask>
+            </defs>
+            <rect width="100%" height="100%" fill="currentColor" :mask="`url(#${mixMaskId})`" />
+          </svg>
           <span
-            class="overflow-hidden transition-[width,opacity] duration-300 ease-out"
+            class="invisible overflow-hidden transition-[width] duration-300 ease-out"
             :style="{
               width: mixMode === 'none' ? '0px' : mixWidth + 6 + 'px',
-              opacity: mixMode === 'none' ? 0 : 1,
             }"
           >
             <span ref="mixText" class="block w-max whitespace-nowrap pl-1.5">{{ mixLabel }}</span>
@@ -380,7 +399,11 @@ const scrollToUpcoming = (): void => {
     <!-- 历史记录、插播队列与继续播放共用一条滚动轴，顶部内容随吸顶栏淡出 -->
     <div
       class="flex-1 min-h-0"
-      :style="{ maskImage: listMaskImage, WebkitMaskImage: listMaskImage }"
+      :style="{
+        opacity: 'var(--queue-opacity, 1)',
+        maskImage: listMaskImage,
+        WebkitMaskImage: listMaskImage,
+      }"
     >
       <SVirtualList
         v-if="historyReady"

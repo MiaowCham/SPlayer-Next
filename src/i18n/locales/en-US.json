@@ -1730,9 +1730,13 @@
       "label": "Font Weight",
       "description": "Lyric text weight"
     },
+    "plusLighterStrength": {
+      "label": "Foreground intensity",
+      "description": "Lower the intensity to let more background color show through lyrics and controls"
+    },
     "lyricBlendMode": {
       "label": "Lyric Blend Mode",
-      "description": "Controls how lyrics blend with the background",
+      "description": "Controls how lyrics and player controls blend with the background",
       "normal": "Normal",
       "screen": "Screen",
       "plusLighter": "Plus Lighter"

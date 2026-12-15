@@ -51,13 +51,14 @@ const toggleLyric = (): void => {
   <div class="absolute top-14 inset-x-0 bottom-20">
     <!-- 左侧封面与信息 -->
     <div
-      class="absolute inset-y-0 left-0 flex items-center justify-center px-12 transition-transform duration-600 ease-[cubic-bezier(0.4,0,0.2,1)]"
+      class="absolute inset-y-0 left-0 flex items-center justify-center px-12 transition-[left] ease-[cubic-bezier(0.4,0,0.2,1)]"
+      :class="coverCentered ? 'delay-150 duration-400' : 'duration-500'"
       :style="{
         width: coverWidth,
-        transform: coverCentered ? 'translateX(calc(50vw - 50%))' : undefined,
+        left: coverCentered ? `calc((100% - ${coverWidth}) / 2)` : '0%',
       }"
     >
-      <div class="relative w-[clamp(200px,85%,50vh)] -translate-y-[11vh]">
+      <div class="relative w-[clamp(200px,85%,50vh)] -top-[11vh]">
         <Transition name="scale-switch" mode="out-in">
           <div :key="displayTrack?.id">
             <PlayerCover
@@ -73,9 +74,11 @@ const toggleLyric = (): void => {
     </div>
     <!-- 右侧歌词 -->
     <div
-      class="group absolute inset-y-0 right-0 pr-20 flex flex-col transition-opacity duration-600 ease-[cubic-bezier(0.4,0,0.2,1)]"
+      class="group absolute inset-y-0 right-0 pr-20 flex flex-col transition-opacity ease-[cubic-bezier(0.4,0,0.2,1)]"
       :class="
-        coverCentered || status.fullQueueOpen ? 'opacity-0 pointer-events-none' : 'opacity-100'
+        coverCentered || status.fullQueueOpen
+          ? 'duration-150 opacity-0 pointer-events-none'
+          : 'delay-375 duration-200 opacity-100'
       "
       :style="{ width: `calc(100% - ${coverWidth})` }"
     >
@@ -89,10 +92,14 @@ const toggleLyric = (): void => {
       :style="{ width: `calc(100% - ${coverWidth})` }"
     >
       <Transition
-        :enter-active-class="`transition-opacity duration-600 ease-[cubic-bezier(0.4,0,0.2,1)] ${centeredWithoutQueue ? 'delay-300' : ''}`"
-        enter-from-class="opacity-0"
-        leave-active-class="transition-opacity duration-600 ease-[cubic-bezier(0.4,0,0.2,1)]"
-        leave-to-class="opacity-0"
+        :enter-active-class="
+          centeredWithoutQueue
+            ? 'queue-fade delay-375 duration-200'
+            : 'queue-fade delay-150 duration-200'
+        "
+        enter-from-class="queue-hidden"
+        leave-active-class="queue-fade duration-150"
+        leave-to-class="queue-hidden"
       >
         <div v-if="status.fullQueueOpen" class="w-full h-full">
           <QueuePanel />

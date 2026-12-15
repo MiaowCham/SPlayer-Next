@@ -86,6 +86,7 @@ const onSeekDragEnd = (value: number): void => {
   <!-- 收起把手 -->
   <button
     type="button"
+    data-player-blend
     class="group/handle app-no-drag appearance-none border-0 bg-transparent absolute top-4 left-1/2 -translate-x-1/2 z-20 px-4 py-3 cursor-pointer"
     :aria-label="t('player.collapse')"
     @click="setPlayerExpanded(false)"
@@ -107,6 +108,7 @@ const onSeekDragEnd = (value: number): void => {
   </button>
   <!-- SPAM 右上角歌词显示快捷按钮 -->
   <div
+    data-player-blend
     class="absolute top-15 right-5 z-15 app-no-drag transition-opacity duration-400"
     :class="immersive && !translatePopoverOpen ? 'opacity-0 pointer-events-none' : 'opacity-100'"
     @mouseenter="onBarEnter"
@@ -178,8 +180,9 @@ const onSeekDragEnd = (value: number): void => {
   <div class="absolute top-14 inset-x-0 bottom-16">
     <!-- 左侧封面与控制 -->
     <div
-      class="absolute inset-y-0 left-0 w-[45%] flex items-center justify-center transition-transform duration-500 ease-[cubic-bezier(0.5,0,0.5,1)]"
-      :style="{ transform: infoCentered ? 'translateX(calc(50vw - 50%))' : undefined }"
+      class="absolute inset-y-0 left-0 w-[45%] flex items-center justify-center transition-[left] ease-[cubic-bezier(0.5,0,0.5,1)]"
+      :class="infoCentered ? 'delay-150 duration-400' : 'duration-500'"
+      :style="{ left: infoCentered ? '27.5%' : '0%' }"
     >
       <div
         class="w-[min(50vh,38vw)] flex flex-col gap-[2.8vh]"
@@ -190,7 +193,7 @@ const onSeekDragEnd = (value: number): void => {
           class="w-full aspect-square rounded-[24px] shadow-[0_16px_40px_rgba(0,0,0,0.28)] [transition:transform_500ms_cubic-bezier(0.34,1.56,0.64,1),box-shadow_500ms_ease-out]"
           :class="status.isPlaying ? 'scale-100' : 'scale-90'"
         />
-        <div class="flex min-w-0 items-center gap-2">
+        <div data-player-blend class="flex min-w-0 items-center gap-2">
           <PlayerData align="left" simple hide-tags hide-album class="min-w-0 flex-1" />
           <SButton
             v-if="displayTrack?.source !== 'plugin'"
@@ -227,8 +230,12 @@ const onSeekDragEnd = (value: number): void => {
     </div>
     <!-- 右侧歌词 -->
     <div
-      class="group absolute inset-y-0 right-0 w-[55%] pr-20 flex flex-col transition-opacity duration-500 ease-[cubic-bezier(0.5,0,0.5,1)]"
-      :class="lyricVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'"
+      class="group absolute inset-y-0 right-0 w-[55%] pr-20 flex flex-col transition-opacity ease-[cubic-bezier(0.5,0,0.5,1)]"
+      :class="
+        lyricVisible
+          ? 'delay-375 duration-200 opacity-100'
+          : 'duration-150 opacity-0 pointer-events-none'
+      "
     >
       <PlayerLyric :visible="lyricVisible" />
     </div>
@@ -237,12 +244,16 @@ const onSeekDragEnd = (value: number): void => {
       class="absolute inset-y-0 right-0 w-[55%] pl-4 py-6 flex items-center"
       :class="status.fullQueueOpen ? '' : 'pointer-events-none'"
     >
-      <!-- 封面需移开时延后淡入 -->
+      <!-- 等封面让出右栏或歌词淡出后再显示队列 -->
       <Transition
-        :enter-active-class="`transition-opacity duration-500 ${centeredWithoutQueue ? 'delay-250' : ''}`"
-        enter-from-class="opacity-0"
-        leave-active-class="transition-opacity duration-500"
-        leave-to-class="opacity-0"
+        :enter-active-class="
+          centeredWithoutQueue
+            ? 'queue-fade delay-375 duration-200'
+            : 'queue-fade delay-150 duration-200'
+        "
+        enter-from-class="queue-hidden"
+        leave-active-class="queue-fade duration-150"
+        leave-to-class="queue-hidden"
       >
         <div v-if="status.fullQueueOpen" class="w-full h-full">
           <QueuePanel />
@@ -252,6 +263,7 @@ const onSeekDragEnd = (value: number): void => {
   </div>
   <!-- 左下角输出设备 -->
   <div
+    data-player-blend
     class="absolute bottom-4 left-5 z-10 flex items-center transition-opacity duration-400"
     :class="immersive ? 'opacity-0 pointer-events-none' : 'opacity-100'"
     @mouseenter="onBarEnter"

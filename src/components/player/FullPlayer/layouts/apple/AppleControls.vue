@@ -75,9 +75,9 @@ const onSeekDragEnd = (value: number): void => {
 </script>
 
 <template>
-  <div class="w-full flex flex-col gap-[1.6vh] text-[max(2vh,14px)]">
+  <div data-player-blend class="w-full flex flex-col gap-[1.6vh] text-[max(2vh,14px)]">
     <!-- 标题与歌手 -->
-    <div class="flex items-center gap-1 leading-[1.25em]">
+    <div class="flex items-center gap-2 leading-[1.25em]">
       <div class="flex-1 min-w-0">
         <SMarquee fit class="max-w-full font-medium tracking-[0.4px] text-cover/90">
           {{ displayTrack?.title }}

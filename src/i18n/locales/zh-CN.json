@@ -1730,9 +1730,13 @@
       "label": "歌词字重",
       "description": "歌词文字粗细"
     },
+    "plusLighterStrength": {
+      "label": "前景强度",
+      "description": "降低强度可让歌词和播放控件透出更多背景色"
+    },
     "lyricBlendMode": {
       "label": "歌词混合模式",
-      "description": "控制歌词与背景的混合方式",
+      "description": "控制歌词和播放页控件与背景的混合方式",
       "normal": "Normal",
       "screen": "Screen",
       "plusLighter": "Plus Lighter"
