@@ -3,6 +3,7 @@ import { useTimeFormat } from "@/composables/useTimeFormat";
 import * as player from "@/core/player";
 import { useStatusStore } from "@/stores/status";
 import { VOLUME_STEP, volumeGainToPosition, volumePositionToGain } from "@/utils/volume";
+import PlayerQualityTag from "../../shared/PlayerQualityTag.vue";
 
 defineProps<{
   /** 是否有当前曲目 */
@@ -49,7 +50,7 @@ const onVolumeWheel = (e: WheelEvent): void => {
 </script>
 
 <template>
-  <div class="flex w-full flex-col gap-[1.6vh]">
+  <div data-player-blend class="flex w-full flex-col gap-[1.6vh]">
     <div>
       <SSlider
         :model-value="status.position"
@@ -76,7 +77,7 @@ const onVolumeWheel = (e: WheelEvent): void => {
           {{ timeDisplay[0] }}
         </button>
         <PlayerTransitionBadge v-if="status.transitioning" />
-        <QualityControl v-else cover />
+        <PlayerQualityTag v-else />
         <button
           type="button"
           class="justify-self-end cursor-pointer border-0 bg-transparent p-0 text-inherit transition-colors hover:text-cover"
