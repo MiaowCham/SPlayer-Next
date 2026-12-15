@@ -101,9 +101,8 @@ const readRelease = async <T>(suffix: string): Promise<T> => {
   return response.json() as Promise<T>;
 };
 
-/** 使用 GitHub 的发布时间选版，避免跨年或同日的哈希排序错误 */
-const latestRelease = async (ci: boolean): Promise<Release> => {
-  const releases = await readRelease<Release[]>("?per_page=100");
+/** 按发布时间选版，列表成功返回但通道尚无发布时返回空值 */
+const latestRelease = async (ci: boolean): Promise<Release | null> => {
   const pattern = ci
     ? /^v\d+\.\d+\.\d+-CI\.\d{4}\.[a-f0-9]{7}$/
     : /^v\d+\.\d+\.\d+(?:-Release\.\d{4})?$/;
@@ -112,18 +111,16 @@ const latestRelease = async (ci: boolean): Promise<Release> => {
     item.prerelease === ci &&
     pattern.test(item.tag_name) &&
     Number.isFinite(Date.parse(item.published_at));
-  const candidates = releases
-    .filter(eligible)
-    .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
-  // 独立的 macOS 任务可能仍在排队，保留最近一次可安装的版本
-  const latest =
-    (isMac
-      ? candidates.find((item) => item.assets?.some((asset) => asset.name.endsWith(".dmg")))
-      : undefined) ??
-    candidates[0] ??
-    (!ci ? await readRelease<Release>("/latest") : undefined);
-  if (!latest || !eligible(latest)) throw new Error("未找到对应通道的发布版本");
-  return latest;
+  // 仅有预发布时 /latest 会返回 404，整页都未命中才继续查找较早的发布
+  for (let page = 1; ; page++) {
+    const releases = await readRelease<Release[]>(`?per_page=100&page=${page}`);
+    const latest = releases
+      .filter(eligible)
+      .filter((item) => !isMac || item.assets?.some((asset) => asset.name.endsWith(".dmg")))
+      .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))[0];
+    if (latest) return latest;
+    if (releases.length < 100) return null;
+  }
 };
 
 /** 仅在更新器空闲时配置通道，允许跨通道安装旧版本和同日不同提交 */
@@ -188,8 +185,8 @@ const runCheck = (manual: boolean): void => {
       const tag = release?.tag_name ?? null;
       if (disposed || current.generation !== generation) return;
       if (
-        tag === "v" + releaseVersion(app.getVersion()) ||
-        (isMac && release?.assets && !release.assets.some((asset) => asset.name.endsWith(".dmg")))
+        (state.channel !== "upstream" && !release) ||
+        tag === "v" + releaseVersion(app.getVersion())
       ) {
         publish({ phase: "upToDate", meta: null }, "upToDate", current.manual);
         return;

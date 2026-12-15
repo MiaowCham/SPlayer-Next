@@ -119,6 +119,25 @@ describe.each(["win32", "linux"])("统一更新任务（%s）", (platform) => {
     }
   });
 
+  it("仅有 CI 预发布时检查正式版返回暂无更新，不访问 latest", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      Response.json([
+        {
+          prerelease: true,
+          tag_name: "v1.2.1-CI.1215.bfda37f",
+          published_at: "2026-12-14T20:07:52Z",
+        },
+      ]),
+    );
+    const service = await import("./updater");
+    service.initUpdater();
+    service.checkForUpdates(true);
+    await flushPromises();
+    expect(service.getUpdateState().phase).toBe("upToDate");
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(mocks.check).not.toHaveBeenCalled();
+  });
+
   it("正式版按精确发布时间处理跨年版本和更新说明", async () => {
     const published_at = "2027-01-02T11:32:14Z";
     vi.stubGlobal(
