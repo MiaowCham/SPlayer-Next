@@ -174,6 +174,7 @@ const syncAlignPosition = (): void => {
           overlap.gap,
           overlap.overlapDuration,
           props.alignPosition <= 0.4,
+          overlap.thirdHeight,
         )
       : props.alignPosition;
   const alignAnchor = props.alignPosition > 0.4 ? LayoutAlignAnchor.Center : LayoutAlignAnchor.Top;
@@ -378,6 +379,7 @@ const handleVisibility = () => {
 onMounted(async () => {
   if (!wrapperRef.value) return;
   const player = new CoreLyricPlayer();
+  player.maxHighlightedLines = settings.lyric.maxHighlightedLines ?? 3;
   playerRef.value = player;
   player.beforeLayout = syncAlignPosition;
 
@@ -482,8 +484,9 @@ watch(
 );
 
 // 监听处理完的歌词数据变动
-watch(processedLyrics, (newLyrics) => {
+watch([processedLyrics, () => settings.lyric.maxHighlightedLines], ([newLyrics, limit]) => {
   if (!playerRef.value) return;
+  playerRef.value.maxHighlightedLines = limit ?? 3;
   if (!initialized.value || isFrozen.value) {
     pendingLyrics = newLyrics;
   } else {

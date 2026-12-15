@@ -130,6 +130,7 @@ defineExpose({
   <DefaultLyrics
     v-else
     ref="activeEngineRef"
+    :max-highlighted-lines="settings.lyric.maxHighlightedLines"
     :lyric-lines="displayedLines"
     :initial-time="props.initialTime"
     :playing="props.playing"

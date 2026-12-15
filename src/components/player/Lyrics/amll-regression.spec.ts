@@ -363,6 +363,25 @@ describe("AMLL 发音空格 hook", () => {
 });
 
 describe("AMLL 多行同亮抬高", () => {
+  it("两行模式在第三行进入时熄灭第一行，跳转后仍一致", () => {
+    const instance = new SPlayerLyricPlayer();
+    player = instance;
+    instance.maxHighlightedLines = 2;
+    instance.setOptimizeOptions({ normalizeSpaces: false, resetLineTimestamps: false });
+    instance.setLyricLines([makeLine(0, 8000), makeLine(2000, 9000), makeLine(4000, 10000)]);
+    instance.setCurrentTime(3500, true);
+    expect(instance.getBufferedMainLineCount()).toBe(2);
+    for (const seek of [false, true]) {
+      instance.setCurrentTime(4000, seek);
+      expect(instance.getBufferedMainLineCount()).toBe(2);
+      const timeline = (
+        instance as unknown as {
+          timelineController: { getSnapshot(): { highlightedGroups: Set<number> } };
+        }
+      ).timelineController;
+      expect(timeline.getSnapshot().highlightedGroups).toEqual(new Set([1, 2]));
+    }
+  });
   it.each(["top", "center", "bottom"] as const)(
     "呼吸点按 %s 锚点对齐，正常播放与 seek 一致",
     async (anchor) => {
@@ -449,7 +468,7 @@ describe("AMLL 多行同亮抬高", () => {
     instance.setCurrentTime(4500);
     instance.advanceOverlapAnchor();
     const three = instance.getBufferedMainLineMetrics()!;
-    expect(three).toEqual(two);
+    expect(three).toEqual({ ...two, thirdHeight });
     const align = (metrics: typeof three) =>
       getOverlapAlignPosition(
         0.35,
@@ -458,6 +477,8 @@ describe("AMLL 多行同亮抬高", () => {
         metrics.secondHeight,
         metrics.gap,
         metrics.overlapDuration,
+        false,
+        metrics.thirdHeight,
       );
     expect(align(three)).toBe(align(two));
     instance.setCurrentTime(8500);

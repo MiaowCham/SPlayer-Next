@@ -1826,7 +1826,13 @@
     },
     "raiseAlignPositionOnOverlap": {
       "label": "Raise Alignment for Overlapping Lines",
-      "description": "Temporarily raise the alignment position to 0.15 while adjacent lyric lines overlap"
+      "description": "Keep the second line fully visible and close to the alignment position as space allows"
+    },
+    "maxHighlightedLines": {
+      "label": "Maximum highlighted lines",
+      "description": "Dim the oldest line when the limit is exceeded. Background vocals do not count separately.",
+      "two": "Two lines",
+      "three": "Three lines"
     },
     "enableBlur": {
       "label": "Line Blur",

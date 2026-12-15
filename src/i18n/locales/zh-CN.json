@@ -1826,7 +1826,13 @@
     },
     "raiseAlignPositionOnOverlap": {
       "label": "多行同亮时抬高对齐位置",
-      "description": "当前歌词与相邻歌词同时亮起时，临时将对齐位置抬高到 0.15"
+      "description": "根据可用空间调整位置，优先让第二行完整显示并靠近对齐位置"
+    },
+    "maxHighlightedLines": {
+      "label": "同亮行数上限",
+      "description": "超出上限时熄灭最早亮起的主行，背景人声不单独计数",
+      "two": "两行",
+      "three": "三行"
     },
     "enableBlur": {
       "label": "逐行模糊",

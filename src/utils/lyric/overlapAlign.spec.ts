@@ -1,7 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { getOverlapAlignPosition } from "./overlapAlign";
+import { getOverlapAlignPosition, limitOverlap } from "./overlapAlign";
 
 describe("getOverlapAlignPosition", () => {
+  it("超高首行允许移出屏幕，第二行优先完整显示", () => {
+    expect(getOverlapAlignPosition(0.35, 800, 920, 100, 0, 1000, true)).toBeCloseTo(-0.8);
+    expect(getOverlapAlignPosition(0.35, 800, 920, 640, 0, 1000, true)).toBeCloseTo(-0.95);
+    expect(getOverlapAlignPosition(0.35, 800, 920, 900, 0, 1000, true)).toBeCloseTo(-0.8);
+  });
+
+  it("第三行能容纳时为它留空间，过长时保留第二行定位", () => {
+    expect(getOverlapAlignPosition(0.35, 800, 400, 160, 0, 1000, true, 440)).toBeCloseTo(-0.25);
+    expect(getOverlapAlignPosition(0.35, 800, 400, 160, 0, 1000, true, 900)).toBeCloseTo(-0.15);
+  });
+
+  it("按主行限制重叠，背景行随主行退出且不修改源数据", () => {
+    const lines = [0, 0, 1000, 2000, 3000].map((startTime, i) => ({
+      startTime,
+      endTime: 5000,
+      isBG: i === 1,
+    }));
+    expect(limitOverlap(lines, 2).map((line) => line.endTime)).toEqual([
+      2000, 2000, 3000, 5000, 5000,
+    ]);
+    expect(limitOverlap(lines, 3).map((line) => line.endTime)).toEqual([
+      3000, 3000, 5000, 5000, 5000,
+    ]);
+    expect(lines[0].endTime).toBe(5000);
+  });
   it("顶部锚点按第一行实际高度和间距定位，贴顶时不留半行空白", () => {
     expect(getOverlapAlignPosition(0.35, 800, 120, 60, 20, 1000, true)).toBeCloseTo(0.175);
     expect(getOverlapAlignPosition(0.2, 800, 180, 60, 20, 1000, true)).toBe(0);

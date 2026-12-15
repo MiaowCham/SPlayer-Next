@@ -442,6 +442,16 @@ const lyricCategory: SettingCategory = {
           tag: { text: "Beta" },
         },
         {
+          key: "maxHighlightedLines",
+          type: "select",
+          binding: { store: "settings", path: "lyric.maxHighlightedLines" },
+          options: [
+            { value: 2, labelKey: "settings.maxHighlightedLines.two" },
+            { value: 3, labelKey: "settings.maxHighlightedLines.three" },
+          ],
+          defaultValue: 3,
+        },
+        {
           key: "followLyricOnProgressDrag",
           type: "switch",
           binding: { store: "settings", path: "player.followLyricOnProgressDrag" },

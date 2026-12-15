@@ -3,6 +3,7 @@ import type { LyricLine } from "@shared/types/lyrics";
 
 import { DEFAULTS, type LyricAlignment, type SpringParams, LyricRenderer } from "lyric-dom";
 import "lyric-dom/renderer.css";
+import { getOverlapAlignPosition, limitOverlap } from "@/utils/lyric/overlapAlign";
 import type { LargerLyricText, LyricFloatAnimationIntensity } from "@/types/settings";
 import {
   promoteDefaultPronunciation,
@@ -20,6 +21,7 @@ const props = withDefaults(
     disableCjkEmphasis?: boolean;
     /** 重叠主行动态抬高 */
     raiseAlignPositionOnOverlap?: boolean;
+    maxHighlightedLines?: 2 | 3;
     /** 发音和译文交换位置 */
     swapTranslationPronunciation?: boolean;
     /** 主文字内容 */
@@ -132,6 +134,7 @@ const props = withDefaults(
     floatAnimationIntensity: "medium",
     disableCjkEmphasis: false,
     raiseAlignPositionOnOverlap: false,
+    maxHighlightedLines: 3,
     swapTranslationPronunciation: false,
     largerLyricText: "lyrics",
     forceSyllableSpacing: false,
@@ -273,6 +276,8 @@ onMounted(async () => {
   const { lyricLines: _lyricLines, initialTime: _initialTime, ...config } = props;
   renderer = new LyricRenderer(containerRef.value, {
     ...config,
+    prepareTimeline: (lines) => limitOverlap(lines, props.maxHighlightedLines),
+    resolveOverlap: getOverlapAlignPosition,
     springConfig: props.springConfig ?? {},
     onLineClick: handleLineClick,
   });
@@ -308,6 +313,7 @@ const updateLyrics = (): void => {
 watch(
   () => [
     props.lyricLines,
+    props.maxHighlightedLines,
     props.largerLyricText,
     props.forceLinePronunciationAsMain,
     props.forceSyllableSpacing,

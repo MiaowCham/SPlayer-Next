@@ -1,5 +1,5 @@
 diff --git a/dist/index.d.mts b/dist/index.d.mts
-index e49d5963bf26ec46440e29a4503a71a49076dd33..bf0fce43f89399306c0dcfb5f8d5febf40275f4d 100644
+index e49d5963bf26ec46440e29a4503a71a49076dd33..f6489b1ec72ce12a39b5b000c50d7b4a17763b0d 100644
 --- a/dist/index.d.mts
 +++ b/dist/index.d.mts
 @@ -1,6 +1,6 @@
@@ -19,7 +19,7 @@ index e49d5963bf26ec46440e29a4503a71a49076dd33..bf0fce43f89399306c0dcfb5f8d5febf
    /** 行唯一标识符，如 "L1", "L2" */
    id?: string;
    /** 主歌词语言，用于字形选择与 HTML lang 属性 */
-@@ -110,6 +112,14 @@ interface ScrollPrerollOptions {
+@@ -110,6 +112,18 @@ interface ScrollPrerollOptions {
  type LineClickCallback = (timeMs: number) => void;
  /** 渲染器配置选项 */
  interface RendererConfig {
@@ -31,10 +31,14 @@ index e49d5963bf26ec46440e29a4503a71a49076dd33..bf0fce43f89399306c0dcfb5f8d5febf
 +  disableCjkEmphasis: boolean;
 +  /** 重叠主行动态抬高 */
 +  raiseAlignPositionOnOverlap: boolean;
++  /** 同步背景声和预滚后限制主句同亮数 */
++  prepareTimeline?: (lines: LyricLine[]) => LyricLine[];
++  /** 根据高亮组的实测高度决定首行锚点 */
++  resolveOverlap?: (align: number, height: number, first: number, second: number, gap: number, duration: number, top: boolean, third: number) => number;
    /**
     * 激活行在视口中的垂直居中锚定比例（0~1）
     * @default 0.35
-@@ -217,6 +227,8 @@ interface RendererConfig {
+@@ -217,6 +231,8 @@ interface RendererConfig {
     * @default false
     */
    showWordRomanization: boolean;
@@ -43,7 +47,7 @@ index e49d5963bf26ec46440e29a4503a71a49076dd33..bf0fce43f89399306c0dcfb5f8d5febf
    /**
     * 是否显示词内注音（ruby）
     * @default false
-@@ -429,6 +441,7 @@ declare class LyricRenderer {
+@@ -429,6 +445,7 @@ declare class LyricRenderer {
    private showRomanization;
    /** 是否显示逐字音译 */
    private showWordRomanization;
@@ -51,7 +55,7 @@ index e49d5963bf26ec46440e29a4503a71a49076dd33..bf0fce43f89399306c0dcfb5f8d5febf
    /** 是否显示词内注音（ruby） */
    private showRuby;
    /** 是否始终将背景行置于主行下方 */
-@@ -477,6 +490,12 @@ declare class LyricRenderer {
+@@ -477,6 +494,12 @@ declare class LyricRenderer {
     * @param lines - 歌词行数组
     */
    setLyrics: (lines: LyricLine[]) => void;
@@ -64,7 +68,7 @@ index e49d5963bf26ec46440e29a4503a71a49076dd33..bf0fce43f89399306c0dcfb5f8d5febf
    /**
     * 推送当前播放时间
     * @param timeMs - 当前播放时间
-@@ -654,6 +673,8 @@ declare const DEFAULTS: {
+@@ -654,6 +677,8 @@ declare const DEFAULTS: {
    showRomanization: boolean;
    /** 是否显示逐字音译 */
    showWordRomanization: boolean;
@@ -74,7 +78,7 @@ index e49d5963bf26ec46440e29a4503a71a49076dd33..bf0fce43f89399306c0dcfb5f8d5febf
    showRuby: boolean;
    /** 是否始终将背景行置于主行下方 */
 diff --git a/dist/index.mjs b/dist/index.mjs
-index a23b2b8fa651dfc27eeae3d88015680ef3e2fee8..59fe1d5416df506bed78184b73dd70b9169889ce 100644
+index a23b2b8fa651dfc27eeae3d88015680ef3e2fee8..b017a5f677b8ed101c25be60b8a81caeb527d782 100644
 --- a/dist/index.mjs
 +++ b/dist/index.mjs
 @@ -153,7 +153,12 @@ const DEFAULTS = {
@@ -371,7 +375,16 @@ index a23b2b8fa651dfc27eeae3d88015680ef3e2fee8..59fe1d5416df506bed78184b73dd70b9
  	/** 是否显示词内注音（ruby） */
  	showRuby = DEFAULTS.showRuby;
  	/** 是否始终将背景行置于主行下方 */
-@@ -1902,7 +1974,7 @@ var LyricRenderer = class {
+@@ -1835,6 +1907,8 @@ var LyricRenderer = class {
+ 	*/
+ 	constructor(container, config) {
+ 		this.container = container;
++		this.prepareTimeline = config?.prepareTimeline;
++		this.resolveOverlap = config?.resolveOverlap;
+ 		for (const stale of Array.from(container.querySelectorAll(":scope > .lp-inner"))) stale.remove();
+ 		container.classList.add("lp-root");
+ 		this.innerElement = document.createElement("div");
+@@ -1902,7 +1976,7 @@ var LyricRenderer = class {
  		this.container.removeEventListener("mouseleave", this.handleMouseLeave);
  		document.removeEventListener("visibilitychange", this.handleVisibilityChange);
  		this.innerElement.remove();
@@ -380,7 +393,16 @@ index a23b2b8fa651dfc27eeae3d88015680ef3e2fee8..59fe1d5416df506bed78184b73dd70b9
  	};
  	/**
  	* 设置歌词数据
-@@ -1982,6 +2054,8 @@ var LyricRenderer = class {
+@@ -1933,7 +2007,7 @@ var LyricRenderer = class {
+ 		const seekTime = this.pendingPlayTime >= 0 ? this.pendingPlayTime : 0;
+ 		this.lineAnimations.cancelAll();
+ 		for (const element of this.lineElements) element.remove();
+-		this.lines = processedLines;
++		this.lines = this.prepareTimeline?.(processedLines) ?? processedLines;
+ 		this.hasWordTiming = processedLines.some((line) => line.words.length > 1);
+ 		this.activeLineIndex = -1;
+ 		this.activeLineSet.clear();
+@@ -1982,6 +2056,8 @@ var LyricRenderer = class {
  		this.entranceComplete = false;
  		const built = buildLineElements(this.lines, {
  			enableEmphasizeEffect: this.enableEmphasizeEffect,
@@ -389,7 +411,7 @@ index a23b2b8fa651dfc27eeae3d88015680ef3e2fee8..59fe1d5416df506bed78184b73dd70b9
  			emphasizeMinDuration: this.emphasizeMinDuration,
  			showTranslation: this.showTranslation,
  			showRomanization: this.showRomanization,
-@@ -2005,7 +2079,7 @@ var LyricRenderer = class {
+@@ -2005,7 +2081,7 @@ var LyricRenderer = class {
  		this.dotsContainerHeight = this.dotsContainer.offsetHeight || 20;
  		this.measureLineHeights();
  		this.maskRafId = requestAnimationFrame(() => {
@@ -398,7 +420,7 @@ index a23b2b8fa651dfc27eeae3d88015680ef3e2fee8..59fe1d5416df506bed78184b73dd70b9
  		});
  		this.pendingPlayTime = -1;
  		this.lastProcessedTime = -1;
-@@ -2028,6 +2102,16 @@ var LyricRenderer = class {
+@@ -2028,6 +2104,16 @@ var LyricRenderer = class {
  	setCurrentTime = (timeMs) => {
  		this.pendingPlayTime = timeMs;
  	};
@@ -415,7 +437,7 @@ index a23b2b8fa651dfc27eeae3d88015680ef3e2fee8..59fe1d5416df506bed78184b73dd70b9
  	/**
  	* 设置播放/暂停状态
  	* @param playing - 是否正在播放
-@@ -2071,9 +2155,14 @@ var LyricRenderer = class {
+@@ -2071,9 +2157,14 @@ var LyricRenderer = class {
  			playbackChanged = true;
  			layoutDirty = true;
  		}
@@ -431,7 +453,7 @@ index a23b2b8fa651dfc27eeae3d88015680ef3e2fee8..59fe1d5416df506bed78184b73dd70b9
  		}
  		if (config.onLineClick !== void 0) this.lineClickCallback = config.onLineClick ?? null;
  		if (config.springConfig) {
-@@ -2096,6 +2185,22 @@ var LyricRenderer = class {
+@@ -2096,6 +2187,22 @@ var LyricRenderer = class {
  		}
  		let domRebuildNeeded = false;
  		let needPrerollUpdate = false;
@@ -454,7 +476,15 @@ index a23b2b8fa651dfc27eeae3d88015680ef3e2fee8..59fe1d5416df506bed78184b73dd70b9
  		if (config.enableWordHighlight != null) this.enableWordHighlight = config.enableWordHighlight;
  		if (config.enableFloatAnimation != null && config.enableFloatAnimation !== this.enableFloatAnimation) {
  			this.enableFloatAnimation = config.enableFloatAnimation;
-@@ -2165,7 +2270,7 @@ var LyricRenderer = class {
+@@ -2146,6 +2253,7 @@ var LyricRenderer = class {
+ 		}
+ 		if (needPrerollUpdate && this.rawLines.length > 0) {
+ 			this.lines = this.enableScrollPreroll ? applyScrollPreroll(this.rawLines, this.scrollPrerollOptions) : this.rawLines.map((line) => ({ ...line }));
++			if (this.prepareTimeline) this.lines = this.prepareTimeline(this.lines);
+ 			domRebuildNeeded = true;
+ 		}
+ 		if (config.seekBackwardThreshold != null) this.seekBackwardThreshold = config.seekBackwardThreshold;
+@@ -2165,7 +2273,7 @@ var LyricRenderer = class {
  		}
  		if (layoutDirty && this.lineElements.length > 0) {
  			this.measureLineHeights();
@@ -463,7 +493,7 @@ index a23b2b8fa651dfc27eeae3d88015680ef3e2fee8..59fe1d5416df506bed78184b73dd70b9
  			this.calculateLayout(false);
  			this.needsFullSync = true;
  		}
-@@ -2178,6 +2283,7 @@ var LyricRenderer = class {
+@@ -2178,6 +2286,7 @@ var LyricRenderer = class {
  			this.lineAnimations.activate(lineIdx, line, this.lineAnimTargets[lineIdx], Math.max(line.startTime, this.lastProcessedTime), {
  				playing: this.isPlaying,
  				float: this.enableFloatAnimation,
@@ -471,7 +501,7 @@ index a23b2b8fa651dfc27eeae3d88015680ef3e2fee8..59fe1d5416df506bed78184b73dd70b9
  				emphasize: this.enableEmphasizeEffect
  			});
  		}
-@@ -2189,6 +2295,8 @@ var LyricRenderer = class {
+@@ -2189,6 +2298,8 @@ var LyricRenderer = class {
  		for (const element of this.lineElements) element.remove();
  		const built = buildLineElements(this.lines, {
  			enableEmphasizeEffect: this.enableEmphasizeEffect,
@@ -480,7 +510,7 @@ index a23b2b8fa651dfc27eeae3d88015680ef3e2fee8..59fe1d5416df506bed78184b73dd70b9
  			emphasizeMinDuration: this.emphasizeMinDuration,
  			showTranslation: this.showTranslation,
  			showRomanization: this.showRomanization,
-@@ -2212,7 +2320,7 @@ var LyricRenderer = class {
+@@ -2212,7 +2323,7 @@ var LyricRenderer = class {
  			this.sentinelResizeObserver.observe(this.sentinelElement);
  		}
  		this.measureLineHeights();
@@ -489,7 +519,7 @@ index a23b2b8fa651dfc27eeae3d88015680ef3e2fee8..59fe1d5416df506bed78184b73dd70b9
  		this.measuredSentinelWidth = -1;
  		this.cachedTransforms.fill("");
  		this.cachedTransformInputs.fill(NaN);
-@@ -2418,11 +2526,12 @@ var LyricRenderer = class {
+@@ -2418,11 +2529,12 @@ var LyricRenderer = class {
  		const viewHeight = this.containerHeight;
  		const viewWidth = this.containerWidth;
  		const currentTime = this.lastProcessedTime;
@@ -503,16 +533,30 @@ index a23b2b8fa651dfc27eeae3d88015680ef3e2fee8..59fe1d5416df506bed78184b73dd70b9
  		const dotsGap = 10;
  		if (interlude) {
  			this.interludeState.startTime = interlude[0];
-@@ -2438,7 +2547,23 @@ var LyricRenderer = class {
+@@ -2438,7 +2550,37 @@ var LyricRenderer = class {
  			if (lines[i + 1]?.isBG && this.activeLineSet.has(i + 1)) heightAccum += this.lineHeights[i + 1] || 40;
  		}
  		position -= heightAccum;
 -		position += viewHeight * this.alignPosition - (this.lineHeights[targetIdx] || 40) / 2;
 +		// 与 AMLL 共用锚点规则，按实际展开的主行和背景行累计偏移
++		let align = this.alignPosition;
 +		if (!interlude && this.raiseAlignPositionOnOverlap) {
 +			const mains = [...this.activeLineSet].filter((index) => !lines[index]?.isBG).sort((a, b) => a - b);
-+			const [first, second] = mains;
-+			if (second != null && Math.min(lines[first].endTime, lines[second].endTime) - Math.max(lines[first].startTime, lines[second].startTime) >= 500) {
++			const [first, second, third] = mains;
++			if (second != null && this.resolveOverlap) {
++				/** 累加实际参与布局的主行及展开的背景行 */
++				const height = (start, end) => {
++					let sum = 0;
++					for (let i = start; i < end; i++) {
++						if (!lines[i].isBG || this.activeLineSet.has(i)) sum += this.lineHeights[i] || 40;
++					}
++					return sum;
++				};
++				const firstHeight = height(first, first + 1);
++				const after = (i) => i + (lines[i + 1]?.isBG && this.activeLineSet.has(i + 1) ? 2 : 1);
++				const duration = Math.min(lines[first].endTime, lines[second].endTime) - Math.max(lines[first].startTime, lines[second].startTime);
++				align = this.resolveOverlap(this.alignPosition, viewHeight, firstHeight, height(second, after(second)), height(first + 1, second), duration, this.alignPosition <= .4, third == null ? 0 : height(after(second), after(third)));
++			} else if (second != null && Math.min(lines[first].endTime, lines[second].endTime) - Math.max(lines[first].startTime, lines[second].startTime) >= 500) {
 +				for (let i = targetIdx; i < second; i++) {
 +					if (!lines[i].isBG || this.activeLineSet.has(i)) position -= this.lineHeights[i] || 40;
 +				}
@@ -521,14 +565,14 @@ index a23b2b8fa651dfc27eeae3d88015680ef3e2fee8..59fe1d5416df506bed78184b73dd70b9
 +		}
 +		if (interlude) position += viewHeight * this.alignPosition - this.dotsContainerHeight / 2 - dotsGap;
 +		else {
-+			position += viewHeight * this.alignPosition;
++			position += viewHeight * align;
 +			if (this.alignPosition > .4) position -= (this.lineHeights[targetIdx] || 40) / 2;
-+			if (this.isBgAbove[targetIdx + 1] && this.activeLineSet.has(targetIdx + 1)) position -= this.lineHeights[targetIdx + 1] || 40;
++			if (align === this.alignPosition && this.isBgAbove[targetIdx + 1] && this.activeLineSet.has(targetIdx + 1)) position -= this.lineHeights[targetIdx + 1] || 40;
 +		}
  		let cascadeDelay = 0;
  		let baseDelay = syncImmediate || noCascade ? 0 : 50;
  		let dotsInserted = false;
-@@ -2707,6 +2832,7 @@ var LyricRenderer = class {
+@@ -2707,6 +2849,7 @@ var LyricRenderer = class {
  		this.lineAnimations.activate(lineIndex, this.lines[lineIndex], this.lineAnimTargets[lineIndex], currentTime, {
  			playing: this.isPlaying,
  			float: this.enableFloatAnimation,
@@ -536,7 +580,7 @@ index a23b2b8fa651dfc27eeae3d88015680ef3e2fee8..59fe1d5416df506bed78184b73dd70b9
  			emphasize: this.enableEmphasizeEffect
  		});
  	};
-@@ -2787,7 +2913,7 @@ var LyricRenderer = class {
+@@ -2787,7 +2930,7 @@ var LyricRenderer = class {
  		this.containerHeight = newHeight;
  		if (widthChanged) clearLineBreaks(this.lineElements);
  		this.measureLineHeights();
@@ -545,7 +589,7 @@ index a23b2b8fa651dfc27eeae3d88015680ef3e2fee8..59fe1d5416df506bed78184b73dd70b9
  		if (this.entranceComplete) this.calculateLayout(true);
  		this.needsFullSync = true;
  		if (widthChanged) this.scheduleBalance(this.snapLayoutAfterEntrance);
-@@ -2811,7 +2937,7 @@ var LyricRenderer = class {
+@@ -2811,7 +2954,7 @@ var LyricRenderer = class {
  		this.dotsContainerHeight = this.dotsContainer.offsetHeight || 20;
  		clearLineBreaks(this.lineElements);
  		this.measureLineHeights();

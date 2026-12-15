@@ -236,6 +236,8 @@ export interface LyricSettings {
   disableCjkEmphasis: boolean;
   /** 多行同时高亮时是否临时抬高歌词对齐位置 */
   raiseAlignPositionOnOverlap: boolean;
+  /** 同时高亮的主歌词行数上限 */
+  maxHighlightedLines: 2 | 3;
   /** 逐行模糊效果 */
   enableBlur: boolean;
   /** 暂停时解除逐行模糊（需启用 enableBlur） */

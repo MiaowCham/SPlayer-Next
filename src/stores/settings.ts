@@ -240,6 +240,7 @@ export const useSettingsStore = defineStore(
       enableEmphasizeEffect: false,
       disableCjkEmphasis: false,
       raiseAlignPositionOnOverlap: false,
+      maxHighlightedLines: 3,
       enableBlur: false,
       pauseClearBlur: false,
       hidePassedLines: false,

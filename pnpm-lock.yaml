@@ -192,7 +192,7 @@ overrides:
 
 patchedDependencies:
   '@applemusic-like-lyrics/core@0.7.2': 966c50f3bd567a7d067cdf175a1802c9df763623e2ea28c58a40187cb7bdfbb4
-  lyric-dom@0.3.1: 0dc4d650cee835544dc74b36559bd6aae5a4ea37b0e67716655aa648a192edf3
+  lyric-dom@0.3.1: ea77be8297f8aabdf0c7be380203815ccbe84e78626081a0432c39b9afb1fa79
   lyric-kit@0.7.0: 111a795c28a688461ba6b2d287080a1634b78c2b810a349691e448a3e8b819e6
 
 importers:
@@ -367,7 +367,7 @@ importers:
         version: 1.10.0
       lyric-dom:
         specifier: ^0.3.1
-        version: 0.3.1(patch_hash=0dc4d650cee835544dc74b36559bd6aae5a4ea37b0e67716655aa648a192edf3)
+        version: 0.3.1(patch_hash=ea77be8297f8aabdf0c7be380203815ccbe84e78626081a0432c39b9afb1fa79)
       markdown-it-mathjax3:
         specifier: ^4.3.2
         version: 4.3.2
@@ -9319,7 +9319,7 @@ snapshots:
     dependencies:
       yallist: 4.0.0
 
-  lyric-dom@0.3.1(patch_hash=0dc4d650cee835544dc74b36559bd6aae5a4ea37b0e67716655aa648a192edf3): {}
+  lyric-dom@0.3.1(patch_hash=ea77be8297f8aabdf0c7be380203815ccbe84e78626081a0432c39b9afb1fa79): {}
 
   lyric-kit@0.7.0(patch_hash=111a795c28a688461ba6b2d287080a1634b78c2b810a349691e448a3e8b819e6): {}
 
