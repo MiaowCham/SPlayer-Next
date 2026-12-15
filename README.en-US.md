@@ -23,8 +23,6 @@
 
 ## Fork highlights
 
-[Explore the v1.2.1 launch features (draft)](./docs/en/features.md)
-
 - 🗂️ **End-to-end lyric management** — Manage online and local lyric libraries in one place.
 - 🎼 **Enhanced dual lyric engines** — AMLL and the default lyric engine enhanced together for a lyric experience closer to Apple Music.
 - 🎨 **Full-screen player and AM-style backgrounds** — Reworked full-screen AM and SPAM layouts, with added AM-style dynamic backgrounds.
