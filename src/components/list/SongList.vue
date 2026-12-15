@@ -868,6 +868,7 @@ defineExpose({
                               : 'opacity-50'
                           "
                           @click.stop="goArtist(item, artist)"
+                          @dblclick.stop
                         >
                           {{ artist.name }}
                         </span>
@@ -890,6 +891,7 @@ defineExpose({
                   class="transition-opacity"
                   :class="isAlbumLinkable(item) ? 'cursor-pointer hover:opacity-70' : 'opacity-50'"
                   @click.stop="goAlbum(item)"
+                  @dblclick.stop
                 >
                   {{ item.album?.name || t("collection.unknownAlbum") }}
                 </span>
