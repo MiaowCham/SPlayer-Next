@@ -143,13 +143,53 @@ const community = computed(() => [
   { name: t("settings.about.officialSite"), url: HOMEPAGE_URL, icon: IconLucideRss },
 ]);
 
-// 请求失败或贡献者分页变化时，仍保留原作者卡片
-const originalAuthor: Contributor = {
-  login: "imsyy",
-  htmlUrl: "https://github.com/imsyy",
-  avatar: "https://github.com/imsyy.png",
-};
-const developers = ref<Contributor[]>([originalAuthor]);
+// 随包提供贡献者快照，首屏不依赖 GitHub API 和头像服务
+const developers = shallowRef<Contributor[]>(
+  [
+    "imsyy.jpg",
+    "MoYingJi.jpg",
+    "kyv001.jpg",
+    "PhantomPixel-0418.png",
+    "OMSociety.jpg",
+    "laoshuikaixue.png",
+    "apoint123.png",
+    "kid141252010.png",
+    "xingranya.png",
+    "scsfu.jpg",
+    "Jeasin.jpg",
+    "foragedysetour.jpg",
+    "Holden-Cross.jpg",
+    "RhoPaper.jpg",
+    "ITManCHINA.jpg",
+    "Yueby.png",
+    "okamitimo233.jpg",
+    "nope-e.jpg",
+    "nlsdt.jpg",
+    "elaina-agi.png",
+    "wxs7655.png",
+    "smzase.png",
+    "GLZ-gaoxiaoling.jpg",
+    "lyimoexiao.jpg",
+    "d4yt1m3.jpg",
+    "WorldSansha.png",
+    "Silcat2011.png",
+    "Pissofdvpe.png",
+    "Suoerix.jpg",
+    "K-Blaaaack.png",
+    "Isilsolme.png",
+    "ExusiaiSkraCovenant.jpg",
+    "EveSunMaple.jpg",
+    "qwunros.png",
+    "29ktsNelson.png",
+  ].map((file) => {
+    const login = file.split(".")[0];
+    return {
+      login,
+      htmlUrl: `https://github.com/${login}`,
+      avatar: `./images/developers/${file}`,
+    };
+  }),
+);
 const showAllDevelopers = ref(false);
 
 /** 默认仅展示前 6 位，其余折叠 */
@@ -161,10 +201,15 @@ const hasMoreDevelopers = computed(() => developers.value.length > 5);
 onMounted(async () => {
   try {
     const contributors = await getContributors();
-    developers.value = [
-      contributors.find((dev) => dev.login === originalAuthor.login) ?? originalAuthor,
-      ...contributors.filter((dev) => !["miaowcham", "imsyy"].includes(dev.login.toLowerCase())),
-    ];
+    const known = new Set(developers.value.map((dev) => dev.login.toLowerCase()));
+    known.add("miaowcham");
+    const additions = contributors.filter((dev) => {
+      const key = dev.login.toLowerCase();
+      if (!dev.htmlUrl || known.has(key)) return false;
+      known.add(key);
+      return true;
+    });
+    if (additions.length) developers.value = [...developers.value, ...additions];
   } catch (error) {
     console.error("获取贡献者失败:", error);
   }
@@ -283,7 +328,7 @@ onMounted(async () => {
           class="flex items-center gap-2.5"
           @click="openExternal('https://github.com/MiaowCham')"
         >
-          <SImg src="https://github.com/MiaowCham.png" class="size-9 rounded-full shrink-0" />
+          <SImg src="./images/developers/MiaowCham.png" class="size-9 rounded-full shrink-0" />
           <div class="min-w-0">
             <div class="text-sm font-medium text-on-surface truncate">MiaowCham</div>
             <div class="text-xs text-on-surface-variant/60 truncate">Fork Author</div>
