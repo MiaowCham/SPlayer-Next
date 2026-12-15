@@ -5,6 +5,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LyricRenderer } from "lyric-dom";
+import { getOverlapAlignPosition, limitOverlap } from "@/utils/lyric/overlapAlign";
 import type { LyricLine } from "@shared/types/lyrics";
 
 /** 手动步进的 rAF 队列 */
@@ -108,6 +109,33 @@ describe("歌词引擎 seek 后布局", () => {
         unobserve = vi.fn();
       },
     );
+  });
+
+  it("两行模式让第三行接替首行并对齐新第二行", () => {
+    const container = createContainer();
+    const renderer = new LyricRenderer(container, {
+      enableFloatAnimation: false,
+      playing: true,
+      alignPosition: 0.35,
+      raiseAlignPositionOnOverlap: true,
+      prepareTimeline: (lines) => limitOverlap(lines, 2),
+      resolveOverlap: getOverlapAlignPosition,
+    });
+    const lines = makeLines(3);
+    lines[0].endTime = 8000;
+    lines[1].endTime = 8500;
+    renderer.setLyrics(lines);
+    const engine = renderer as unknown as {
+      activeLineSet: Set<number>;
+      positionSprings: { getCurrentPosition(): number }[];
+    };
+    renderer.setCurrentTime(6500);
+    runToSettle(renderer);
+    expect(engine.activeLineSet).toEqual(new Set([1, 2]));
+    expect(engine.positionSprings[2].getCurrentPosition()).toBeCloseTo(280, 0);
+    expect(lines[0].endTime).toBe(8000);
+    renderer.dispose();
+    container.remove();
   });
 
   it("多行同亮时抬高，退出重叠或关闭设置后恢复", () => {

@@ -1,8 +1,14 @@
 import { defineConfig, type DefaultTheme, type UserConfig } from "vitepress";
 import llmstxt from "vitepress-plugin-llms";
+import { rootDocsPlugin, syncRootDocs } from "./plugins/rootDocs";
+
+// 文档站启动或构建前先把根目录项目文档同步到站点，使修改能直接在页面中查看
+syncRootDocs();
+
+const base = (process.env.DOCS_BASE_PATH ?? "").replace(/\/$/, "") + "/";
 
 const socialLinks: DefaultTheme.SocialLink[] = [
-  { icon: "github", link: "https://github.com/SPlayer-Dev/SPlayer-Next" },
+  { icon: "github", link: "https://github.com/MiaowCham/SPlayer-Next" },
 ];
 
 const zhTheme: DefaultTheme.Config = {
@@ -14,6 +20,7 @@ const zhTheme: DefaultTheme.Config = {
     {
       text: "开发",
       items: [
+        { text: "分支开发", link: "/engineering/" },
         { text: "原生模块", link: "/native" },
         { text: "外部 API", link: "/api" },
         { text: "MCP 接口", link: "/mcp" },
@@ -26,9 +33,22 @@ const zhTheme: DefaultTheme.Config = {
       items: [
         { text: "用户协议", link: "/agreement" },
         { text: "隐私策略", link: "/privacy" },
+        { text: "分支注释", link: "/fork-notes" },
       ],
     },
-    { text: "GitHub", link: "https://github.com/SPlayer-Dev/SPlayer-Next" },
+    {
+      text: "GitHub",
+      items: [
+        {
+          text: "分支仓库（MiaowCham/SPlayer-Next）",
+          link: "https://github.com/MiaowCham/SPlayer-Next",
+        },
+        {
+          text: "上游仓库（SPlayer-Dev/SPlayer-Next）",
+          link: "https://github.com/SPlayer-Dev/SPlayer-Next",
+        },
+      ],
+    },
   ],
   sidebar: [
     {
@@ -39,6 +59,34 @@ const zhTheme: DefaultTheme.Config = {
         { text: "流媒体服务", link: "/streaming" },
         { text: "用户协议", link: "/agreement" },
         { text: "隐私策略", link: "/privacy" },
+        { text: "分支注释", link: "/fork-notes" },
+      ],
+    },
+    {
+      text: "分支开发",
+      items: [
+        { text: "概述与 AI 协作", link: "/engineering/" },
+        {
+          text: "项目记忆",
+          collapsed: false,
+          items: [
+            { text: "架构设计", link: "/engineering/architecture" },
+            { text: "设计决策", link: "/engineering/decisions" },
+            { text: "项目规范（AGENTS）", link: "/engineering/agents" },
+            { text: "第三方声明", link: "/engineering/third-party-notices" },
+          ],
+        },
+        {
+          text: "专题维护",
+          collapsed: false,
+          items: [
+            { text: "歌词 Hook 与上游同步", link: "/engineering/amll-hooks" },
+            { text: "默认歌词渲染器 Hook", link: "/engineering/lyric-dom-hooks" },
+            { text: "歌词版本管理与试听", link: "/engineering/lyric-manager" },
+            { text: "中文发音隐藏", link: "/engineering/pronunciation-filter" },
+            { text: "AM 风格动态背景", link: "/engineering/apple-music-background" },
+          ],
+        },
       ],
     },
     {
@@ -98,12 +146,12 @@ const zhTheme: DefaultTheme.Config = {
   ],
   outline: { level: [2, 3], label: "文章目录" },
   footer: {
-    message:
-      '基于 AGPL-3.0 许可发布 | <a href="/agreement">用户协议</a> | <a href="/privacy">隐私策略</a>',
-    copyright: "Copyright © 2025-present imsyy",
+    message: `基于 AGPL-3.0 许可发布 | <a href="${base}agreement">用户协议</a> | <a href="${base}privacy">隐私策略</a> | <a href="${base}fork-notes">分支注释</a>`,
+    copyright: "Copyright © 2025-present imsyy · MiaowCham Fork Edition",
   },
   editLink: {
-    pattern: "https://github.com/SPlayer-Dev/SPlayer-Next/blob/dev/docs/:path?plain=1",
+    pattern:
+      "https://github.com/MiaowCham/SPlayer-Next/blob/feat/lyrics-manager-dev/docs/:path?plain=1",
     text: "查看或编辑此页",
   },
   lastUpdated: {
@@ -121,6 +169,7 @@ const enTheme: DefaultTheme.Config = {
     {
       text: "Development",
       items: [
+        { text: "Fork Development", link: "/en/engineering/" },
         { text: "Native Modules", link: "/en/native" },
         { text: "External API", link: "/en/api" },
         { text: "MCP", link: "/en/mcp" },
@@ -133,9 +182,22 @@ const enTheme: DefaultTheme.Config = {
       items: [
         { text: "User Agreement", link: "/en/agreement" },
         { text: "Privacy Policy", link: "/en/privacy" },
+        { text: "Fork Notes", link: "/en/fork-notes" },
       ],
     },
-    { text: "GitHub", link: "https://github.com/SPlayer-Dev/SPlayer-Next" },
+    {
+      text: "GitHub",
+      items: [
+        {
+          text: "Fork (MiaowCham/SPlayer-Next)",
+          link: "https://github.com/MiaowCham/SPlayer-Next",
+        },
+        {
+          text: "Upstream (SPlayer-Dev/SPlayer-Next)",
+          link: "https://github.com/SPlayer-Dev/SPlayer-Next",
+        },
+      ],
+    },
   ],
   sidebar: [
     {
@@ -146,6 +208,34 @@ const enTheme: DefaultTheme.Config = {
         { text: "Streaming Services", link: "/en/streaming" },
         { text: "User Agreement", link: "/en/agreement" },
         { text: "Privacy Policy", link: "/en/privacy" },
+        { text: "Fork Notes", link: "/en/fork-notes" },
+      ],
+    },
+    {
+      text: "Fork Development",
+      items: [
+        { text: "Overview & AI Workflow", link: "/en/engineering/" },
+        {
+          text: "Project Memory",
+          collapsed: false,
+          items: [
+            { text: "Architecture", link: "/engineering/architecture" },
+            { text: "Decisions", link: "/engineering/decisions" },
+            { text: "AGENTS", link: "/engineering/agents" },
+            { text: "Third-party Notices", link: "/engineering/third-party-notices" },
+          ],
+        },
+        {
+          text: "Technical Notes",
+          collapsed: false,
+          items: [
+            { text: "Lyric Hooks & Upstream Sync", link: "/engineering/amll-hooks" },
+            { text: "Default Lyric Renderer Hooks", link: "/engineering/lyric-dom-hooks" },
+            { text: "Lyric Versions & Audition", link: "/engineering/lyric-manager" },
+            { text: "Chinese Pronunciation Filter", link: "/engineering/pronunciation-filter" },
+            { text: "AM-style Backgrounds", link: "/engineering/apple-music-background" },
+          ],
+        },
       ],
     },
     {
@@ -198,12 +288,12 @@ const enTheme: DefaultTheme.Config = {
   ],
   outline: { level: [2, 3], label: "On this page" },
   footer: {
-    message:
-      'Released under AGPL-3.0 | <a href="/en/agreement">User Agreement</a> | <a href="/en/privacy">Privacy Policy</a>',
-    copyright: "Copyright © 2025-present imsyy",
+    message: `Released under AGPL-3.0 | <a href="${base}en/agreement">User Agreement</a> | <a href="${base}en/privacy">Privacy Policy</a> | <a href="${base}en/fork-notes">Fork Notes</a>`,
+    copyright: "Copyright © 2025-present imsyy · MiaowCham Fork Edition",
   },
   editLink: {
-    pattern: "https://github.com/SPlayer-Dev/SPlayer-Next/blob/dev/docs/:path?plain=1",
+    pattern:
+      "https://github.com/MiaowCham/SPlayer-Next/blob/feat/lyrics-manager-dev/docs/:path?plain=1",
     text: "View or edit this page",
   },
   lastUpdated: {
@@ -213,21 +303,39 @@ const enTheme: DefaultTheme.Config = {
 };
 
 export default defineConfig({
+  base,
   // pnpm 为同版 Vite 建立了不同的 peer 依赖实例，运行时插件接口一致。
   vite: {
-    plugins: llmstxt({ workDir: "en" }) as unknown as NonNullable<UserConfig["vite"]>["plugins"],
+    plugins: [rootDocsPlugin(), llmstxt({ workDir: "en" })] as unknown as NonNullable<
+      UserConfig["vite"]
+    >["plugins"],
   },
-  title: "SPlayer-Next",
-  markdown: { math: true },
+  title: "SPlayer-Next · MiaowCham Fork Edition",
+  markdown: {
+    math: true,
+    config(md) {
+      const defaultFence = md.renderer.rules.fence;
+      md.renderer.rules.fence = (tokens, idx, options, env, self) => {
+        const token = tokens[idx];
+        if (token.info.trim().split(/\s+/)[0] === "mermaid") {
+          return `<div class="mermaid-diagram" data-mermaid-code="${encodeURIComponent(token.content)}"></div>\n`;
+        }
+        return defaultFence
+          ? defaultFence(tokens, idx, options, env, self)
+          : self.renderToken(tokens, idx, options);
+      };
+    },
+  },
   srcExclude: ["superpowers/**"],
   head: [
-    ["link", { rel: "icon", href: "/favicon.png" }],
-    ["meta", { name: "author", content: "imsyy" }],
+    ["link", { rel: "icon", href: `${base}favicon.png` }],
+    ["meta", { name: "author", content: "imsyy, MiaowCham" }],
     [
       "meta",
       {
         name: "keywords",
-        content: "SPlayer,SPlayer-Next,music player,desktop lyrics,streaming,Electron,Vue3,Rust",
+        content:
+          "SPlayer,SPlayer-Next,MiaowCham,Fork Edition,music player,desktop lyrics,lyric management,streaming,Electron,Vue3,Rust",
       },
     ],
   ],
@@ -235,14 +343,15 @@ export default defineConfig({
     root: {
       label: "简体中文",
       lang: "zh-CN",
-      description: "一款简洁而精致的多平台桌面音乐播放器",
+      description: "SPlayer-Next · MiaowCham Fork Edition：以歌词体验为重心的桌面音乐播放器分支",
       themeConfig: zhTheme,
     },
     en: {
       label: "English",
       lang: "en-US",
       link: "/en/",
-      description: "A clean and refined cross-platform desktop music player",
+      description:
+        "SPlayer-Next · MiaowCham Fork Edition: a desktop music player branch focused on the lyric experience",
       themeConfig: enTheme,
     },
   },

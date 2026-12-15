@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for contributing to SPlayer-Next. This page covers the local environment and core conventions.
+Thank you for contributing to SPlayer-Next · MiaowCham Fork Edition. This page covers the local environment, documentation locations and contribution conventions for this branch.
 
 ## Requirements
 
@@ -11,7 +11,7 @@ Thank you for contributing to SPlayer-Next. This page covers the local environme
 ## Getting started
 
 ```bash
-git clone https://github.com/SPlayer-Dev/SPlayer-Next.git
+git clone https://github.com/MiaowCham/SPlayer-Next.git
 cd SPlayer-Next
 pnpm install
 pnpm dev
@@ -21,6 +21,8 @@ pnpm dev -- [arguments]...
 ```
 
 Set `SKIP_NATIVE_BUILD=true` to skip Rust compilation during renderer-only development.
+
+The default branch of this fork is `feat/lyrics-manager-dev`; the upstream repository is [SPlayer-Dev/SPlayer-Next](https://github.com/SPlayer-Dev/SPlayer-Next). When syncing from upstream, preserve this fork's lyric, player and release changes. See `AGENTS.md` in the repository root for the constraints.
 
 ## Building
 
@@ -46,9 +48,11 @@ See [electron-builder targets](https://www.electron.build/docs/targets) for all 
 ```bash
 pnpm typecheck
 pnpm lint
+pnpm test
 pnpm format
 pnpm build:native
 pnpm build:native --dev
+pnpm docs:build
 ```
 
 ## Project structure
@@ -60,13 +64,23 @@ src/                Vue 3 renderer application
 windows/            Desktop lyric, Dynamic Island, and taskbar lyric windows
 native/             Rust native modules built with NAPI-RS
 shared/             Cross-process types and defaults
+docs/               User documentation (VitePress); docs/en/ is the English mirror
+docs/engineering/   Detailed lyric and background engineering notes
 ```
+
+Project memory and further documentation:
+
+- [README.md](https://github.com/MiaowCham/SPlayer-Next/blob/feat/lyrics-manager-dev/README.md) / [README.en-US.md](https://github.com/MiaowCham/SPlayer-Next/blob/feat/lyrics-manager-dev/README.en-US.md): project introduction and branch highlights
+- [AGENTS.md](https://github.com/MiaowCham/SPlayer-Next/blob/feat/lyrics-manager-dev/AGENTS.md): long-term conventions, technical constraints, project structure and documentation map
+- [ARCHITECTURE.md](https://github.com/MiaowCham/SPlayer-Next/blob/feat/lyrics-manager-dev/ARCHITECTURE.md) / [DECISIONS.md](https://github.com/MiaowCham/SPlayer-Next/blob/feat/lyrics-manager-dev/DECISIONS.md): architecture and settled design decisions
+- `plans/`: local-only progress and TODOs (gitignored; never commit)
 
 ## Conventions
 
 - Write code comments in Chinese. Use standard JSDoc for methods and comment only when the reason is not obvious.
 - Follow Prettier: double quotes, semicolons, 100 columns, and trailing commas.
 - Run `pnpm typecheck` and `pnpm lint` before submitting.
+- **Docs:** keep user-facing `docs/` and `docs/en/` pages in sync, and run `pnpm docs:build` after changing site configuration or documentation. Detailed internal notes live in `docs/engineering/`, which is excluded from the public documentation site.
 - Import native types from `@splayer/*`; do not edit generated `native/*/index.d.ts` files.
 - Use Conventional Commits in the form `<type>: <Chinese summary>` and keep the title on one line.
 
@@ -94,6 +108,6 @@ $PROJECT_DIR$/src/i18n/locales/{locale}.json
 
 ## Pull requests
 
-1. Create a feature branch from `dev`.
-2. Run formatting, type checking, and linting.
-3. Open the PR against `dev` and clearly describe the motivation and changes.
+1. Create a feature branch from `feat/lyrics-manager-dev`.
+2. Run formatting, type checking, linting and relevant tests.
+3. Open the PR against `feat/lyrics-manager-dev` and clearly describe the motivation and changes.

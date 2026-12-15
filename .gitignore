@@ -12,6 +12,9 @@ build
 docs/superpowers
 docs/.vitepress/cache
 docs/.vitepress/dist
+# vitepress-plugin-llms 输出的工程文档副本
+/docs/.vitepress/engineering.md
+/docs/.vitepress/engineering/
 # 由根目录项目文档自动同步到文档站的生成页面（源文件在仓库根目录）
 /docs/engineering/agents.md
 /docs/engineering/architecture.md

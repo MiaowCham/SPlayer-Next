@@ -3,8 +3,8 @@ layout: home
 
 hero:
   name: "SPlayer-Next"
-  text: "Music, the way it should be"
-  tagline: A clean and refined cross-platform desktop music player with broad format support, expressive lyrics, deep performance optimization, and carefully crafted details.
+  text: "MiaowCham Fork Edition"
+  tagline: A personal branch based on upstream SPlayer-Next, centered on the lyric experience with refined lyric management, word-by-word rendering, a full-screen player and rebuilt settings.
   actions:
     - theme: brand
       text: Download
@@ -14,25 +14,25 @@ hero:
       link: /en/guide
     - theme: alt
       text: GitHub
-      link: https://github.com/SPlayer-Dev/SPlayer-Next
+      link: https://github.com/MiaowCham/SPlayer-Next
 
 features:
-  - icon: 🎵
-    title: Broad format support
-    details: A high-performance FFmpeg + Rust audio engine supporting MP3, FLAC, WAV, AAC, OGG, APE, and more, with fades, loudness normalization, and an equalizer.
-  - icon: 📝
-    title: Expressive lyrics
-    details: LRC, QRC, YRC, and TTML lyrics with word-by-word highlighting, translations, desktop lyrics, Dynamic Island, and Windows taskbar lyrics.
-  - icon: 🌐
-    title: Streaming services
-    details: Connect Subsonic, Navidrome, Jellyfin, Emby, and other self-hosted servers, manage multiple servers, and access your library anywhere.
-  - icon: 🎧
-    title: System integration
-    details: Windows SMTC, Linux MPRIS, macOS Now Playing, Discord status, lock-screen controls, notifications, and media keys.
+  - icon: 🗂️
+    title: End-to-end lyric management
+    details: Manage online and local lyric libraries in one place, with per-track source selection, pinned versions, version-level offset calibration, standalone audition and multiple copy formats.
+  - icon: 🎼
+    title: Enhanced dual lyric engines
+    details: AMLL and the default lyric engine improved together, with independent word-pronunciation masks, cross-word gradients, overlapping highlights and smarter alignment.
+  - icon: 🈶
+    title: Chinese lyric refinements
+    details: Includes a conservative Mandarin pronunciation filter (Beta), non-standard Han character normalisation and a Simplified/Traditional Chinese preference while preserving other languages.
   - icon: 🎨
-    title: Adaptive themes
-    details: Cover-driven colors, Light, Dark, and Auto modes, spectrum visualization, and carefully polished details.
-  - icon: 🧩
-    title: Extensible by design
-    details: Built-in plugins and external HTTP and WebSocket APIs let you add music sources or control playback remotely.
+    title: Full-screen player and AM-style backgrounds
+    details: Reworked full-screen AM and SPAM layouts, new AM-style dynamic backgrounds, and more cohesive transitions for covers, queues and lyrics.
+  - icon: 🔁
+    title: Smoother playback and queue controls
+    details: Refined queue, auto-transition and AutoMix experiences, with configurable previous-track and sequential-playback behavior.
+  - icon: ⚙️
+    title: Completely rebuilt settings
+    details: Settings reorganised around a mature multi-level layout, with clearer sections and navigation so configuration is easy to scan.
 ---

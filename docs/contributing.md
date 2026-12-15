@@ -1,6 +1,6 @@
 # 贡献指南
 
-欢迎为 SPlayer-Next 贡献代码！本页介绍本地开发环境与基本约定。
+欢迎为 SPlayer-Next · MiaowCham Fork Edition 贡献代码！本页介绍本分支的本地开发环境、文档位置与提交约定。
 
 ## 环境要求
 
@@ -12,7 +12,7 @@
 
 ```bash
 # 克隆仓库
-git clone https://github.com/SPlayer-Dev/SPlayer-Next.git
+git clone https://github.com/MiaowCham/SPlayer-Next.git
 cd SPlayer-Next
 
 # 安装依赖
@@ -26,6 +26,8 @@ pnpm dev -- [参数]...
 ```
 
 只做界面开发、想跳过 Rust 编译时，可设置 `SKIP_NATIVE_BUILD=true`。
+
+本分支默认分支为 `feat/lyrics-manager-dev`，上游仓库为 [SPlayer-Dev/SPlayer-Next](https://github.com/SPlayer-Dev/SPlayer-Next)。同步上游时请注意保留本分支的歌词、播放页与发布相关改动，相关约束见根目录的 `AGENTS.md`。
 
 ## 构建
 
@@ -56,8 +58,10 @@ pnpm build:unpack
 ```bash
 pnpm typecheck        # tsc + vue-tsc（node + web 双目标）
 pnpm lint             # ESLint
+pnpm test             # Node 与 Vitest 测试
 pnpm format           # Prettier
 pnpm build:native     # 仅构建 Rust 原生模块（加 `--dev` 为 debug 构建）
+pnpm docs:build       # 构建 VitePress 文档站
 ```
 
 ## 项目结构
@@ -69,13 +73,23 @@ src/                渲染层：Vue 3 单页应用
 windows/            桌面歌词 / 灵动岛 / 任务栏歌词等独立窗口
 native/             Rust 原生模块（NAPI-RS）
 shared/             跨进程共享的类型与默认配置
+docs/               用户文档（VitePress），docs/en/ 为英文镜像
+docs/engineering/   歌词、背景等专题技术文档
 ```
+
+更多项目记忆与文档位置：
+
+- [README.md](https://github.com/MiaowCham/SPlayer-Next/blob/feat/lyrics-manager-dev/README.md) / [README.en-US.md](https://github.com/MiaowCham/SPlayer-Next/blob/feat/lyrics-manager-dev/README.en-US.md)：项目介绍与功能特色
+- [AGENTS.md](https://github.com/MiaowCham/SPlayer-Next/blob/feat/lyrics-manager-dev/AGENTS.md)：长期开发规范、技术约束、项目结构与文档地图
+- [ARCHITECTURE.md](https://github.com/MiaowCham/SPlayer-Next/blob/feat/lyrics-manager-dev/ARCHITECTURE.md) / [DECISIONS.md](https://github.com/MiaowCham/SPlayer-Next/blob/feat/lyrics-manager-dev/DECISIONS.md)：架构设计与关键取舍
+- `plans/`：仅本地保留的进度与待办（已被忽略，禁止提交）
 
 ## 代码约定
 
 - **注释**：一律中文，方法使用 JSDoc（`@param 名 - 说明` / `@returns`）；只在「为什么」不显然处写注释。
 - **格式**：遵循 Prettier 配置（双引号、分号、100 列、尾随逗号）；提交前请运行 `pnpm format`。
 - **类型检查**：提交前确保 `pnpm typecheck` 与 `pnpm lint` 通过。
+- **文档**：面向用户的页面同时维护 `docs/` 与 `docs/en/` 对应版本；改动构建配置或文档站后运行 `pnpm docs:build`。内部专题文档放在 `docs/engineering/`，该目录不会进入公开文档站。
 - **原生类型**：从 `@splayer/*` 导入，切勿手写 `native/*/index.d.ts`。
 - **提交信息**：使用 Conventional Commits，格式为 `<类型>: <中文摘要>`；标题保持单行，
   无特殊说明不附正文。类型按改动选择，如
@@ -110,8 +124,8 @@ shared/             跨进程共享的类型与默认配置
 
 ## 提交 Pull Request
 
-1. 从 `dev` 分支切出特性分支进行开发；
-2. 确保 `pnpm typecheck`、`pnpm lint` 通过，并已 `pnpm format`；
-3. 向 `dev` 分支提交 PR，清晰描述改动动机与内容。
+1. 从 `feat/lyrics-manager-dev` 分支切出特性分支进行开发；
+2. 确保 `pnpm typecheck`、`pnpm lint` 与相关测试通过，并已运行 Prettier；
+3. 向 `feat/lyrics-manager-dev` 分支提交 PR，清晰描述改动动机与内容。
 
 感谢你的贡献 💖

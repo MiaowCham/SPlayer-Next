@@ -1,6 +1,37 @@
 # AGENTS.md
 
-SPlayer-Next is a desktop music player built with Electron, Vue 3, TypeScript, and Rust.
+SPlayer-Next is a desktop music player built with Electron, Vue 3, TypeScript, and Rust. This repository is **MiaowCham Fork Edition**, a personal fork of [SPlayer-Dev/SPlayer-Next](https://github.com/SPlayer-Dev/SPlayer-Next). Keep upstream attribution and AGPL-3.0 licensing intact.
+
+## Project memory and documentation
+
+Project knowledge is deliberately split by lifetime and tracking policy:
+
+| Carrier                                                         | Purpose                                                                                                       | Git policy                              |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `AGENTS.md`                                                     | Durable project memory: long-term development rules, technical constraints, structure and entry points        | **Committable**                         |
+| `ARCHITECTURE.md`                                               | System architecture, technology choices and their rationale                                                   | Commit as needed                        |
+| `DECISIONS.md`                                                  | Settled design decisions, rejected alternatives and reasons                                                   | Commit as needed                        |
+| `docs/engineering/`                                             | Detailed technical contracts and maintenance constraints for specific subsystems                              | Committable; keep in sync with the code |
+| `docs/`                                                         | User-facing VitePress documentation (Chinese root and `docs/en/` English mirror)                              | Normal tracking                         |
+| `plans/` (`PROGRESS.md`, `TODO.md`, review logs, working plans) | Current progress, completed checklists, next steps, dated validation notes and other local-only working notes | **Never tracked or committed**          |
+| Git history                                                     | Actual record of code changes                                                                                 | Normal tracking                         |
+
+Rules for keeping memory useful:
+
+- `AGENTS.md` is the complete durable project memory and entry index. Keep it current; do not put dated status reports, completed checklists or local-only plans in it.
+- Update documentation together with the code or decision it describes. Change both `README.md` (Chinese) and `README.en-US.md` (English) together when public features or setup change; keep Chinese and English user docs aligned where practical.
+- `ARCHITECTURE.md` and `DECISIONS.md` are committable when their content changes. In `DECISIONS.md`, append a new decision to supersede an old one rather than silently rewriting history, and include the rejected alternative and reason.
+- Put durable technical constraints in the relevant `docs/engineering/` file, not in dated logs. Put progress, acceptance status, temporary plans and validation transcripts in `plans/` only. Never stage, commit or `git add -f` `plans/`, `PROGRESS.md` or `TODO.md`, and do not make required repository docs depend on files in `plans/`. Before finishing work, distill any durable fact from local plans into a tracked document; use `git log` for what actually changed.
+- `docs/engineering/` is published on the docs site under the Fork Development (分支开发) category; its `index.md` and `docs/en/engineering/index.md` explain fork development and the suggested AI-assisted workflow. Current technical notes:
+  - [amll-hooks.md](docs/engineering/amll-hooks.md): AMLL private hooks, lyric parsing/export, QRC pairing, duet rules and upgrade checklist
+  - [lyric-dom-hooks.md](docs/engineering/lyric-dom-hooks.md): default `lyric-dom` hooks, independent masks, overlap alignment and release rules
+  - [lyric-manager.md](docs/engineering/lyric-manager.md): lyric sources and versions, offsets, preview/audition ownership, device latency, management UI contracts
+  - [pronunciation-filter.md](docs/engineering/pronunciation-filter.md): conservative Chinese pronunciation filter and its Beta boundary
+  - [apple-music-background.md](docs/engineering/apple-music-background.md): AM-style WebGL2 background port, shader/resource limits and license checks
+- Root `AGENTS.md`, `ARCHITECTURE.md`, `DECISIONS.md` and `THIRD_PARTY_NOTICES.md` are the single source of truth and are auto-mirrored into `docs/engineering/` by `docs/.vitepress/plugins/rootDocs.ts` when VitePress loads and when those root files change in dev. Edit only the root files; generated mirrors are gitignored, disable edit links and have their relative links rewritten to site routes or fork GitHub sources. Add a mapping in that plugin if another root document should appear on the site.
+- Architecture diagrams use Mermaid fenced blocks rendered by `docs/.vitepress/theme/mermaid.ts`; keep them valid Mermaid flowchart syntax rather than ASCII art.
+- `.github/instructions/` holds path-scoped review rules; directory-level `AGENTS.md` files such as `electron/main/services/streaming/AGENTS.md` add constraints for their subtree. `CLAUDE.md` and `.github/copilot-instructions.md` defer to this file.
+- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and `public/licenses/` record third-party attribution. Update them, including distributed license files, whenever third-party code or dependencies change.
 
 ## Development
 
@@ -11,14 +42,15 @@ SPlayer-Next is a desktop music player built with Electron, Vue 3, TypeScript, a
 
 ## Verification
 
-| Change            | Checks                                                                                                                                     |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| TypeScript or Vue | Run `pnpm typecheck`, `pnpm lint`, and the affected tests. `pnpm test` runs the Node and Vitest suites.                                    |
-| Rust or NAPI-RS   | Run the affected crate tests and verify the native build with `pnpm build:native --dev`. `pnpm test:native` runs the Rust workspace tests. |
-| VitePress docs    | Run `pnpm docs:build`.                                                                                                                     |
+| Change                  | Checks                                                                                                                                                                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript or Vue       | Run `pnpm typecheck`, `pnpm lint`, and the affected tests. `pnpm test` runs the Node and Vitest suites.                                                                                                                         |
+| Rust or NAPI-RS         | Run the affected crate tests and verify the native build with `pnpm build:native --dev`. `pnpm test:native` runs the Rust workspace tests.                                                                                      |
+| VitePress docs          | Run `pnpm docs:build` for changes to `docs/` pages or `docs/.vitepress/` configuration.                                                                                                                                         |
+| Markdown / project docs | Run Prettier on changed Markdown and check links/paths. `docs/engineering/` and the mirrored root documents are rendered in the docs site; run `pnpm docs:build` after changing them, the sync mapping or the Mermaid renderer. |
 
 - Run Prettier on every file included in a commit and check the resulting diff. Keep formatting changes within the scope of the commit.
-- Report which checks and platforms were exercised and note any gaps.
+- Report which checks and platforms were exercised and note any gaps. Do not present historical test counts or memory samples as current verification.
 
 ## Project boundaries
 
@@ -31,6 +63,17 @@ SPlayer-Next is a desktop music player built with Electron, Vue 3, TypeScript, a
 - Keep main-process data paths in `electron/main/utils/paths.ts`. Local playlists use main-process SQLite. The old renderer playlist store is migration-only.
 - Define settings in `src/settings/schema.ts`. Route `system.*` bindings through main-process configuration. Update both renderer locales for new UI copy.
 - For changes to streaming services, see [the streaming rules](electron/main/services/streaming/AGENTS.md).
+- Fork-specific surfaces: `src/components/player/Lyrics/` and `src/utils/lyric/` hold the two lyric renderers and shared lyric logic; `src/components/modals/` and `src/components/lyrics/` hold lyric management/preview; `src/modules/apple-music-background/` is the standalone WebGL2 background module; `electron/main/services/` holds lyric search/cache/preview and updater services. See [ARCHITECTURE.md](ARCHITECTURE.md) for the full map.
+
+## Fork-specific invariants
+
+- **Lyrics are display-only mutations.** Keep source lyric input, original timing and source files immutable. Pronunciation filtering, script conversion, display switches and engine promotion operate on display copies; closing a feature must rebuild from the original. Read [lyrics engineering docs](#project-memory-and-documentation) before changing these paths.
+- **Lyric sources, versions and timing stay distinct.** Fetch only the selected source; lazy-load candidates and preview bodies; release them on close/track change. Use version identity for usage marks and offsets. Keep per-version offsets, file `[offset:]`, and per-device output latency separate; explicit zero offsets are meaningful. The display time formula and the isolated preview `AudioPlayer` ownership are specified in [lyric-manager.md](docs/engineering/lyric-manager.md).
+- **Do not hand-edit patched dependencies.** AMLL, `lyric-dom` and `lyric-kit` are maintained through `pnpm patch` / `pnpm patch-commit`; generated patch hunks/hashes must not be edited or formatted. Sync ESM/CommonJS where present, declarations and CSS, and verify both engines after upgrades. Private hooks are not stable upstream APIs.
+- **Removed lyric enhancement:** Lyric translation/pronunciation enhancement (AI translation, AI pronunciation and the Japanese pronunciation dictionary) is temporarily removed for stability and project-consistency reasons. Do not present it as an active feature or restore it without a new decision in [DECISIONS.md](DECISIONS.md).
+- **Resource ownership is part of correctness.** Stop RAF/canvas work when a player or background is hidden, paused or destroyed; release textures, workers, sessions, listeners and subscriptions. Keep module-level caches bounded with an eviction rule. Justify any new full-screen blur/backdrop layer and compare before/after `app.getAppMetrics()` samples under identical conditions.
+- **Release and update paths are separate.** This fork's stable channel, CI pre-release channel and upstream stable channel are distinct. Stable release is manual; CI pre-releases carry an instability notice and change summary. Select releases by exact publish time across pages, not `/latest` fallback or tag hash ordering. See [DECISIONS.md](DECISIONS.md) before changing workflows or `electron/main/services/updater.ts`.
+- **Upstream sync is a feature-preserving operation.** Keep fork behavior and attribution while syncing from upstream. Recreate patches with the owning tools; never skip hooks to force a sync commit.
 
 ## Memory discipline
 

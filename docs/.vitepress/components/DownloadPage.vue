@@ -32,14 +32,6 @@
               </option>
             </select>
           </label>
-          <label class="dl-select">
-            {{ copy.mirrorLabel }}
-            <select v-model="mirror">
-              <option v-for="entry in mirrors" :key="entry.id" :value="entry.id">
-                {{ entry.name }}
-              </option>
-            </select>
-          </label>
         </div>
       </div>
 
@@ -63,7 +55,7 @@
               :key="asset.url"
               class="dl-btn"
               :class="index === 0 ? 'dl-btn-primary' : 'dl-btn-secondary'"
-              :href="mirrored(asset.url)"
+              :href="asset.url"
             >
               <span>
                 {{ index === 0 ? `${copy.download} ${assetLabel(asset)}` : assetLabel(asset) }}
@@ -79,12 +71,7 @@
 
         <div v-for="group in grouped" :key="group.platform" class="dl-group">
           <h3>{{ group.platform }}</h3>
-          <a
-            v-for="asset in group.assets"
-            :key="asset.url"
-            class="dl-item"
-            :href="mirrored(asset.url)"
-          >
+          <a v-for="asset in group.assets" :key="asset.url" class="dl-item" :href="asset.url">
             <span class="dl-name">{{ asset.fileName }}</span>
             <span class="dl-meta">
               {{ assetLabel(asset) }} · {{ archLabel(asset.arch) }} · {{ formatSize(asset.size) }}
@@ -112,7 +99,7 @@ import {
   type DownloadAsset,
 } from "../utils/downloadAssets";
 
-const GITHUB_REPO = "SPlayer-Dev/SPlayer-Next";
+const GITHUB_REPO = "MiaowCham/SPlayer-Next";
 const releasesUrl = `https://github.com/${GITHUB_REPO}/releases`;
 
 interface Release {
@@ -122,34 +109,23 @@ interface Release {
   assets: { name: string; browser_download_url: string; size: number }[];
 }
 
-type ReleaseChannel = "stable" | "beta";
+type ReleaseChannel = "stable" | "ci";
 
 const { lang } = useData();
 const copy = computed(() => DOWNLOAD_PAGE_COPY[lang.value.startsWith("en") ? "en" : "zh"]);
 const channels = computed(() =>
-  (["stable", "beta"] as const).map((id) => ({
+  (["stable", "ci"] as const).map((id) => ({
     id,
     ...copy.value.channels[id],
   })),
 );
 
-const mirrors = [
-  { id: "", name: "GitHub" },
-  { id: "https://gh-proxy.org/", name: "Cloudflare" },
-  { id: "https://hk.gh-proxy.org/", name: "Sharon CDN" },
-  { id: "https://cdn.gh-proxy.org/", name: "Fastly" },
-  { id: "https://edgeone.gh-proxy.org/", name: "EdgeOne" },
-];
-
 const loading = ref(true);
 const error = ref("");
 const releases = ref<Release[]>([]);
 const channel = ref<ReleaseChannel>("stable");
-const mirror = ref("");
 const userPlatform = ref("");
 const userArch = ref("");
-
-const mirrored = (url: string): string => (mirror.value ? mirror.value + url : url);
 
 const formatSize = (bytes: number): string =>
   bytes ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : "";
@@ -177,7 +153,7 @@ const release = computed(() => {
     releases.value.find((entry) => {
       if (entry.draft) return false;
       if (channel.value === "stable") return !entry.prerelease;
-      return entry.prerelease && new RegExp(`-${channel.value}(?:\\.|$)`, "i").test(entry.tag_name);
+      return entry.prerelease && /-CI(?:\.|$)/i.test(entry.tag_name);
     }) ?? null
   );
 });
@@ -219,6 +195,12 @@ const fetchRelease = async (): Promise<void> => {
     );
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     releases.value = (await response.json()) as Release[];
+    const hasStable = releases.value.some((entry) => !entry.draft && !entry.prerelease);
+    const hasCi = releases.value.some(
+      (entry) => !entry.draft && entry.prerelease && /-CI(?:\.|$)/i.test(entry.tag_name),
+    );
+    // 本分支尚未发布正式版时优先展示可用的 CI 构建，避免默认落在空列表
+    if (!hasStable && hasCi) channel.value = "ci";
   } catch (err) {
     error.value = err instanceof Error ? err.message : String(err);
   } finally {

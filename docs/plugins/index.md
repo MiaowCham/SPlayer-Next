@@ -168,4 +168,4 @@ splayer.player.on("trackChange", ({ track }) => {
 
 ## 发布插件
 
-在 [SPlayer-Dev/plugins](https://github.com/SPlayer-Dev/plugins) 使用「新建插件」或「更新插件」Issue 模板提交脚本，通过校验和维护者审核后进入插件市场。
+插件市场沿用上游的 [SPlayer-Dev/plugins](https://github.com/SPlayer-Dev/plugins) 仓库，本分支不单独运营插件市场。在仓库中使用「新建插件」或「更新插件」Issue 模板提交脚本，通过校验和维护者审核后进入插件市场。

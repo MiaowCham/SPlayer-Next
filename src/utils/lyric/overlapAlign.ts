@@ -61,8 +61,12 @@ export const getOverlapAlignPosition = (
   const available = containerHeight - secondHeight;
   // 整组放得下时取离目标最近的位置，否则先保证第二行，再给第三行留空间
   const fitsAll = before + thirdHeight <= available;
-  const min = fitsAll ? before : 0;
-  const max = available - (thirdHeight <= available ? thirdHeight : 0);
+  // 播放页上下边缘有渐隐遮罩，空间足够时让整组落在清晰区域
+  const margin = Math.min(containerHeight, Math.max(0, available - before - thirdHeight) / 0.35);
+  const min = fitsAll ? before + margin * 0.1 : 0;
+  const max = fitsAll
+    ? available - thirdHeight - margin * 0.25
+    : available - (thirdHeight <= available ? thirdHeight : 0);
   const secondTop = available < 0 ? desired : Math.min(max, Math.max(min, desired));
   // 允许第一行移出视口，否则长句会把第二行推到底部
   return (secondTop - before + (alignTop ? 0 : firstHeight / 2)) / containerHeight;

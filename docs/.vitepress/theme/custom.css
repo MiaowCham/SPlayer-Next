@@ -24,3 +24,80 @@
 summary {
   cursor: pointer;
 }
+
+/* 顶栏左侧品牌区：Logo 保持纵向居中，主标题下方显示分支副标题 */
+.VPNavBarTitle .title {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  align-content: center;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 1px;
+}
+
+.VPNavBarTitle .title .logo {
+  grid-row: 1 / span 2;
+  margin-right: 0;
+}
+
+.VPNavBarTitle .title > span:first-of-type {
+  grid-column: 2;
+  align-self: end;
+  line-height: 1.25;
+}
+
+.VPNavBarTitle .site-title-sub {
+  grid-column: 2;
+  align-self: start;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  color: var(--vp-c-text-2);
+  white-space: nowrap;
+}
+
+/* Mermaid 流程图容器 */
+.mermaid-diagram {
+  margin: 20px 0;
+  padding: 16px;
+  overflow-x: auto;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+  background-color: var(--vp-code-block-bg);
+  text-align: center;
+}
+
+.mermaid-diagram svg {
+  max-width: 100%;
+  height: auto;
+  background: transparent;
+}
+
+/* Mermaid 的 HTML 标签位于 .vp-doc 内，重置正文段落样式避免撑出节点容器 */
+.mermaid-diagram .nodeLabel p,
+.mermaid-diagram .edgeLabel p {
+  margin: 0;
+  padding: 0;
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
+  background: transparent;
+}
+
+.mermaid-diagram-error {
+  color: var(--vp-c-danger-1);
+  text-align: left;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 639px) {
+  .VPNavBarTitle .title {
+    column-gap: 6px;
+  }
+
+  .VPNavBarTitle .site-title-sub {
+    font-size: 9px;
+  }
+}

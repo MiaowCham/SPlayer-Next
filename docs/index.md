@@ -1,11 +1,10 @@
 ---
-# https://vitepress.dev/reference/default-theme-home-page
 layout: home
 
 hero:
   name: "SPlayer-Next"
-  text: "听音乐，本该如此"
-  tagline: 一款简洁而精致的多平台桌面音乐播放器。支持多种音频格式与丰富的歌词展现形式，性能经过深度优化，每一处细节都恰到好处。
+  text: "MiaowCham Fork Edition"
+  tagline: 基于上游 SPlayer-Next 的个人分支，以歌词体验为重心，打磨歌词管理、逐词渲染、全屏播放页与设置体验。
   actions:
     - theme: brand
       text: 立即下载
@@ -15,25 +14,25 @@ hero:
       link: /guide
     - theme: alt
       text: GitHub
-      link: https://github.com/SPlayer-Dev/SPlayer-Next
+      link: https://github.com/MiaowCham/SPlayer-Next
 
 features:
-  - icon: 🎵
-    title: 广泛的格式支持
-    details: 基于 FFmpeg + Rust 的高性能音频引擎，支持 MP3、FLAC、WAV、AAC、OGG、APE 等众多格式，渐入渐出、音量均衡、均衡器一应俱全。
-  - icon: 📝
-    title: 丰富的歌词展现
-    details: 支持 LRC / QRC / YRC / TTML 多种歌词，逐字高亮与翻译，并提供桌面歌词、灵动岛、Windows 任务栏歌词等多种展现形式。
-  - icon: 🌐
-    title: 流媒体服务
-    details: 接入 Subsonic / Navidrome / Jellyfin / Emby 等自建流媒体服务器，多服务器管理、自动连接，随时随地访问你的曲库。
-  - icon: 🎧
-    title: 系统级集成
-    details: 对接系统媒体控制（Windows SMTC / Linux MPRIS / macOS Now Playing）与 Discord 状态，锁屏、通知栏、耳机线控皆可掌控。
+  - icon: 🗂️
+    title: 全流程歌词管理
+    details: 统一管理在线与本地歌词库，支持逐曲选源、版本固定、逐版本偏移校准、独立试听与多种复制格式。
+  - icon: 🎼
+    title: 双歌词引擎增强
+    details: AMLL 与默认歌词引擎同步增强，支持独立逐词发音进度、跨词渐变、多行同亮与重叠定位。
+  - icon: 🈶
+    title: 中文歌词细节
+    details: 支持保守隐藏普通话发音（Beta）、修复非标准汉字与中文简繁体偏好，保留其他语言与不确定读音。
   - icon: 🎨
-    title: 自适应主题
-    details: 封面取色驱动全站着色，Light / Dark / Auto 自动切换，音乐频谱可视化，细节处处打磨。
-  - icon: 🧩
-    title: 可扩展能力
-    details: 内置插件系统与外部 API（HTTP + WebSocket），可编写脚本扩展音源，或通过接口远程控制播放。
+    title: 全屏播放页与 AM 风格背景
+    details: 重构 AM、SPAM 等全屏布局，新增 AM 风格动态背景与更连贯的封面、队列和歌词过渡。
+  - icon: 🔁
+    title: 更顺手的播控与队列
+    details: 优化播放队列、自动过渡与智能混音体验，上一首按钮与顺序播放等细节可按使用习惯调整。
+  - icon: ⚙️
+    title: 完全重构的设置页
+    details: 参考成熟的多级设置排布，重新整理选项分区与导航，让设置更直观、不再眼花缭乱。
 ---

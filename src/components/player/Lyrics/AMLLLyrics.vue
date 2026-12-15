@@ -25,7 +25,7 @@ import "@applemusic-like-lyrics/core/style.css";
 /**
  * SPlayer 与 AMLL 补丁之间的私有行协议，不属于上游公开 API。
  * Core 会克隆并优化行数据，升级时必须确认字段仍能到达 LyricLineEl。
- * 消费位置、未迁移字段和验证步骤见根目录 amll-hooks.md。
+ * 消费位置、未迁移字段和验证步骤见 docs/engineering/amll-hooks.md。
  */
 type AmlLyricLine = LyricLine & {
   /** 避免 Core 在拆分正文时重排副行发音的边界空格 */

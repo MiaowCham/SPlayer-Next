@@ -5,17 +5,19 @@ export const DOWNLOAD_PAGE_COPY = {
     openGitHub: "前往 GitHub 下载",
     noRelease: "暂无可用版本",
     channelLabel: "更新通道",
-    mirrorLabel: "下载线路",
     recommended: "为你的设备推荐",
     download: "下载",
     otherVersions: "需要其他版本？",
     allReleases: "查看全部 Releases",
-    archHint: "Arch Linux / CachyOS 用户请参考",
-    archHintLink: "archlinuxcn 源安装指南",
+    archHint: "Arch Linux 用户可参考",
+    archHintLink: "社区源安装说明（该源发布上游版本）",
     channelEmpty: (name: string) => `当前还没有 ${name}，请切换其他通道或稍后再试。`,
     channels: {
-      stable: { name: "Stable 正式版", description: "稳定通道，只提供正式发布版本。" },
-      beta: { name: "Beta 预览版", description: "功能基本可用，可能仍有已知问题。" },
+      stable: { name: "Stable 正式版", description: "手动发布的正式版本，经测试后打包。" },
+      ci: {
+        name: "CI 构建版",
+        description: "通过测试后生成的预发布构建，包含最新改动，可能仍在验证中。",
+      },
     },
     formats: {
       installer: "Windows 安装版",
@@ -36,18 +38,21 @@ export const DOWNLOAD_PAGE_COPY = {
     openGitHub: "Download from GitHub",
     noRelease: "No release available",
     channelLabel: "Release channel",
-    mirrorLabel: "Download mirror",
     recommended: "Recommended for your device",
     download: "Download",
     otherVersions: "Looking for another version?",
     allReleases: "View all releases",
-    archHint: "On Arch Linux and CachyOS, see the",
-    archHintLink: "archlinuxcn installation guide",
+    archHint: "On Arch Linux, see",
+    archHintLink: "the archlinuxcn guide (it packages upstream, not this fork)",
     channelEmpty: (name: string) =>
       `There is no ${name} release yet. Choose another channel or try again later.`,
     channels: {
-      stable: { name: "Stable", description: "Stable releases intended for everyday use." },
-      beta: { name: "Beta", description: "Mostly complete features with possible known issues." },
+      stable: { name: "Stable", description: "Manually published stable builds for everyday use." },
+      ci: {
+        name: "CI build",
+        description:
+          "Pre-release builds from passing CI runs with the latest changes, still under validation.",
+      },
     },
     formats: {
       installer: "Windows installer",

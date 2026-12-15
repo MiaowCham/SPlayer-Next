@@ -27,10 +27,10 @@ describe("getOverlapAlignPosition", () => {
     ]);
     expect(lines[0].endTime).toBe(5000);
   });
-  it("顶部锚点按第一行实际高度和间距定位，贴顶时不留半行空白", () => {
+  it("顶部锚点按实测行高定位，空间不足时让出渐隐区余量", () => {
     expect(getOverlapAlignPosition(0.35, 800, 120, 60, 20, 1000, true)).toBeCloseTo(0.175);
-    expect(getOverlapAlignPosition(0.2, 800, 180, 60, 20, 1000, true)).toBe(0);
-    expect(getOverlapAlignPosition(0.35, 800, 120, 660, 0, 1000, true)).toBeCloseTo(0.025);
+    expect(getOverlapAlignPosition(0.2, 800, 180, 60, 20, 1000, true)).toBeCloseTo(0.1);
+    expect(getOverlapAlignPosition(0.35, 800, 120, 660, 0, 1000, true)).toBeCloseTo(1 / 140);
   });
 
   it("让第二行尽量位于默认对齐位置", () => {
@@ -38,8 +38,8 @@ describe("getOverlapAlignPosition", () => {
   });
 
   it("第一行或第二行超出时按边界约束", () => {
-    expect(getOverlapAlignPosition(0.05, 800, 80, 80, 0, 1000)).toBeCloseTo(0.05);
-    expect(getOverlapAlignPosition(0.95, 800, 80, 80, 0, 1000)).toBeCloseTo(0.85);
+    expect(getOverlapAlignPosition(0.05, 800, 80, 80, 0, 1000)).toBeCloseTo(0.15);
+    expect(getOverlapAlignPosition(0.95, 800, 80, 80, 0, 1000)).toBeCloseTo(0.6);
   });
 
   it("短重叠保持默认对齐", () => {

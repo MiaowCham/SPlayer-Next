@@ -1,6 +1,6 @@
 /**
  * 参考 Lyricify-Backgrounds bdd31b5 的 WinUI Renderer 帧管线，改写为 WebGL2。
- * 原作采用 Apache-2.0；许可证与变更说明见根目录 apple-music-background.md。
+ * 原作采用 Apache-2.0；许可证与变更说明见 docs/engineering/apple-music-background.md。
  */
 import { createMesh, type BackgroundVariant } from "./mesh";
 import * as shaders from "./shaders";
