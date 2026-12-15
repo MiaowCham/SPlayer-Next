@@ -23,12 +23,16 @@ const storageDownloadCategory: SettingCategory = {
           binding: { store: "settings", path: "system.download.enabled" },
           defaultValue: false,
           hideDescription: true,
-        },
-        {
-          key: "downloadDir",
-          type: "custom",
-          component: DownloadDirConfig,
-          fullWidth: true,
+          // 关闭下载后仍允许查看和更改目录
+          childrenCondition: () => true,
+          children: [
+            {
+              key: "downloadDir",
+              type: "custom",
+              component: DownloadDirConfig,
+              fullWidth: true,
+            },
+          ],
         },
       ],
     },

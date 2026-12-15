@@ -29,9 +29,7 @@ onMounted(load);
 </script>
 
 <template>
-  <div
-    class="flex items-center justify-between gap-4 rounded-xl border border-solid border-outline-variant/15 bg-surface-panel px-4 py-3.5"
-  >
+  <div class="flex items-center justify-between gap-4 py-3 pr-4 pl-[3.25rem]">
     <div class="min-w-0 flex-1">
       <div class="text-base">{{ t("settings.downloadDir.label") }}</div>
       <div class="mt-0.5 truncate font-mono text-sm text-on-surface-variant/70" :title="dir">
