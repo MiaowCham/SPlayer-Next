@@ -12,6 +12,11 @@ build
 docs/superpowers
 docs/.vitepress/cache
 docs/.vitepress/dist
+# 由根目录项目文档自动同步到文档站的生成页面（源文件在仓库根目录）
+/docs/engineering/agents.md
+/docs/engineering/architecture.md
+/docs/engineering/decisions.md
+/docs/engineering/third-party-notices.md
 skills-lock.json
 *.log*
 __pycache__/
@@ -31,5 +36,7 @@ package-lock.json
 *.pfx
 *.p12
 
-# 工作日志 / 待办（本地，禁止被 git 追踪或提交）
+# 项目计划 / 进度 / 待办（仅本地保留，禁止被 Git 追踪或提交）
+/plans/
+PROGRESS.md
 TODO.md
