@@ -13,7 +13,7 @@ export type ResourceNavigationTarget =
       type: NavigableResourceType;
       source?: TrackSource;
       serverId?: string;
-      id?: string;
+      id?: string | number;
       name?: string;
     }
   | {
@@ -40,6 +40,9 @@ const resolveResourceId = (target: ResourceNavigationTarget): string | null => {
     source === "local" && (target.type === "album" || target.type === "artist")
       ? target.name
       : target.id;
+  // 旧缓存或平台响应可能仍保留数值 ID
+  if (typeof candidate === "number")
+    return Number.isSafeInteger(candidate) ? String(candidate) : null;
   return candidate?.trim() || null;
 };
 
@@ -94,7 +97,7 @@ export const navigateToResource = (target: ResourceNavigationTarget): boolean =>
  */
 export const navigateToAlbum = (
   albumName?: string,
-  options: { source?: TrackSource; albumId?: string; serverId?: string } = {},
+  options: { source?: TrackSource; albumId?: string | number; serverId?: string } = {},
 ): boolean =>
   navigateToResource({
     type: "album",
@@ -113,7 +116,7 @@ export const navigateToAlbum = (
  */
 export const navigateToArtist = (
   artistName?: string,
-  options: { source?: TrackSource; artistId?: string; serverId?: string } = {},
+  options: { source?: TrackSource; artistId?: string | number; serverId?: string } = {},
 ): boolean =>
   navigateToResource({
     type: "artist",
