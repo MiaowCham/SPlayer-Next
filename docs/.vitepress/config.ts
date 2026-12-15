@@ -33,6 +33,7 @@ const zhTheme: DefaultTheme.Config = {
       items: [
         { text: "用户协议", link: "/agreement" },
         { text: "隐私策略", link: "/privacy" },
+        { text: "首版特性", link: "/features" },
         { text: "分支注释", link: "/fork-notes" },
       ],
     },
@@ -182,6 +183,7 @@ const enTheme: DefaultTheme.Config = {
       items: [
         { text: "User Agreement", link: "/en/agreement" },
         { text: "Privacy Policy", link: "/en/privacy" },
+        { text: "Launch features", link: "/en/features" },
         { text: "Fork Notes", link: "/en/fork-notes" },
       ],
     },
