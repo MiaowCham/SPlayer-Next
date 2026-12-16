@@ -98,7 +98,6 @@ const playerCategory: SettingCategory = {
       items: [
         {
           key: "transitionMode",
-          hideChildren: true,
           type: "select",
           tag: { text: "Beta" },
           binding: { store: "settings", path: "player.transitionMode" },
